@@ -11,9 +11,8 @@ Este é o único e definitivo documento de diretrizes para o desenvolvimento do 
 1. **Eficiência de IA e Foco Absoluto (Isolamento de Contexto)**
    Devido às limitações de janela de contexto do modelo de IA, trabalharemos sempre de forma hyper-focada. **Nunca** faremos múltiplas coisas ao mesmo tempo. Cada alteração será isolada em um arquivo, aba ou funcionalidade específica. Textos curtos, eficientes e objetivos.
    
-2. **Branching por Funcionalidade (Segurança Máxima)**
-   Para garantir que "uma aba nunca quebre a outra", utilizaremos a estratégia de *Feature Branches*. Criaremos uma *branch* isolada no Git para cada funcionalidade ou aba que formos construir. Só uniremos (merge) ao projeto principal quando estiver 100% testado.
-
+2. **Branch Única (Master - A Regra de Produção Direta)**
+   Para evitar confusões com os links de preview da Vercel, todo o desenvolvimento ocorrerá em apenas uma branch (`master`). Alterações devem ser pensadas, testadas e garantidas localmente antes de qualquer commit, pois um push alterará o ambiente de produção instantaneamente.
 3. **Garantia de Regressão Zero (A Regra de Ouro)**
    Cada commit deve manter o sistema funcionando. É proibido salvar código que quebre algo que já funcionava antes. O desenvolvimento é uma linha contínua de estabilidade. Não remova nada, não altere o que já funciona sem ordem explícita.
 

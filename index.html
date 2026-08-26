@@ -33,6 +33,11 @@
             padding: 5px 10px;
             cursor: pointer;
         }
+        .box {
+            border: 1px solid black;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
     </style>
 </head>
 <body>
@@ -60,10 +65,62 @@
     <script>
         function mudarAba(nomeAba) {
             const content = document.getElementById('content');
-            content.innerHTML = `
-                <h1>${nomeAba}</h1>
-                <p>O conteúdo lógico da aba "${nomeAba}" será implementado aqui.</p>
-            `;
+            
+            if (nomeAba === 'Perfil') {
+                content.innerHTML = `
+                    <h1>👤 Perfil</h1>
+                    
+                    <div class="box">
+                        <h3>Editar Perfil</h3>
+                        <p>Nome: <input type="text" value="Usuário Padrão"></p>
+                        <p>Avatar/Logo: <button>Escolher Imagem</button></p>
+                        <p>Status: <input type="text" value="Estudando..."></p>
+                        <p>Bandeira: 
+                            <select>
+                                <option>🇧🇷 Brasil</option>
+                                <option>🇺🇸 EUA</option>
+                            </select>
+                        </p>
+                        <p>Tribo (12 Tribos):
+                            <select>
+                                <option>Rúben</option><option>Simeão</option><option>Levi</option>
+                                <option>Judá</option><option>Dã</option><option>Naftali</option>
+                                <option>Gade</option><option>Aser</option><option>Issacar</option>
+                                <option>Zebulom</option><option>José (Manassés/Efraim)</option><option>Benjamim</option>
+                            </select>
+                        </p>
+                    </div>
+
+                    <div class="box">
+                        <h3>Conectar & Amigos</h3>
+                        <p>🔗 <b>Seu QR Code:</b> [IMAGEM DO QR CODE]</p>
+                        <p><button>Escanear QR Code de Amigo</button></p>
+                        <hr>
+                        <p><b>Lista de Amigos</b></p>
+                        <ul>
+                            <li>Amigo 1 <button>Remover</button></li>
+                            <li>Amigo 2 <button>Remover</button></li>
+                        </ul>
+                        <button>+ Adicionar Amigo por Nome</button>
+                    </div>
+
+                    <div class="box">
+                        <h3>Ligas e Troféus</h3>
+                        <p>🛡️ Liga Atual: <b>Prata</b></p>
+                        <p>🏆 Troféus: <b>15</b></p>
+                        <p>🏅 Medalhas:</p>
+                        <ul>
+                            <li>Medalha de 5 Dias Seguidos</li>
+                            <li>Medalha de 10 Lições Perfeitas</li>
+                        </ul>
+                    </div>
+                `;
+            } else {
+                content.innerHTML = `
+                    <h1>${nomeAba}</h1>
+                    <p>O conteúdo lógico da aba "${nomeAba}" será implementado aqui.</p>
+                `;
+            }
         }
     </script>
 </body>
