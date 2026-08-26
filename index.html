@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verbum 2.0</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: monospace;
+            background-color: white;
+            color: black;
+        }
+        #content {
+            padding: 20px;
+            padding-bottom: 60px; /* Espaço para a barra inferior */
+        }
+        nav {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            border-top: 1px solid black;
+            background-color: white;
+            padding: 10px 0;
+        }
+        button {
+            background: none;
+            border: 1px solid black;
+            font-size: 24px;
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div id="content">
+        <h1>Início</h1>
+        <p>Bem-vindo ao Verbum 2.0. Selecione uma aba na barra inferior.</p>
+    </div>
+
+    <!-- Barra de Navegação Inferior (Inspirada nas 6 abas do Duolingo) -->
+    <nav>
+        <!-- 1. Aprender / Trilha -->
+        <button onclick="mudarAba('Trilha')">🏠</button>
+        <!-- 2. Missões / Baú -->
+        <button onclick="mudarAba('Missões')">🎁</button>
+        <!-- 3. Ligas / Leaderboard -->
+        <button onclick="mudarAba('Ligas')">🛡️</button>
+        <!-- 4. Perfil -->
+        <button onclick="mudarAba('Perfil')">👤</button>
+        <!-- 5. Novidades / Feed -->
+        <button onclick="mudarAba('Novidades')">📰</button>
+        <!-- 6. Mais / Prática -->
+        <button onclick="mudarAba('Mais')">⋯</button>
+    </nav>
+
+    <script>
+        function mudarAba(nomeAba) {
+            const content = document.getElementById('content');
+            content.innerHTML = `
+                <h1>${nomeAba}</h1>
+                <p>O conteúdo lógico da aba "${nomeAba}" será implementado aqui.</p>
+            `;
+        }
+    </script>
+</body>
+</html>
