@@ -38,6 +38,24 @@
             padding: 15px;
             margin-bottom: 15px;
         }
+        .game-row {
+            display: flex;
+            overflow-x: auto;
+            gap: 10px;
+            padding: 10px 0;
+        }
+        .game-square {
+            min-width: 120px;
+            height: 120px;
+            border: 1px solid black;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 5px;
+        }
     </style>
 </head>
 <body>
@@ -52,8 +70,8 @@
         <button onclick="mudarAba('Trilha')">🏠</button>
         <!-- 2. Chat com IA / Conversacional -->
         <button onclick="mudarAba('Chat com IA')">🤖</button>
-        <!-- 3. Ligas / Leaderboard -->
-        <button onclick="mudarAba('Ligas')">🛡️</button>
+        <!-- 3. Hub de Jogos -->
+        <button onclick="mudarAba('Hub de Jogos')">🎮</button>
         <!-- 4. Perfil -->
         <button onclick="mudarAba('Perfil')">👤</button>
         <!-- 5. Plano Pro / Loja -->
@@ -155,11 +173,55 @@
                         <p>Outras opções extras ficarão aqui.</p>
                     </div>
                 `;
+            } else if (nomeAba === 'Hub de Jogos') {
+                content.innerHTML = `
+                    <h1>🎮 Hub de Jogos</h1>
+                    <p>Escolha um jogo bíblico abaixo. Jogue localmente ou com amigos (multiplayer)!</p>
+                    
+                    <div class="box">
+                        <h3>🔥 Populares</h3>
+                        <div class="game-row">
+                            <div class="game-square" onclick="abrirJogo('Quiz Bíblico')">Quiz Bíblico</div>
+                            <div class="game-square" onclick="abrirJogo('Forca Cristã')">Forca Cristã</div>
+                            <div class="game-square" onclick="abrirJogo('Cartas dos Apóstolos')">Cartas dos Apóstolos</div>
+                            <div class="game-square" onclick="abrirJogo('Jornada de Paulo')">Jornada de Paulo</div>
+                        </div>
+                    </div>
+
+                    <div class="box">
+                        <h3>🧩 Estratégia e Tabuleiro</h3>
+                        <div class="game-row">
+                            <div class="game-square" onclick="abrirJogo('Construtores da Arca')">Construtores da Arca</div>
+                            <div class="game-square" onclick="abrirJogo('Batalha de Jericó')">Batalha de Jericó</div>
+                            <div class="game-square" onclick="abrirJogo('Xadrez Bíblico')">Xadrez Bíblico</div>
+                            <div class="game-square" onclick="abrirJogo('Reis de Israel')">Reis de Israel</div>
+                        </div>
+                    </div>
+                    
+                    <div class="box">
+                        <h3>⚔️ Ação e Aventura</h3>
+                        <div class="game-row">
+                            <div class="game-square" onclick="abrirJogo('Davi vs Golias')">Davi vs Golias</div>
+                            <div class="game-square" onclick="abrirJogo('Fuga do Egito')">Fuga do Egito</div>
+                            <div class="game-square" onclick="abrirJogo('Os 10 Mandamentos')">Os 10 Mandamentos</div>
+                            <div class="game-square" onclick="abrirJogo('Arca da Aliança')">Defesa da Arca</div>
+                        </div>
+                    </div>
+                `;
             } else {
                 content.innerHTML = `
                     <h1>${nomeAba}</h1>
                     <p>O conteúdo lógico da aba "${nomeAba}" será implementado aqui.</p>
                 `;
+            }
+        }
+
+        function abrirJogo(nome) {
+            const escolha = prompt(\`Você escolheu \${nome}.\\nDigite 1 para jogar LOCAL ou 2 para MULTIPLAYER:\`);
+            if (escolha === '1') {
+                alert(\`Iniciando \${nome} no modo LOCAL...\`);
+            } else if (escolha === '2') {
+                alert(\`Procurando jogadores para \${nome} no modo MULTIPLAYER...\`);
             }
         }
     </script>
