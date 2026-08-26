@@ -1,5 +1,55 @@
 <button class="btn-back" onclick="mudarAba('mais')">⬅️ Voltar</button>
 <h1>⚙️ Configurações</h1>
+
 <div class="box">
-    <p>Opções de som, notificações, preferências de conta, etc.</p>
+    <h3>👤 Conta e Perfil</h3>
+    <p><b>Email:</b> usuario@email.com <button>Alterar</button></p>
+    <p><b>Senha:</b> ******** <button>Redefinir</button></p>
+    <p><b>Plano Atual:</b> Básico <button onclick="mudarAba('loja')">Fazer Upgrade</button></p>
+    <hr>
+    <p><button>Desconectar</button> <button>Excluir Conta</button></p>
+</div>
+
+<div class="box">
+    <h3>📱 Preferências do App</h3>
+    <p>
+        Tema Visual:<br>
+        <select>
+            <option>Claro (Padrão)</option>
+            <option>Escuro (Dark Mode)</option>
+            <option>Automático do Sistema</option>
+        </select>
+    </p>
+    <p><label><input type="checkbox" checked> Efeitos Sonoros</label></p>
+    <p><label><input type="checkbox" checked> Vibração Haptica</label></p>
+    <p><label><input type="checkbox" checked> Animações Fluidas</label></p>
+</div>
+
+<div class="box">
+    <h3>🔔 Notificações</h3>
+    <p><label><input type="checkbox" checked> Lembretes de Ofensiva Diária</label></p>
+    <p><label><input type="checkbox" checked> Alertas de Rebaixamento da Liga</label></p>
+    <p><label><input type="checkbox" checked> Interações de Amigos (Social)</label></p>
+    <p><label><input type="checkbox" checked> Ofertas da Loja Verbum</label></p>
+</div>
+
+<div class="box">
+    <h3>🤖 Ajustes da IA Llama</h3>
+    <p>
+        Velocidade da Voz da IA:<br>
+        <select>
+            <option>Lenta</option>
+            <option selected>Normal</option>
+            <option>Rápida</option>
+        </select>
+    </p>
+    <p><label><input type="checkbox" checked> Transcrição automática de áudio em texto</label></p>
+</div>
+
+<div class="box">
+    <h3>📜 Privacidade e Suporte</h3>
+    <p><button>Termos de Uso</button></p>
+    <p><button>Política de Privacidade</button></p>
+    <p><button>Falar com o Suporte (Ajuda)</button></p>
+    <p><i>Verbum 2.0 - Versão 1.0.0 (Build 42)</i></p>
 </div>
