@@ -35,3 +35,19 @@ Este é o único e definitivo documento de diretrizes para o desenvolvimento do 
 ## 3. O Mapa de Funcionalidades (Bottom Navigation)
 
 *Aguardando as instruções finais e a foto/print do idealizador para detalhar o funcionamento exato das abas de navegação.*
+
+## 4. Decisões sobre o Aplicativo
+
+### Inteligência Artificial Local (Separação de Contextos)
+A aplicação utilizará modelos locais, separados em duas frentes distintas para não sobrecarregar ou misturar as funções:
+
+1. **Chat com IA (Aba de Navegação):**
+   - Substitui a antiga aba de "Missões".
+   - **Modelo Utilizado:** Llama (exclusivo).
+   - **Função:** Conversacional.
+   - **Restrição de Domínio:** O chat será treinado/refinado para responder **unicamente** sobre o conteúdo da Bíblia e sempre a partir da perspectiva teológica da **Igreja Adventista do Sétimo Dia**.
+   - Não haverá uso do MiniLM nesta aba.
+
+2. **Correção de Perguntas Discursivas (Aba Trilha):**
+   - **Modelos Utilizados:** MiniLM e Llama (atuando em conjunto de forma híbrida, seguindo a lógica do BioBlocks).
+   - **Função:** Analisar as respostas escritas do usuário, corrigir, dar uma nota e fornecer feedback estruturado no decorrer do estudo.
