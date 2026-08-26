@@ -56,8 +56,8 @@
         <button onclick="mudarAba('Ligas')">🛡️</button>
         <!-- 4. Perfil -->
         <button onclick="mudarAba('Perfil')">👤</button>
-        <!-- 5. Novidades / Feed -->
-        <button onclick="mudarAba('Novidades')">📰</button>
+        <!-- 5. Plano Pro / Loja -->
+        <button onclick="mudarAba('Plano Pro')">💎</button>
         <!-- 6. Mais / Prática -->
         <button onclick="mudarAba('Mais')">⋯</button>
     </nav>
@@ -120,6 +120,39 @@
                             <li>🏅 Medalha de 10 Lições Perfeitas</li>
                             <li>⭐ Conquista: Primeiro 100%</li>
                         </ul>
+                    </div>
+                `;
+            } else if (nomeAba === 'Plano Pro') {
+                content.innerHTML = `
+                    <h1>💎 Verbum Pro Max</h1>
+                    <p>Assine a versão premium para benefícios exclusivos!</p>
+                    
+                    <div class="box">
+                        <h3>Benefícios do Plano Pro</h3>
+                        <ul>
+                            <li>🗣️ <b>IA Conversacional por Voz:</b> Converse com o Llama falando, além de texto!</li>
+                            <li>🃏 <b>Cartas Especiais:</b> Receba um pacote gratuito todo mês para usar no futuro Hub de Jogos.</li>
+                            <li>🚀 <b>Acesso Antecipado:</b> Receba novas atualizações e funcionalidades antes de todo mundo.</li>
+                        </ul>
+                        <button style="width: 100%; padding: 10px; background-color: black; color: white; border: none; font-weight: bold; cursor: pointer;">Assinar o Plano Pro</button>
+                    </div>
+                `;
+            } else if (nomeAba === 'Mais') {
+                content.innerHTML = `
+                    <h1>⋯ Mais</h1>
+                    
+                    <div class="box">
+                        <h3>📰 Novidades</h3>
+                        <p>O feed de novidades foi movido para cá.</p>
+                        <ul>
+                            <li>João atingiu uma ofensiva de 10 dias!</li>
+                            <li>Maria alcançou a Liga Ouro!</li>
+                        </ul>
+                    </div>
+
+                    <div class="box">
+                        <h3>⚙️ Configurações</h3>
+                        <p>Outras opções extras ficarão aqui.</p>
                     </div>
                 `;
             } else {
