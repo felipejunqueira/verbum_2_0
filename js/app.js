@@ -1,33 +1,27 @@
-// Mapeamento das abas para seus respectivos arquivos HTML
-const mapAbas = {
-    'Trilha': 'views/trilha.html',
-    'Chat com IA': 'views/chat.html',
-    'Hub de Jogos': 'views/jogos.html',
-    'Perfil': 'views/perfil.html',
-    'Loja': 'views/loja.html',
-    'Mais': 'views/mais.html',
-    'Sub_Missoes': 'views/sub_missoes.html',
-    'Sub_Ligas': 'views/sub_ligas.html',
-    'Sub_Social': 'views/sub_social.html',
-    'Sub_Config': 'views/sub_config.html'
-};
-
 async function mudarAba(nomeAba) {
     const content = document.getElementById('content');
-    const url = mapAbas[nomeAba];
-
-    if (!url) {
-        content.innerHTML = `<h1>${nomeAba}</h1><p>Erro: arquivo da aba não encontrado no mapeamento.</p>`;
-        return;
-    }
+    
+    // A Filosofia do Quebra-Cabeça (Regra #9)
+    // O sistema é agnóstico. Ele tenta carregar o arquivo com o nome exato solicitado.
+    const url = `views/${nomeAba}.html`;
 
     try {
         const response = await fetch(url);
-        if (!response.ok) throw new Error('Erro ao carregar a página');
+        if (!response.ok) {
+            // Se o arquivo não existir (foi deletado ou ainda não criado), não quebra o app.
+            content.innerHTML = `
+                <div style="text-align: center; margin-top: 50px;">
+                    <h1>🚧 Em Construção</h1>
+                    <p>A peça <b>${nomeAba}.html</b> não foi encontrada.</p>
+                    <p>Crie este arquivo na pasta views/ para plugar esta funcionalidade.</p>
+                </div>
+            `;
+            return;
+        }
         const html = await response.text();
         content.innerHTML = html;
     } catch (error) {
-        content.innerHTML = `<h1>Erro</h1><p>Não foi possível carregar a aba "${nomeAba}".</p>`;
+        content.innerHTML = `<h1>Erro de Conexão</h1><p>Não foi possível carregar a peça.</p>`;
         console.error(error);
     }
 }
@@ -43,5 +37,5 @@ function abrirJogo(nome) {
 
 // Inicia o app automaticamente na aba Trilha
 window.onload = function() {
-    mudarAba('Trilha');
+    mudarAba('trilha');
 };

@@ -34,6 +34,9 @@ Este é o único e definitivo documento de diretrizes para o desenvolvimento do 
 8. **Teto de Modularização (Máximo de 400 Linhas)**
    Nenhum arquivo pode ultrapassar 400 linhas. O projeto deve ser ultra-modular, o que também auxilia diretamente na regra nº 1 (limite de contexto da IA).
 
+9. **A Filosofia do Quebra-Cabeça (Modularidade e Descartabilidade Absoluta)**
+   Todo o código deve ser tratado como peças de Lego. Cada aba, botão ou módulo deve ser construído em arquivos separados. O sistema não deve possuir dependências engessadas; qualquer arquivo deve poder ser deletado ou criado sem quebrar as outras partes do aplicativo. A complexidade de uma funcionalidade vive apenas dentro dela mesma.
+
 ## 3. O Mapa de Funcionalidades (Bottom Navigation)
 
 *Aguardando as instruções finais e a foto/print do idealizador para detalhar o funcionamento exato das abas de navegação.*
