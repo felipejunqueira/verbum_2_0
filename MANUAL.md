@@ -16,7 +16,10 @@ Este é o único e definitivo documento de diretrizes para o desenvolvimento do 
 3. **Garantia de Regressão Zero (A Regra de Ouro)**
    Cada commit deve manter o sistema funcionando. É proibido salvar código que quebre algo que já funcionava antes. O desenvolvimento é uma linha contínua de estabilidade. Não remova nada, não altere o que já funciona sem ordem explícita.
 
-4. **Estética Zero (A Regra do Preto e Branco)**
+4. **Verificação e Teste Obrigatórios (Anti-Quebra)**
+   Antes de considerar uma tarefa concluída ou realizar um commit, o código DEVE ser rigorosamente verificado quanto a erros de sintaxe (como caracteres escapados indevidamente). Qualquer quebra nas funcionalidades anteriores por falta de atenção aos detalhes resultará em violação grave deste documento.
+
+5. **Estética Zero (A Regra do Preto e Branco)**
    Nenhuma cor, sombra, borda arredondada ou estilo visual será implementado na fase de estruturação. "Quadradinhos toscos" e telas puramente lógicas são o padrão ouro agora. A aparência é um problema futuro; hoje, apenas a funcionalidade importa.
 
 5. **Exclusividade Mobile-First**
