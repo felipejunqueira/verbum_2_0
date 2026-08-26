@@ -60,8 +60,7 @@
 </head>
 <body>
     <div id="content">
-        <h1>Início</h1>
-        <p>Bem-vindo ao Verbum 2.0. Selecione uma aba na barra inferior.</p>
+        <!-- O conteúdo será injetado pelo JavaScript no carregamento da página -->
     </div>
 
     <!-- Barra de Navegação Inferior (Inspirada nas 6 abas do Duolingo) -->
@@ -84,7 +83,57 @@
         function mudarAba(nomeAba) {
             const content = document.getElementById('content');
             
-            if (nomeAba === 'Perfil') {
+            if (nomeAba === 'Trilha') {
+                content.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid black; padding-bottom: 10px; margin-bottom: 20px;">
+                        <div>
+                            📖 
+                            <select id="livro-biblia" onchange="alert('Trocando a trilha para o livro de ' + this.value + '!')">
+                                <option>Gênesis</option><option>Êxodo</option><option>Levítico</option>
+                                <option>Números</option><option>Deuteronômio</option><option>Josué</option>
+                                <option>Juízes</option><option>Rute</option><option>1 Samuel</option>
+                                <option>2 Samuel</option><option>1 Reis</option><option>2 Reis</option>
+                                <option>1 Crônicas</option><option>2 Crônicas</option><option>Esdras</option>
+                                <option>Neemias</option><option>Ester</option><option>Jó</option>
+                                <option>Salmos</option><option>Provérbios</option><option>Eclesiastes</option>
+                                <option>Cantares</option><option>Isaías</option><option>Jeremias</option>
+                                <option>Lamentações</option><option>Ezequiel</option><option>Daniel</option>
+                                <option>Oseias</option><option>Joel</option><option>Amós</option>
+                                <option>Obadias</option><option>Jonas</option><option>Miqueias</option>
+                                <option>Naum</option><option>Habacuque</option><option>Sofonias</option>
+                                <option>Ageu</option><option>Zacarias</option><option>Malaquias</option>
+                                <option disabled>── NOVO TESTAMENTO ──</option>
+                                <option>Mateus</option><option>Marcos</option><option>Lucas</option>
+                                <option>João</option><option>Atos</option><option>Romanos</option>
+                                <option>1 Coríntios</option><option>2 Coríntios</option><option>Gálatas</option>
+                                <option>Efésios</option><option>Filipenses</option><option>Colossenses</option>
+                                <option>1 Tessalonicenses</option><option>2 Tessalonicenses</option><option>1 Timóteo</option>
+                                <option>2 Timóteo</option><option>Tito</option><option>Filemom</option>
+                                <option>Hebreus</option><option>Tiago</option><option>1 Pedro</option>
+                                <option>2 Pedro</option><option>1 João</option><option>2 João</option>
+                                <option>3 João</option><option>Judas</option><option>Apocalipse</option>
+                            </select>
+                        </div>
+                        <div title="Ofensiva">🔥 12</div>
+                        <div title="Diamantes/Moedas">💎 500</div>
+                        <div title="Corações/Energia">❤️ 5</div>
+                    </div>
+
+                    <div style="text-align: center; padding: 20px 0;">
+                        <p><b>Seção 1, Unidade 1: A Criação</b></p>
+                        
+                        <div class="box" style="width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 30px auto; cursor: pointer; display: flex; align-items: center; justify-content: center;" onclick="alert('Iniciando Nível 1 - Perguntas Discursivas e Objetivas')">1</div>
+                        
+                        <div class="box" style="width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 30px 40px; cursor: pointer; display: flex; align-items: center; justify-content: center;" onclick="alert('Iniciando Nível 2')">2</div>
+                        
+                        <div class="box" style="width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 30px 80px; cursor: pointer; display: flex; align-items: center; justify-content: center;" onclick="alert('Iniciando Nível 3')">3</div>
+                        
+                        <div class="box" style="width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 30px 40px; cursor: pointer; display: flex; align-items: center; justify-content: center;" onclick="alert('Iniciando Baú de Recompensas')">🎁</div>
+                        
+                        <div class="box" style="width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 30px auto; cursor: pointer; display: flex; align-items: center; justify-content: center;" onclick="alert('Iniciando Nível 4')">4</div>
+                    </div>
+                `;
+            } else if (nomeAba === 'Perfil') {
                 content.innerHTML = `
                     <h1>👤 Perfil</h1>
                     
@@ -224,6 +273,11 @@
                 alert(`Procurando jogadores para ${nome} no modo MULTIPLAYER...`);
             }
         }
+
+        // Inicia o app automaticamente na aba Trilha
+        window.onload = function() {
+            mudarAba('Trilha');
+        };
     </script>
 </body>
 </html>
