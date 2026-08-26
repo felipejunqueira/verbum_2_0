@@ -1,33 +1,33 @@
-<div style="display: flex; height: 65vh; border: 1px solid black; margin-top: 10px;">
+<div class="chat-container">
     <!-- Menu Lateral Esquerdo (Histórico) -->
-    <div style="width: 35%; border-right: 1px solid black; padding: 10px; overflow-y: auto;">
+    <div class="chat-sidebar">
         <b>Histórico</b>
-        <button style="width: 100%; margin: 10px 0; padding: 5px; cursor: pointer; border: 1px solid black; background: #eee;">+ Novo Chat</button>
-        <ul style="list-style-type: none; padding-left: 0; font-size: 14px; margin-top: 0;">
-            <li style="border-bottom: 1px solid #ccc; padding: 8px 0; cursor: pointer;">A Natureza de Cristo</li>
-            <li style="border-bottom: 1px solid #ccc; padding: 8px 0; cursor: pointer;">Santuário Celestial</li>
-            <li style="border-bottom: 1px solid #ccc; padding: 8px 0; cursor: pointer;">O Sábado em Gênesis</li>
-            <li style="border-bottom: 1px solid #ccc; padding: 8px 0; cursor: pointer;">Profecias de Daniel 2</li>
-            <li style="border-bottom: 1px solid #ccc; padding: 8px 0; cursor: pointer;">O Estado dos Mortos</li>
-            <li style="border-bottom: 1px solid #ccc; padding: 8px 0; cursor: pointer;">Quem são os 144 mil?</li>
+        <button class="btn-new-chat">+ Novo Chat</button>
+        <ul class="chat-history-list">
+            <li class="chat-history-item">A Natureza de Cristo</li>
+            <li class="chat-history-item">Santuário Celestial</li>
+            <li class="chat-history-item">O Sábado em Gênesis</li>
+            <li class="chat-history-item">Profecias de Daniel 2</li>
+            <li class="chat-history-item">O Estado dos Mortos</li>
+            <li class="chat-history-item">Quem são os 144 mil?</li>
         </ul>
     </div>
     
     <!-- Área Principal de Chat -->
-    <div style="width: 65%; display: flex; flex-direction: column;">
+    <div class="chat-main">
         
         <!-- Área de Exibição das Mensagens -->
-        <div style="flex-grow: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+        <div class="chat-messages">
             <!-- Mensagem do Usuário -->
-            <div style="align-self: flex-end; max-width: 80%;">
-                <div style="border: 1px solid black; padding: 8px; border-radius: 5px; background: #f0f0f0;">
+            <div class="chat-msg-user-container">
+                <div class="chat-msg-user">
                     Me explique sobre o Santuário Celestial de forma simples.
                 </div>
             </div>
             
             <!-- Mensagem da IA (Llama) -->
-            <div style="align-self: flex-start; max-width: 80%;">
-                <div style="border: 1px solid black; padding: 8px; border-radius: 5px;">
+            <div class="chat-msg-ai-container">
+                <div class="chat-msg-ai">
                     <b>🤖 Llama:</b><br>
                     O Santuário Celestial é o templo real de Deus no céu, do qual o santuário terrestre (construído por Moisés) era apenas uma cópia. Na visão adventista, Jesus atua hoje como nosso Sumo Sacerdote lá, intercedendo por nós.
                 </div>
@@ -35,9 +35,9 @@
         </div>
 
         <!-- Área de Input de Prompt -->
-        <div style="border-top: 1px solid black; padding: 10px; display: flex; gap: 5px;">
-            <input type="text" placeholder="Pergunte ao Llama (Perspectiva ASD)..." style="flex-grow: 1; padding: 5px; border: 1px solid black;">
-            <button onclick="alert('Enviando prompt para a IA Llama (processamento local)...')" style="padding: 5px 15px; cursor: pointer; border: 1px solid black; background: #ddd;">Enviar ➡️</button>
+        <div class="chat-input-area">
+            <input type="text" class="chat-input" placeholder="Pergunte ao Llama (Perspectiva ASD)...">
+            <button class="btn-send" onclick="alert('Enviando prompt para a IA Llama (processamento local)...')">Enviar ➡️</button>
         </div>
     </div>
 </div>
