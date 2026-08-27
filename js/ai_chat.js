@@ -1,9 +1,9 @@
 import * as webllm from "https://esm.run/@mlc-ai/web-llm";
 
 let engine = null;
-const MODEL_ID = "Llama-3.2-1B-Instruct-q4f16_1-MLC"; 
+const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC"; 
 
-// Precisamos manter a conversa para o contexto (Memória do Llama)
+// Precisamos manter a conversa para o contexto (Memória da IA)
 let chatHistory = [
     { role: "system", content: "Você é um assistente teológico especializado na Bíblia e na doutrina da Igreja Adventista do Sétimo Dia. Responda em português de forma clara, amigável e objetiva, ideal para o público infanto-juvenil." }
 ];
@@ -37,7 +37,7 @@ window.startAI = async function() {
                 bubble.className = msg.role === "user" ? "chat-msg-user" : "chat-msg-ai";
                 
                 if (msg.role === "assistant") {
-                    bubble.innerHTML = "<b>🤖 Llama:</b><br>" + msg.content.replace(/\n/g, '<br>');
+                    bubble.innerHTML = "<b>🤖 IA:</b><br>" + msg.content.replace(/\n/g, '<br>');
                 } else {
                     bubble.innerText = msg.content;
                 }
@@ -107,7 +107,7 @@ window.sendChatMessage = async function() {
     aiDivContainer.className = "chat-msg-ai-container";
     const aiDiv = document.createElement("div");
     aiDiv.className = "chat-msg-ai";
-    aiDiv.innerHTML = "<b>🤖 Llama:</b><br><i>Pensando (Pode demorar na 1ª vez)...</i>";
+    aiDiv.innerHTML = "<b>🤖 IA:</b><br><i>Pensando (Pode demorar na 1ª vez)...</i>";
     aiDivContainer.appendChild(aiDiv);
     chatMessages.appendChild(aiDivContainer);
 
@@ -125,12 +125,12 @@ window.sendChatMessage = async function() {
         });
 
         let reply = "";
-        aiDiv.innerHTML = "<b>🤖 Llama:</b><br>";
+        aiDiv.innerHTML = "<b>🤖 IA:</b><br>";
         
         for await (const chunk of chunks) {
             reply += chunk.choices[0]?.delta.content || "";
             // Substituir quebras de linha nativas por <br> do HTML
-            aiDiv.innerHTML = "<b>🤖 Llama:</b><br>" + reply.replace(/\n/g, '<br>');
+            aiDiv.innerHTML = "<b>🤖 IA:</b><br>" + reply.replace(/\n/g, '<br>');
             chatMessages.scrollTop = chatMessages.scrollHeight;
         }
 
@@ -139,7 +139,7 @@ window.sendChatMessage = async function() {
 
     } catch (error) {
         console.error(error);
-        aiDiv.innerHTML = "<b>🤖 Llama:</b><br><i>[Erro Crítico no Motor]</i>";
+        aiDiv.innerHTML = "<b>🤖 IA:</b><br><i>[Erro Crítico no Motor]</i>";
     }
 
     // Liberar interface
