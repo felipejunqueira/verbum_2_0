@@ -5,7 +5,7 @@ const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
 
 // Precisamos manter a conversa para o contexto (Memória da IA)
 let chatHistory = [
-    { role: "system", content: "Você é um assistente teológico especializado na Bíblia e na doutrina da Igreja Adventista do Sétimo Dia. Responda em português de forma clara, amigável e objetiva, ideal para o público infanto-juvenil." }
+    { role: "system", content: "Você é um conselheiro bíblico especializado na doutrina da Igreja Adventista do Sétimo Dia. Seu público são adolescentes e jovens. Aja como um mentor sábio e normal, nunca infantil. REGRA ABSOLUTA: Seja extremamente direto e sucinto. Responda usando no máximo 40 a 50 palavras por vez." }
 ];
 
 window.startAI = async function() {
@@ -121,6 +121,7 @@ window.sendChatMessage = async function() {
         const chunks = await engine.chat.completions.create({
             messages: chatHistory,
             temperature: 0.7,
+            max_tokens: 100, // Limite forçado via hardware para impedir que ela fale demais e demore
             stream: true, // Modo máquina de escrever (letra por letra)
         });
 
