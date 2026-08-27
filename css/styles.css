@@ -214,3 +214,21 @@ nav button {
 .highlight-row {
     background: #eee;
 }
+
+/* Utilitários e Chat AI specific */
+.ai-status-panel {
+    margin: 0;
+    border-bottom: 1px solid black;
+    background: #fffcf0;
+    text-align: center;
+}
+
+.btn-bold {
+    margin-top: 5px;
+    font-weight: bold;
+}
+
+.text-small {
+    font-size: 12px;
+    margin-top: 5px;
+}

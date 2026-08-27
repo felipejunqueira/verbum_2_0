@@ -16,6 +16,17 @@ window.startAI = async function() {
     const btnSend = document.getElementById("btn-send-chat");
 
     if (btn) btn.disabled = true;
+
+    // Proteção: Se a IA já foi carregada, não baixa de novo ao voltar para a aba
+    if (engine !== null) {
+        if (statusText) statusText.innerText = "🟢 IA Pronta e 100% Offline!";
+        if (progressText) progressText.innerText = "IA já está na memória. Pode conversar.";
+        if (btn) btn.style.display = "none";
+        if (chatInput) chatInput.disabled = false;
+        if (btnSend) btnSend.disabled = false;
+        return;
+    }
+
     if (statusText) statusText.innerText = "Verificando Placa de Vídeo (WebGPU)...";
 
     try {
