@@ -1,0 +1,20 @@
+<div class="box" style="margin-top: 20px;">
+    <h2 id="quiz-title">Carregando Pergunta...</h2>
+    <p id="quiz-question" style="font-size: 1.2em;"></p>
+    
+    <div id="quiz-options" style="display: none; margin-bottom: 20px;">
+        <!-- Alternativas injetadas aqui -->
+    </div>
+    
+    <div id="quiz-discursive" style="display: none; margin-bottom: 20px;">
+        <textarea id="quiz-textarea" rows="4" style="width: 100%; border: 2px solid #555; padding: 10px;" placeholder="Escreva sua resposta aqui..."></textarea>
+    </div>
+    
+    <button id="btn-verify" class="btn-bold" onclick="window.verifyAnswer()" style="width: 100%; padding: 15px; background: #eee;">Verificar Resposta</button>
+    
+    <div id="quiz-feedback-box" class="box" style="display: none; margin-top: 20px; border: 2px dashed #000;">
+        <h3 id="quiz-feedback-title"></h3>
+        <p id="quiz-feedback-text"></p>
+        <button id="btn-next" class="btn-bold" onclick="window.nextQuestion()" style="width: 100%; margin-top: 10px;">Continuar ➡️</button>
+    </div>
+</div>

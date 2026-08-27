@@ -1,7 +1,7 @@
 import * as webllm from "https://esm.run/@mlc-ai/web-llm";
 
 let engine = null;
-const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC"; 
+const MODEL_ID = "Llama-3.2-1B-Instruct-q4f16_1-MLC"; 
 
 // Tenta carregar do disco do celular, se não existir, cria o novo.
 let chatHistory = JSON.parse(localStorage.getItem('verbum_chat_history')) || [
@@ -159,4 +159,25 @@ window.sendChatMessage = async function() {
     chatInput.disabled = false;
     btnSend.disabled = false;
     chatInput.focus();
+};
+
+window.generateAIFeedback = async function(questionText, studentAnswer, diagNota) {
+    if (!engine) throw new Error("Motor Llama não carregado. Baixe a IA primeiro.");
+    
+    const systemPrompt = "Você é o tutor pedagógico do jogo Verbum 2.0. Redija um MICRO-FEEDBACK amigável e encorajador (estilo Duolingo) com base no diagnóstico matemático. Regras: 1. Destaque o que acertou ou dê uma dica rápida se errou. 2. Máximo de 2 a 3 linhas (30 a 50 palavras). 3. Escreva APENAS o feedback, sem introduções.";
+    
+    const userPrompt = `PERGUNTA: ${questionText}\nRESPOSTA DO ALUNO: "${studentAnswer}"\nDIAGNÓSTICO DA IA: A resposta do aluno está matematicamente ${diagNota}.\n\nFeedback formativo:`;
+    
+    const messages = [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+    ];
+
+    const reply = await engine.chat.completions.create({
+        messages: messages,
+        temperature: 0.2,
+        max_tokens: 100
+    });
+    
+    return reply.choices[0].message.content;
 };
