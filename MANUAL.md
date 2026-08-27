@@ -31,8 +31,8 @@ Este é o único e definitivo documento de diretrizes para o desenvolvimento do 
 7. **Vanguarda Tecnológica (Zero Gambiarras)**
    Gambiarras, remendos e "jeitinhos" estão terminantemente proibidos. Utilizaremos sempre a solução técnica mais avançada, robusta e open source do mercado, não importando o nível de complexidade ou trabalho que isso exija. O foco é fazer direito na primeira vez.
 
-8. **Teto de Modularização (Máximo de 400 Linhas)**
-   Nenhum arquivo pode ultrapassar 400 linhas. O projeto deve ser ultra-modular, o que também auxilia diretamente na regra nº 1 (limite de contexto da IA).
+8. **Teto de Modularização (Máximo de 300 Linhas)**
+   Nenhum arquivo pode ultrapassar 300 linhas. O projeto deve ser ultra-modular, o que também auxilia diretamente na regra nº 1 (limite de contexto da IA).
 
 9. **A Filosofia do Quebra-Cabeça (Modularidade e Descartabilidade Absoluta)**
    Todo o código deve ser tratado como peças de Lego. Cada aba, botão ou módulo deve ser construído em arquivos separados. O sistema não deve possuir dependências engessadas; qualquer arquivo deve poder ser deletado ou criado sem quebrar as outras partes do aplicativo. A complexidade de uma funcionalidade vive apenas dentro dela mesma.

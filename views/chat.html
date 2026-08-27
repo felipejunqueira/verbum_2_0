@@ -25,7 +25,7 @@
 
         <!-- Área de Input de Prompt -->
         <div class="chat-input-area">
-            <input type="text" id="chat-input" class="chat-input" placeholder="Pergunte à IA (Perspectiva ASD)..." disabled>
+            <input type="text" id="chat-input" class="chat-input" placeholder="Pergunte à IA (Perspectiva ASD)..." disabled onkeypress="if(event.key === 'Enter') window.sendChatMessage()">
             <button id="btn-send-chat" class="btn-send" onclick="window.sendChatMessage()" disabled>Enviar ➡️</button>
         </div>
     </div>
