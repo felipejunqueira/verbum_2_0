@@ -4,40 +4,29 @@
         <b>Histórico</b>
         <button class="btn-new-chat">+ Novo Chat</button>
         <ul class="chat-history-list">
-            <li class="chat-history-item">A Natureza de Cristo</li>
             <li class="chat-history-item">Santuário Celestial</li>
-            <li class="chat-history-item">O Sábado em Gênesis</li>
-            <li class="chat-history-item">Profecias de Daniel 2</li>
-            <li class="chat-history-item">O Estado dos Mortos</li>
-            <li class="chat-history-item">Quem são os 144 mil?</li>
         </ul>
     </div>
     
     <!-- Área Principal de Chat -->
     <div class="chat-main">
         
+        <!-- Painel de Download da IA -->
+        <div class="box" style="margin: 0; border-bottom: 1px solid black; background: #fffcf0; text-align: center;">
+            <b>Status:</b> <span id="ai-status">Pronto para iniciar (100% Offline)</span><br>
+            <button id="btn-start-ai" onclick="window.startAI()" style="margin-top: 5px; font-weight: bold;">Baixar IA Offline (~700MB)</button>
+            <p id="ai-progress-text" style="font-size: 12px; margin-top: 5px;"></p>
+        </div>
+
         <!-- Área de Exibição das Mensagens -->
-        <div class="chat-messages">
-            <!-- Mensagem do Usuário -->
-            <div class="chat-msg-user-container">
-                <div class="chat-msg-user">
-                    Me explique sobre o Santuário Celestial de forma simples.
-                </div>
-            </div>
-            
-            <!-- Mensagem da IA (Llama) -->
-            <div class="chat-msg-ai-container">
-                <div class="chat-msg-ai">
-                    <b>🤖 Llama:</b><br>
-                    O Santuário Celestial é o templo real de Deus no céu, do qual o santuário terrestre (construído por Moisés) era apenas uma cópia. Na visão adventista, Jesus atua hoje como nosso Sumo Sacerdote lá, intercedendo por nós.
-                </div>
-            </div>
+        <div class="chat-messages" id="chat-messages">
+            <!-- As mensagens serão injetadas via Javascript aqui -->
         </div>
 
         <!-- Área de Input de Prompt -->
         <div class="chat-input-area">
-            <input type="text" class="chat-input" placeholder="Pergunte ao Llama (Perspectiva ASD)...">
-            <button class="btn-send" onclick="alert('Enviando prompt para a IA Llama (processamento local)...')">Enviar ➡️</button>
+            <input type="text" id="chat-input" class="chat-input" placeholder="Pergunte ao Llama (Perspectiva ASD)..." disabled>
+            <button id="btn-send-chat" class="btn-send" onclick="window.sendChatMessage()" disabled>Enviar ➡️</button>
         </div>
     </div>
 </div>

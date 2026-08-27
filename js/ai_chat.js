@@ -1,0 +1,115 @@
+import * as webllm from "https://esm.run/@mlc-ai/web-llm";
+
+let engine = null;
+const MODEL_ID = "Llama-3.2-1B-Instruct-q4f16_1-MLC"; 
+
+// Precisamos manter a conversa para o contexto (Memória do Llama)
+let chatHistory = [
+    { role: "system", content: "Você é um assistente teológico especializado na Bíblia e na doutrina da Igreja Adventista do Sétimo Dia. Responda em português de forma clara, amigável e objetiva, ideal para o público infanto-juvenil." }
+];
+
+window.startAI = async function() {
+    const btn = document.getElementById("btn-start-ai");
+    const statusText = document.getElementById("ai-status");
+    const progressText = document.getElementById("ai-progress-text");
+    const chatInput = document.getElementById("chat-input");
+    const btnSend = document.getElementById("btn-send-chat");
+
+    if (btn) btn.disabled = true;
+    if (statusText) statusText.innerText = "Verificando Placa de Vídeo (WebGPU)...";
+
+    try {
+        const initProgressCallback = (initProgress) => {
+            if (progressText) {
+                progressText.innerText = initProgress.text;
+            }
+        };
+
+        engine = await webllm.CreateMLCEngine(MODEL_ID, {
+            initProgressCallback: initProgressCallback
+        });
+
+        if (statusText) statusText.innerText = "🟢 IA Pronta e 100% Offline!";
+        if (progressText) progressText.innerText = "Você já pode desligar sua internet se quiser.";
+        if (btn) btn.style.display = "none"; // Esconde o botão após o download
+        
+        if (chatInput) chatInput.disabled = false;
+        if (btnSend) btnSend.disabled = false;
+        
+    } catch (error) {
+        console.error(error);
+        if (statusText) statusText.innerText = "🔴 Erro Crítico (WebGPU não suportada neste navegador)";
+        if (progressText) progressText.innerText = error.message;
+    }
+};
+
+window.sendChatMessage = async function() {
+    const chatInput = document.getElementById("chat-input");
+    const chatMessages = document.getElementById("chat-messages");
+    const btnSend = document.getElementById("btn-send-chat");
+
+    if (!chatInput || !chatInput.value.trim() || !engine) return;
+
+    const userMessage = chatInput.value.trim();
+    chatInput.value = "";
+    
+    // 1. Mostrar mensagem do usuário na interface
+    const userDivContainer = document.createElement("div");
+    userDivContainer.className = "chat-msg-user-container";
+    const userDiv = document.createElement("div");
+    userDiv.className = "chat-msg-user";
+    userDiv.innerText = userMessage;
+    userDivContainer.appendChild(userDiv);
+    chatMessages.appendChild(userDivContainer);
+
+    chatMessages.scrollTop = chatMessages.scrollHeight; // Rolar para baixo
+
+    // Bloquear input enquanto a IA pensa
+    chatInput.disabled = true;
+    btnSend.disabled = true;
+
+    // 2. Criar espaço para a resposta da IA
+    const aiDivContainer = document.createElement("div");
+    aiDivContainer.className = "chat-msg-ai-container";
+    const aiDiv = document.createElement("div");
+    aiDiv.className = "chat-msg-ai";
+    aiDiv.innerHTML = "<b>🤖 Llama:</b><br><i>Pensando (Pode demorar na 1ª vez)...</i>";
+    aiDivContainer.appendChild(aiDiv);
+    chatMessages.appendChild(aiDivContainer);
+
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    // 3. Atualizar histórico lógico
+    chatHistory.push({ role: "user", content: userMessage });
+
+    try {
+        // 4. Pedir resposta para a placa de vídeo local
+        const chunks = await engine.chat.completions.create({
+            messages: chatHistory,
+            temperature: 0.7,
+            stream: true, // Modo máquina de escrever (letra por letra)
+        });
+
+        let reply = "";
+        aiDiv.innerHTML = "<b>🤖 Llama:</b><br>";
+        
+        for await (const chunk of chunks) {
+            reply += chunk.choices[0]?.delta.content || "";
+            // Substituir quebras de linha nativas por <br> do HTML
+            aiDiv.innerHTML = "<b>🤖 Llama:</b><br>" + reply.replace(/\n/g, '<br>');
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Salvar a resposta final no contexto para ela lembrar do assunto
+        chatHistory.push({ role: "assistant", content: reply });
+
+    } catch (error) {
+        console.error(error);
+        aiDiv.innerHTML = "<b>🤖 Llama:</b><br><i>[Erro Crítico no Motor]</i>";
+    }
+
+    // Liberar interface
+    chatInput.disabled = false;
+    btnSend.disabled = false;
+    chatInput.focus();
+};
