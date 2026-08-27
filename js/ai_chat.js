@@ -24,6 +24,29 @@ window.startAI = async function() {
         if (btn) btn.style.display = "none";
         if (chatInput) chatInput.disabled = false;
         if (btnSend) btnSend.disabled = false;
+        
+        // Recuperar o histórico visual na tela
+        const chatMessages = document.getElementById("chat-messages");
+        if (chatMessages) {
+            chatMessages.innerHTML = "";
+            for (let i = 1; i < chatHistory.length; i++) {
+                const msg = chatHistory[i];
+                const container = document.createElement("div");
+                container.className = msg.role === "user" ? "chat-msg-user-container" : "chat-msg-ai-container";
+                const bubble = document.createElement("div");
+                bubble.className = msg.role === "user" ? "chat-msg-user" : "chat-msg-ai";
+                
+                if (msg.role === "assistant") {
+                    bubble.innerHTML = "<b>🤖 Llama:</b><br>" + msg.content.replace(/\n/g, '<br>');
+                } else {
+                    bubble.innerText = msg.content;
+                }
+                
+                container.appendChild(bubble);
+                chatMessages.appendChild(container);
+            }
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
         return;
     }
 
