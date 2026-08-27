@@ -1,18 +1,30 @@
 import { pipeline, cos_sim } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.14.0';
 
 let extractor = null;
+let initPromise = null;
 
 export async function initEvaluator(progressCallback) {
     if (extractor !== null) return;
+    if (initPromise !== null) {
+        await initPromise;
+        return;
+    }
     
     // Carrega o modelo de similaridade vetorial (MiniLM) direto no navegador
-    extractor = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
+    initPromise = pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
         progress_callback: progressCallback
+    }).then(pipe => {
+        extractor = pipe;
     });
+    
+    await initPromise;
 }
 
 export async function evaluateTextSimilarity(studentAnswer, expectedAnswer) {
-    if (!extractor) throw new Error("MiniLM não inicializado. Carregue o modelo primeiro.");
+    if (!extractor) {
+        // Se a pessoa clicou muito rápido, aguarda terminar o download do background
+        await initEvaluator();
+    }
     
     // Transforma o texto do aluno e o gabarito em vetores matemáticos
     const outputStudent = await extractor(studentAnswer, { pooling: 'mean', normalize: true });
