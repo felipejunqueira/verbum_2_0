@@ -1,45 +1,49 @@
-import { pipeline, cos_sim } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.14.0';
+// Motor de Matemática Pura (Regras Simbólicas e Correspondência)
+// Substitui a dependência pesada do MiniLM por uma lógica de CPU ultra-rápida nativa.
 
-let extractor = null;
-let initPromise = null;
-
-export async function initEvaluator(progressCallback) {
-    if (extractor !== null) return;
-    if (initPromise !== null) {
-        await initPromise;
-        return;
-    }
-    
-    // Carrega o modelo de similaridade vetorial (MiniLM) direto no navegador
-    initPromise = pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
-        progress_callback: progressCallback
-    }).then(pipe => {
-        extractor = pipe;
-    });
-    
-    await initPromise;
+function normalizeText(text) {
+    if (!text) return "";
+    return text
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "") // Remove acentos
+        .replace(/[^\w\s]/gi, ' ')       // Remove pontuação
+        .trim();
 }
 
-export async function evaluateTextSimilarity(studentAnswer, expectedAnswer) {
-    if (!extractor) {
-        // Se a pessoa clicou muito rápido, aguarda terminar o download do background
-        await initEvaluator();
+/**
+ * Avalia a resposta do aluno com base em uma rubrica simbólica.
+ * @param {string} studentAnswer Resposta do aluno
+ * @param {object} rubric Objeto da rubrica com requiredConcepts
+ * @returns {object} { score: number, isCorrect: boolean, feedback: string }
+ */
+export async function evaluateSymbolic(studentAnswer, rubric) {
+    const normalizedAnswer = normalizeText(studentAnswer);
+    let score = 0;
+    
+    if (!rubric.requiredConcepts || rubric.requiredConcepts.length === 0) {
+        throw new Error("Rubrica inválida: faltam requiredConcepts.");
     }
-    
-    // Transforma o texto do aluno e o gabarito em vetores matemáticos
-    const outputStudent = await extractor(studentAnswer, { pooling: 'mean', normalize: true });
-    const outputExpected = await extractor(expectedAnswer, { pooling: 'mean', normalize: true });
-    
-    // Calcula a similaridade do cosseno entre os dois vetores
-    const similarity = cos_sim(outputStudent.data, outputExpected.data);
-    
-    // Regra importada do BioBlocks: Limiar de 0.70 (70%) para acerto
+
+    let conceptsFound = 0;
+    const totalConcepts = rubric.requiredConcepts.length;
+
+    rubric.requiredConcepts.forEach(concept => {
+        const normalizedConcept = normalizeText(concept);
+        if (normalizedAnswer.includes(normalizedConcept)) {
+            conceptsFound++;
+        }
+    });
+
+    score = conceptsFound / totalConcepts;
+
     return {
-        score: similarity,
-        isCorrect: similarity >= 0.70
+        score: score,
+        isCorrect: score >= 0.5, // Pelo menos 50% dos conceitos necessários encontrados
+        conceptsFound: conceptsFound,
+        totalConcepts: totalConcepts
     };
 }
 
-// Expõe globalmente para uso rápido nos outros scripts
-window.initMiniLM = initEvaluator;
-window.evaluateTextSimilarity = evaluateTextSimilarity;
+// Expõe globalmente
+window.evaluateSymbolic = evaluateSymbolic;

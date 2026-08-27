@@ -8,8 +8,8 @@ const QUIZ_DATA = {
         { type: "objective", question: "Qual foi o sinal da promessa de Deus a Noé?", options: ["Uma pomba", "Um arco-íris", "Uma ovelha"], answer: 1 }
     ],
     bolinha2: [
-        { type: "discursive", question: "Por que Deus decidiu enviar o dilúvio à terra?", expected: "Porque a terra estava cheia de corrupção e maldade humana." },
-        { type: "discursive", question: "O que significa o Sábado para a Igreja Adventista?", expected: "É um dia de descanso sagrado, um memorial da criação de Deus." }
+        { type: "discursive", question: "Por que Deus decidiu enviar o dilúvio à terra?", rubric: { requiredConcepts: ["corrupcao", "maldade", "pecado", "violencia"] } },
+        { type: "discursive", question: "O que significa o Sábado para a Igreja Adventista?", rubric: { requiredConcepts: ["descanso", "memorial", "criacao", "sinal"] } }
     ]
 };
 
@@ -25,12 +25,7 @@ window.startQuiz = async function(nodeId) {
     // Mostra a tela de quiz
     await mudarAba('quiz');
     
-    // Se for discursiva, inicializa o MiniLM em background (Regra Híbrida)
-    if (currentQuiz.some(q => q.type === "discursive")) {
-        if (window.initMiniLM) {
-            window.initMiniLM(progress => console.log("MiniLM:", progress));
-        }
-    }
+    // A Matemática Pura não precisa de inicialização, roda nativamente no JS
     
     loadQuestion();
 };
@@ -84,7 +79,7 @@ window.verifyAnswer = async function() {
         feedbackTitle.innerText = isCorrect ? "🎉 Correto!" : "❌ Incorreto";
         feedbackText.innerText = isCorrect ? "Exato! Você domina esse assunto." : `A resposta certa seria: ${q.options[q.answer]}`;
     } else {
-        // DISCURSIVA - Lógica Híbrida (MiniLM + Llama)
+        // DISCURSIVA - Lógica Híbrida (Matemática Pura + Qwen)
         const userAnswer = document.getElementById("quiz-textarea").value.trim();
         if (!userAnswer) {
              alert("Escreva alguma coisa.");
@@ -94,18 +89,18 @@ window.verifyAnswer = async function() {
         }
         
         try {
-            feedbackText.innerText = "Calculando similaridade vetorial (MiniLM)...";
-            const evalResult = await window.evaluateTextSimilarity(userAnswer, q.expected);
+            feedbackText.innerText = "Analisando conceitos (Matemática Pura)...";
+            const evalResult = await window.evaluateSymbolic(userAnswer, q.rubric);
             isCorrect = evalResult.isCorrect;
             const diagText = isCorrect ? "CORRETA" : "INCORRETA";
             feedbackTitle.innerText = isCorrect ? "🎉 Acerto Matemático!" : "❌ Erro Matemático";
-            feedbackText.innerText = `Similaridade calculada: ${(evalResult.score * 100).toFixed(1)}%. Gerando feedback formativo com o Llama...`;
+            feedbackText.innerText = `Conceitos encontrados: ${evalResult.conceptsFound}/${evalResult.totalConcepts}. Gerando feedback formativo com a IA...`;
             
             if (window.generateAIFeedback) {
                 const llamaFeedback = await window.generateAIFeedback(q.question, userAnswer, diagText);
                 feedbackText.innerText = llamaFeedback;
             } else {
-                feedbackText.innerText = `Sem Llama para feedback detalhado. Diagnóstico: ${diagText}.`;
+                feedbackText.innerText = `Sem IA para feedback detalhado. Diagnóstico: ${diagText}.`;
             }
         } catch (error) {
             console.error(error);

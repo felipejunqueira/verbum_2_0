@@ -1,7 +1,7 @@
 import * as webllm from "https://esm.run/@mlc-ai/web-llm";
 
 let engine = null;
-const MODEL_ID = "Llama-3.2-1B-Instruct-q4f16_1-MLC"; 
+const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC"; 
 
 // Tenta carregar do disco do celular, se não existir, cria o novo.
 let chatHistory = JSON.parse(localStorage.getItem('verbum_chat_history')) || [
