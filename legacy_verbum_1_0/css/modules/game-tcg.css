@@ -1,0 +1,200 @@
+/* ==========================================================================
+   AS 12 TRIBOS, LEADERBOARD, PERFIL & MODAIS
+   ========================================================================== */
+.tribes-grid, .shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px;
+}
+.tribe-card, .shop-card {
+  background: var(--bg-card);
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: 22px;
+  cursor: pointer;
+  transition: var(--transition-spring);
+  box-shadow: var(--shadow-sm);
+}
+.tribe-card:hover, .shop-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--gold-primary);
+  box-shadow: var(--shadow-card), var(--gold-glow);
+}
+.tribe-card.active-clan {
+  border-color: var(--gold-primary);
+  background: rgba(245, 158, 11, 0.08);
+  box-shadow: var(--gold-glow);
+}
+.tribe-symbol, .shop-icon { font-size: 2.8rem; margin-bottom: 8px; }
+.tribe-name, .shop-name { font-size: 1.25rem; font-weight: 900; margin-bottom: 4px; font-family: var(--font-display); }
+.tribe-title { font-size: 0.85rem; color: var(--gold-primary); font-weight: 800; margin-bottom: 8px; }
+.tribe-desc, .shop-desc { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.45; margin-bottom: 16px; }
+
+.btn-buy-pack {
+  width: 100%;
+  background: var(--gold-gradient);
+  color: var(--text-on-gold);
+  font-weight: 900;
+  font-size: 0.88rem;
+  border: none;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  box-shadow: var(--shadow-3d-gold);
+  transition: var(--transition-smooth);
+}
+.btn-buy-pack:hover { filter: brightness(1.1); }
+.btn-buy-pack:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--gold-dark); }
+
+.league-header {
+  background: var(--bg-card);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-xl);
+  padding: 26px;
+  text-align: center;
+  margin-bottom: 22px;
+  box-shadow: var(--shadow-card), var(--gold-glow);
+}
+.league-shield { font-size: 3.5rem; margin-bottom: 10px; filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.5)); }
+.league-title { font-size: 1.6rem; font-weight: 900; color: var(--gold-primary); }
+.league-subtitle { font-size: 0.9rem; color: var(--text-secondary); margin: 6px 0 18px 0; }
+
+.btn-add-friend {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-primary);
+  font-weight: 800;
+  font-size: 0.88rem;
+  padding: 8px 18px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition-smooth);
+}
+.btn-add-friend:hover { background: var(--gold-primary); color: #000; transform: translateY(-2px); }
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.leaderboard-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  transition: var(--transition-smooth);
+  box-shadow: var(--shadow-sm);
+}
+.leaderboard-card:hover { transform: translateX(4px); border-color: var(--border-card); }
+.leaderboard-card.current-user {
+  border-color: var(--gold-primary);
+  background: rgba(245, 158, 11, 0.08);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.15);
+}
+
+.rank-pos {
+  font-size: 1.15rem;
+  font-weight: 900;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+}
+.rank-pos.rank-1 { background: var(--gold-gradient); color: #000; box-shadow: var(--gold-glow); }
+.rank-pos.rank-2 { background: linear-gradient(135deg, #E2E8F0, #94A3B8); color: #000; }
+.rank-pos.rank-3 { background: linear-gradient(135deg, #FDBA74, #C2410C); color: #FFF; }
+
+.user-avatar { font-size: 1.8rem; }
+.user-meta { flex: 1; }
+.user-name { font-size: 1.05rem; font-weight: 800; }
+.user-xp { font-size: 0.85rem; color: var(--gold-primary); font-weight: 700; margin-top: 2px; }
+
+.btn-follow {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-weight: 800;
+  font-size: 0.82rem;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+.btn-follow:hover { border-color: var(--gold-primary); color: var(--gold-primary); }
+.btn-follow.following { background: rgba(16, 185, 129, 0.15); border-color: var(--emerald); color: var(--emerald); }
+
+
+/* ==========================================================================
+   ABA DE PERFIL DO DISCÍPULO & DASHBOARD REAL
+   ========================================================================== */
+.profile-hero-card {
+  background: linear-gradient(135deg, rgba(17, 24, 43, 0.96) 0%, rgba(8, 12, 22, 0.98) 100%);
+  border: 2px solid var(--gold-primary);
+  border-radius: var(--radius-xl);
+  padding: 38px 24px;
+  text-align: center;
+  margin-bottom: 26px;
+  box-shadow: var(--shadow-card), 0 0 35px rgba(245, 158, 11, 0.22);
+  position: relative;
+}
+
+.profile-avatar-crest {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 16px auto;
+}
+
+.profile-avatar-large {
+  font-size: 4.6rem;
+  width: 105px;
+  height: 105px;
+  background: radial-gradient(circle at 35% 35%, #1E293B, #0B0F19);
+  border: 4px solid var(--gold-primary);
+  border-radius: var(--radius-full);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6), 0 0 30px rgba(245, 158, 11, 0.4);
+  transition: var(--transition-smooth);
+}
+
+.profile-avatar-large:hover {
+  transform: scale(1.05) rotate(4deg);
+}
+
+.avatar-crown-badge {
+  position: absolute;
+  top: -12px;
+  right: -6px;
+  font-size: 1.8rem;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8));
+}
+
+.profile-name {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 900;
+  color: #FFFFFF;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.profile-clan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1.5px solid var(--gold-primary);
+  padding: 6px 20px;
+  border-radius: var(--radius-full);

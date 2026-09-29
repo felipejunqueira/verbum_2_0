@@ -1,0 +1,12 @@
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/bin/Debug/net10.0/Verbum.Domain.deps.json
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/bin/Debug/net10.0/Verbum.Domain.dll
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/bin/Debug/net10.0/Verbum.Domain.pdb
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/Verbum.Domain.GeneratedMSBuildEditorConfig.editorconfig
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/Verbum.Domain.AssemblyInfoInputs.cache
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/Verbum.Domain.AssemblyInfo.cs
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/Verbum.Domain.csproj.CoreCompileInputs.cache
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/Verbum.Domain.sourcelink.json
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/Verbum.Domain.dll
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/refint/Verbum.Domain.dll
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/Verbum.Domain.pdb
+/home/felipe/mycodes/biblingo_web_app/backend/src/Verbum.Domain/obj/Debug/net10.0/ref/Verbum.Domain.dll

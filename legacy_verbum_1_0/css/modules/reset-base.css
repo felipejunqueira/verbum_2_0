@@ -1,0 +1,31 @@
+/* ==========================================================================
+   RESET & TIPOGRAFIA
+   ========================================================================== */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input, textarea, .modal-input, .modal-textarea, .open-answer-box {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+h1, h2, h3, h4, .brand-title, .unit-name, .game-card-title, .profile-name, .btn-primary-action, .league-title {
+  font-family: var(--font-display);
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  min-height: 100dvh;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+

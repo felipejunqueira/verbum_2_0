@@ -1,0 +1,14 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'>
+  <defs>
+    <linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#0E1424'/><stop offset='50%' stop-color='#1A2440'/><stop offset='100%' stop-color='#0E1424'/></linearGradient>
+    <linearGradient id='gold' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#F59E0B'/><stop offset='50%' stop-color='#FCD34D'/><stop offset='100%' stop-color='#D97706'/></linearGradient>
+    <radialGradient id='glow' cx='50%' cy='50%' r='50%'><stop offset='0%' stop-color='rgba(245,158,11,0.15)'/><stop offset='100%' stop-color='rgba(245,158,11,0.02)'/></radialGradient>
+  </defs>
+  <rect width='192' height='192' fill='url(#bg)' rx='23.04'/>
+  <circle cx='96' cy='96' r='80.64' fill='none' stroke='url(#gold)' stroke-width='7.68'/>
+  <circle cx='96' cy='96' r='68.544' fill='url(#glow)'/>
+  <rect x='90.24' y='59.519999999999996' width='11.52' height='53.760000000000005' fill='#F59E0B' rx='2'/>
+  <rect x='72.96000000000001' y='72.96000000000001' width='46.08' height='11.52' fill='#F59E0B' rx='2'/>
+  <text x='96' y='138.24' font-family='serif' font-weight='900' font-size='42.24' fill='#FCD34D' text-anchor='middle' dominant-baseline='middle'>V</text>
+  <text x='96' y='165.12' font-family='sans-serif' font-weight='800' font-size='10.56' fill='rgba(245,158,11,0.7)' text-anchor='middle'>VERBUM</text>
+</svg>

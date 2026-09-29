@@ -1,0 +1,200 @@
+    padding: 8px 6px;
+    scroll-snap-align: start;
+  }
+  .tcg-card .card-icon-big {
+    font-size: 2.2rem;
+    margin: 4px 0;
+  }
+  .tcg-card .card-name-txt {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .units-6v6-row {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .profile-actions-row {
+    flex-direction: column;
+    width: 100%;
+  }
+  .btn-profile-action {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ========================================================
+   FASE 6: ERGONOMIA MOBILE, SAFE AREA & ACELERAÇÃO 3D
+   ======================================================== */
+body {
+    /* Respeita os recortes de tela (Notch) em iPhones e Androids modernos */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+
+.game-card {
+    /* Força Aceleração por Hardware GPU (60 FPS em transições) */
+    transform: translateZ(0);
+    will-change: transform, box-shadow;
+    transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.2s ease;
+}
+
+.game-card:active {
+    transform: scale(0.96) translateZ(0);
+}
+
+/* Shake Effect para impacto no ritmo de Jericó */
+@keyframes shakeAnimation {
+    0% { transform: translate(1px, 1px) rotate(0deg); }
+    10% { transform: translate(-1px, -2px) rotate(-1deg); }
+    20% { transform: translate(-3px, 0px) rotate(1deg); }
+    30% { transform: translate(3px, 2px) rotate(0deg); }
+    40% { transform: translate(1px, -1px) rotate(1deg); }
+    50% { transform: translate(-1px, 2px) rotate(-1deg); }
+    60% { transform: translate(-3px, 1px) rotate(0deg); }
+    70% { transform: translate(3px, 1px) rotate(-1deg); }
+    80% { transform: translate(-1px, -1px) rotate(1deg); }
+    90% { transform: translate(1px, 2px) rotate(0deg); }
+    100% { transform: translate(1px, -2px) rotate(-1deg); }
+}
+
+.shake-effect {
+    animation: shakeAnimation 0.2s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+/* ========================================================= */
+/* FASE 9: COMPONENTES AVANÇADOS (GPU ACCELERATED 60 FPS)    */
+/* ========================================================= */
+
+/* Arca de Noé */
+#noahArkGrid .ark-cell {
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* --transition-spring */
+  will-change: transform;
+}
+
+#floodWaterFill {
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.8) 0%, rgba(30, 58, 138, 0.9) 100%);
+  transition: height 1s ease-in-out;
+  will-change: height;
+}
+
+/* Clamor de Jericó */
+.rhythm-lane {
+  position: relative;
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.rhythm-beat {
+  position: absolute;
+  width: 100%;
+  height: 20px;
+  background: #F59E0B;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #F59E0B;
+  transition: transform linear; /* linear-timing para o motor calcular a descida */
+  will-change: transform;
+  transform: translate3d(0, 0, 0); /* Force GPU */
+}
+
+@keyframes pulseGlow {
+  0% { box-shadow: 0 0 5px #F59E0B; }
+  50% { box-shadow: 0 0 20px #F59E0B, inset 0 0 10px #FFF; }
+  100% { box-shadow: 0 0 5px #F59E0B; }
+}
+
+/* Armadura de Deus */
+.armor-slot-card {
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+  border: 2px solid #374151;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.2s, box-shadow 0.2s;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.armor-slot-card:hover {
+  transform: translateY(-4px) translate3d(0, 0, 0);
+  box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
+  border-color: #F59E0B;
+}
+
+/* Torneio do Templo (Bracket Tree) */
+.bracket-tree {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  overflow-x: auto;
+  padding-bottom: 20px;
+}
+
+.bracket-round {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  min-width: 180px;
+  position: relative;
+}
+
+.bracket-match {
+  background: #1f2937;
+  border: 1px solid #374151;
+  border-radius: 6px;
+  padding: 8px;
+  margin: 10px;
+  position: relative;
+  transition: transform 0.2s;
+  will-change: transform;
+}
+
+.bracket-match.live {
+  border-color: #EF4444;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+}
+
+.bracket-match.winner {
+  border-color: #10B981;
+}
+
+
+/* ==========================================================================
+   FASE 20: BLINDAGEM SISTÊMICA & DEFENSIVE UX
+   ========================================================================== */
+:root {
+  touch-action: manipulation;
+}
+
+html, body, #app {
+  overflow-x: hidden;
+  touch-action: manipulation;
+}
+
+.btn, button, .icon-btn, .node-btn, .card, .jericho-canvas, .noah-ark-canvas, .game-panel {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.btn, button, .icon-btn {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.modal-content, .container {
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+
+.modal-content, .study-dialog {
+  max-height: 85vh;
+  overflow-y: auto;

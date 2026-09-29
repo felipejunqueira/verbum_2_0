@@ -1,0 +1,19 @@
+/* ==========================================================================
+   VERBUM — Main CSS Barrel
+   Imports all modular CSS sub-files for the complete design system.
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Outfit:wght@400;600;700&display=swap');
+
+@import './modules/variables.css';
+@import './modules/reset-base.css';
+@import './modules/responsive-mobile.css';
+@import './modules/responsive-desktop.css';
+@import './modules/safe-areas.css';
+@import './modules/components-core.css';
+@import './modules/components-extended.css';
+@import './modules/view-study.css';
+@import './modules/game-tcg.css';
+@import './modules/game-noah.css';
+@import './modules/game-jericho.css';
+@import './modules/animations.css';

@@ -1,0 +1,6 @@
+@Verbum.Api_HostAddress = http://localhost:5244
+
+GET {{Verbum.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

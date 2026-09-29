@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  verbum-db:
+    image: postgres:16-alpine
+    container_name: verbum-db
+    environment:
+      POSTGRES_USER: verbum_admin
+      POSTGRES_PASSWORD: verbum_password_123
+      POSTGRES_DB: verbum_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - verbum-pg-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  verbum-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: verbum-api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=verbum-db;Database=verbum_db;Username=verbum_admin;Password=verbum_password_123
+    ports:
+      - "8080:8080"
+    depends_on:
+      - verbum-db
+    restart: unless-stopped
+
+  verbum-web:
+    image: nginx:alpine
+    container_name: verbum-web
+    ports:
+      - "80:80"
+    volumes:
+      - ./:/usr/share/nginx/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - verbum-api
+    restart: unless-stopped
+
+volumes:
+  verbum-pg-data:

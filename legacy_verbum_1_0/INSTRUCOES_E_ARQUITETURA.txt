@@ -1,0 +1,77 @@
+================================================================================
+BIBLINGO (O DUOLINGO DA BIBLIA) - ARQUITETURA, TECNOLOGIAS E INSTRUCOES
+================================================================================
+Projeto: Web Progressive App (PWA) de Aprendizado Biblico Gamificado com IA
+Autor: Felipe Junqueira Leite
+Data de Inicializacao: 23 de Agosto de 2026
+Localizacao: /home/felipe/mycodes/biblingo_web_app
+
+================================================================================
+1. A VISAO DO PRODUTO
+================================================================================
+O Biblingo e uma aplicacao web progressiva (PWA) que transforma o estudo da Biblia
+em uma jornada diaria divertida, interativa e gamificada no estilo Duolingo.
+
+Principais Recursos:
+- Trilhas de Aprendizado Biblico (Genesis, Evangelhos, Parabolas, Salmos, etc.).
+- Gamificacao Completa: Ofensiva diaria (Streak), Vidas (Coracoes), XP e Niveis.
+- Desafios Variados: Multipla escolha, preenchimento de versiculos e RESPOSTAS ABERTAS.
+- Tutoria Inteligente com IA: Avaliacao de respostas dissertativas com calculo de nota
+  e micro-feedbacks formativos no estilo socratico (reforco positivo + dica).
+- 100% Gratuito: Sem taxas, sem mensalidades, sem APIs pagas, sem custos de servidor.
+
+================================================================================
+2. STACK TECNOLOGICO 100% GRATUITO E MODERNO
+================================================================================
+Para garantir zero custo, maxima performance e facilidade de publicacao:
+
+A. FRONT-END & PWA:
+   - Tecnologias: HTML5 + CSS3 Moderno (Design System Duolingo) + JavaScript ES6+.
+   - PWA (Progressive Web App): Com Service Worker e Web Manifest, o usuario pode
+     clicar em "Adicionar a Tela de Inicio" no Android ou iPhone e o site se comporta
+     como um aplicativo nativo instalado (sem precisar pagar taxa da Google Play/Apple Store).
+
+B. INTELIGENCIA ARTIFICIAL ON-DEVICE (ZERO CUSTO DE SERVIDOR):
+   - Motor: Transformers.js (@xenova/transformers) + ONNX Runtime Web.
+   - Como funciona: O modelo de similaridade (MiniLM) roda DIRETAMENTE no navegador
+     do usuario via WebAssembly / WebGPU.
+   - Vantagem: Zero custo de servidor, privacidade total e funciona mesmo offline!
+
+C. BANCO DE DADOS E PERSISTENCIA:
+   - Local: IndexedDB / LocalStorage (armazena progresso, streak, XP e licoes no dispositivo).
+   - Opcional Nuvem: Firebase Spark Plan (Gratuito) ou Supabase Free Tier.
+
+D. HOSPEDAGEM E PUBLICACAO:
+   - GitHub Pages (100% Gratuito, deploy com 1 clique via git push, HTTPS gratis).
+
+================================================================================
+3. ESTRUTURA DO PROJETO
+================================================================================
+biblingo_web_app/
+├── index.html              -> Estrutura principal da aplicacao (SPA/PWA)
+├── manifest.json           -> Configuracao do PWA (icones, nome, tema)
+├── sw.js                   -> Service Worker para cache e funcionamento offline
+├── css/
+│   ├── main.css            -> Design system, variaveis de cores (estilo Duolingo)
+│   ├── gamification.css    -> Estilos de coracoes, barra de XP, streak e animacoes
+│   └── components.css      -> Balao do tutor de IA, botoes tateis e modais
+├── js/
+│   ├── app.js              -> Inicializador e roteador da aplicacao
+│   ├── gamification.js     -> Gerenciador de vidas, streak, XP e audios
+│   ├── questionEngine.js   -> Motor de renderizacao de perguntas
+│   ├── aiEvaluator.js      -> Motor de IA para avaliacao e micro-feedback
+│   └── bibleData.js        -> Banco de dados de licoes, versiculos e rubricas
+├── assets/
+│   ├── icons/              -> Icones do PWA e avatares
+│   └── audio/              -> Efeitos sonoros de acerto, erro e level up
+└── INSTRUCOES_E_ARQUITETURA.txt
+
+================================================================================
+4. ROTEIRO DE EXECUCAO RAPIDA (QUANDO MUDAR PARA ESTA PASTA)
+================================================================================
+Assim que voce abrir o ambiente na pasta "/home/felipe/mycodes/biblingo_web_app":
+1. Executaremos a criacao de todos os arquivos HTML, CSS e JS funcionais.
+2. Iniciaremos um servidor local leve (ex: python3 -m http.server ou live server).
+3. Voce podera abrir no navegador (Chrome/Firefox) e jogar o seu Duolingo da Biblia
+   completamente funcional na hora!
+================================================================================

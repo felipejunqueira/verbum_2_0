@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Verbum.Api/Verbum.Api.csproj" />
+    <Project Path="src/Verbum.Application/Verbum.Application.csproj" />
+    <Project Path="src/Verbum.Domain/Verbum.Domain.csproj" />
+    <Project Path="src/Verbum.Infrastructure/Verbum.Infrastructure.csproj" />
+    <Project Path="src/Verbum.Tests/Verbum.Tests.csproj" />
+  </Folder>
+</Solution>

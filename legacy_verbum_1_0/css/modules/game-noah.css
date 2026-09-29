@@ -1,0 +1,200 @@
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--gold-light);
+  margin-bottom: 20px;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.18);
+}
+
+.profile-verse-scroll {
+  background: rgba(11, 17, 32, 0.85);
+  border: 1px solid var(--border-gold);
+  border-left: 4px solid var(--gold-primary);
+  border-radius: var(--radius-md);
+  padding: 14px 22px;
+  max-width: 640px;
+  margin: 0 auto 24px auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.verse-quote-mark {
+  font-family: serif;
+  font-size: 2rem;
+  color: var(--gold-primary);
+  opacity: 0.8;
+  line-height: 1;
+}
+
+.profile-verse-text {
+  font-size: 0.92rem;
+  color: #E2E8F0;
+  font-style: italic;
+  line-height: 1.5;
+  text-align: center;
+  margin: 0;
+}
+
+.profile-actions-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.btn-profile-action {
+  font-weight: 800;
+  font-size: 0.88rem;
+  padding: 10px 22px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-profile-edit {
+  background: var(--bg-surface);
+  border: 2px solid var(--gold-primary);
+  color: var(--gold-primary);
+  box-shadow: 0 4px 0 var(--gold-dark);
+}
+
+.btn-profile-notes {
+  background: var(--bg-surface);
+  border: 2px solid #8B5CF6;
+  color: #C4B5FD;
+  box-shadow: 0 4px 0 #6D28D9;
+}
+
+.btn-profile-refill {
+  background: var(--bg-surface);
+  border: 2px solid var(--emerald);
+  color: var(--emerald);
+  box-shadow: 0 4px 0 var(--emerald-dark);
+}
+
+.btn-profile-action:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.15);
+}
+
+.btn-profile-action:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+/* Grade de Estatísticas */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.stat-box {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: var(--shadow-card);
+  transition: var(--transition-smooth);
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-box:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-card), 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.stat-streak { border-color: rgba(239, 68, 68, 0.5); }
+.stat-xp { border-color: rgba(59, 130, 246, 0.5); }
+.stat-cards { border-color: rgba(245, 158, 11, 0.5); }
+.stat-accuracy { border-color: rgba(16, 185, 129, 0.5); }
+
+.stat-box-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 2rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-box-val {
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  line-height: 1.2;
+}
+
+.stat-box-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+/* Seções de Cartões do Perfil */
+.profile-section-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-card);
+  border-radius: var(--radius-xl);
+  padding: 26px 24px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 28px;
+}
+
+.section-card-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.section-card-icon {
+  font-size: 2.2rem;
+}
+
+.section-card-title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  margin: 0;
+}
+
+.section-card-desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin: 2px 0 0 0;
+}
+
+.qr-buttons-row {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.ach-count-pill {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid var(--gold-primary);
+  color: var(--gold-primary);
+  font-size: 0.82rem;
+  font-weight: 900;
+  padding: 4px 14px;

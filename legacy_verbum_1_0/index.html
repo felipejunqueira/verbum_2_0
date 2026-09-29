@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>VERBUM — O Reino da Palavra (Hub de Jogos Bíblicos & IA)</title>
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#080C16">
+  <meta name="description" content="O Duolingo da Bíblia com jogos sagrados, duelo TCG online/local, guerra das tribos 6v6, ligas, QR Code e chat bíblico com IA.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css?v=8">
+</head>
+<body>
+  <!-- Toast Notification Container -->
+  <div class="app-toast-container" id="toastContainer"></div>
+
+  <!-- Confetti Celebration Canvas -->
+  <canvas id="confettiCanvas" style="position: fixed; inset: 0; pointer-events: none; z-index: 9999; display: none;"></canvas>
+
+  <div class="app-layout">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-icon">👑</span>
+        <span class="brand-title">VERBUM</span>
+      </div>
+
+      <nav class="nav-links">
+        <button class="nav-item active" data-tab="view-study" id="navTabStudy">
+          <span class="nav-item-icon">📜</span>
+          <span>Estudo</span>
+        </button>
+        <button class="nav-item" data-tab="view-games" id="navTabGames">
+          <span class="nav-item-icon">🎮</span>
+          <span>Jogos</span>
+        </button>
+        <button class="nav-item" data-tab="view-collection" id="navTabCollection">
+          <span class="nav-item-icon">🃏</span>
+          <span>Coleção</span>
+        </button>
+        <button class="nav-item" data-tab="view-profile" id="navTabProfile">
+          <span class="nav-item-icon">👤</span>
+          <span>Perfil</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="content-area">
+      <!-- Top Sticky Header -->
+      <header class="top-header">
+        <div class="header-stats">
+          <div class="stat-pill pill-clan" id="pillActiveClan" title="Sua Tribo Sagrada">
+            <span id="headerClanIcon">🦁</span>
+            <span id="headerClanName">Judá</span>
+          </div>
+          <div class="stat-pill pill-streak" title="Ofensiva diária de estudo">
+            <span>🔥</span>
+            <span id="streakVal">1</span>
+          </div>
+          <div class="stat-pill pill-xp" title="Cristais de Experiência Total">
+            <span>💎</span>
+            <span id="xpVal">380</span>
+          </div>
+          <div class="stat-pill pill-hearts" id="pillHeartsMain" title="Vidas para lições">
+            <span>❤️</span>
+            <span id="heartsVal">∞</span>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <button class="btn-pwa-install" id="btnPwaInstall" title="Instalar Aplicativo">
+            📲 INSTALAR APP
+          </button>
+          <button class="icon-btn" id="btnToggleTheme" title="Alternar Tema Claro / Escuro">
+            🌓
+          </button>
+          <button class="icon-btn" id="btnToggleMute" title="Ativar / Desativar Sons">
+            🔊
+          </button>
+        </div>
+      </header>
+
+      <!-- TAB 1: HUB DE JOGOS -->
+      <main class="tab-view" id="view-games" style="display: none;">
+        <div class="unit-hero">
+          <span class="unit-tag">VERBUM • CENTRAL DO REINO</span>
+          <h1 class="unit-name">Hub de Jogos e Sabedoria</h1>
+          <p class="unit-quote">"No princípio era o Verbo, e o Verbo estava com Deus, e o Verbo era Deus." — João 1:1</p>
+        </div>
+
+        <div class="hub-grid">
+          <!-- Game 1: Jornada da Sabedoria (Trilha + IA Socrática) -->
+          <div class="game-card" id="cardLaunchStudyJourney">
+            <div>
+              <span class="game-card-badge">IA SOCRÁTICA</span>
+              <div class="game-card-icon">🗺️</div>
+              <h2 class="game-card-title">Jornada da Sabedoria</h2>
+              <p class="game-card-desc">Estude as Escrituras em trilhas dinâmicas com avaliação de reflexões discursivas, ordenação e preenchimento de lacunas.</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchStudyJourney">ENTRAR NA TRILHA ➔</button>
+          </div>
+
+          <!-- Game 2: Duelo de Cartas Sagradas (TCG) -->
+          <div class="game-card" id="cardLaunchCardDuel">
+            <div>
+              <span class="game-card-badge">TCG • LOCAL & ONLINE</span>
+              <div class="game-card-icon">⚔️</div>
+              <h2 class="game-card-title">Duelo de Cartas Sagradas</h2>
+              <p class="game-card-desc">Batalhas de Fé contra o computador ou em tempo real contra amigos via código de sala online!</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchCardDuel">JOGAR DUELO ➔</button>
+          </div>
+
+          <!-- Game 3: Palavra Sagrada -->
+          <div class="game-card" id="cardLaunchWordGame">
+            <div>
+              <span class="game-card-badge">VOCABULÁRIO</span>
+              <div class="game-card-icon">🧩</div>
+              <h2 class="game-card-title">Palavra Sagrada</h2>
+              <p class="game-card-desc">Desvende os termos teológicos e palavras ocultas nos versículos mais marcantes das Escrituras.</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchWordGame">DESVENDAR ➔</button>
+          </div>
+
+          <!-- Game 4: Linha do Tempo Sagrada -->
+          <div class="game-card" id="cardLaunchTimelineGame">
+            <div>
+              <span class="game-card-badge">CRONOLOGIA</span>
+              <div class="game-card-icon">⏳</div>
+              <h2 class="game-card-title">Linha do Tempo Sagrada</h2>
+              <p class="game-card-desc">Ordene os grandes acontecimentos da História da Salvação em sequência cronológica exata.</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchTimelineGame">ORDENAR HISTÓRIA ➔</button>
+          </div>
+
+          <!-- Game 5: Guerra das Tribos 6v6 -->
+          <div class="game-card" id="cardLaunchClanWar">
+            <div>
+              <span class="game-card-badge">6 VS 6 • CLÃS ONLINE</span>
+              <div class="game-card-icon">🛡️</div>
+              <h2 class="game-card-title">Guerra das Tribos (6v6)</h2>
+              <p class="game-card-desc">Batalha tática em equipe: 6 guerreiros do seu clã contra 6 guerreiros rivais com comandos táticos e modo online!</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchClanWar" style="background: linear-gradient(180deg, #60A5FA 0%, #3B82F6 50%, #1D4ED8 100%); color: #FFF; box-shadow: 0 5px 0 #1E3A8A;">BATALHAR 6v6 ➔</button>
+          </div>
+
+          <!-- Game 6: A Arca de Noé (Match-3) -->
+          <div class="game-card" id="cardLaunchNoahArk">
+            <div>
+              <span class="game-card-badge">MATCH-3 • SALVAMENTO</span>
+              <div class="game-card-icon">🚢</div>
+              <h2 class="game-card-title">A Arca de Noé</h2>
+              <p class="game-card-desc">Junte 3 ou mais animais da mesma espécie para colocá-los a salvo na arca antes do dilúvio!</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchNoahArk" style="background: linear-gradient(180deg, #34D399 0%, #10B981 50%, #059669 100%); color: #FFF; box-shadow: 0 5px 0 #047857;">SALVAR ANIMAIS ➔</button>
+          </div>
+
+          <!-- Game 7: O Clamor de Jericó (Rhythm) -->
+          <div class="game-card" id="cardLaunchJericho">
+            <div>
+              <span class="game-card-badge">RITMO MUSICAL</span>
+              <div class="game-card-icon">🎺</div>
+              <h2 class="game-card-title">O Clamor de Jericó</h2>
+              <p class="game-card-desc">Toque as trombetas e grite no compasso exato para derrubar as grandes muralhas!</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchJericho" style="background: linear-gradient(180deg, #F87171 0%, #EF4444 50%, #B91C1C 100%); color: #FFF; box-shadow: 0 5px 0 #991B1B;">DERRUBAR MURALHA ➔</button>
+          </div>
+
+          <!-- Game 8: Modo Campanha -->
+          <div class="game-card" id="cardLaunchCampaign">
+            <div>
+              <span class="game-card-badge">RPG HISTÓRICO</span>
+              <div class="game-card-icon">📜</div>
+              <h2 class="game-card-title">Modo Campanha</h2>
+              <p class="game-card-desc">O Êxodo e as Viagens de Paulo. Viva a narrativa épica com batalhas guiadas pela moral e escritura.</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchCampaign" style="background: linear-gradient(180deg, #8B5CF6 0%, #7C3AED 50%, #5B21B6 100%); color: #FFF; box-shadow: 0 5px 0 #4C1D95;">INICIAR ÉPICO ➔</button>
+          </div>
+
+          <!-- Game 9: Torneio do Templo -->
+          <div class="game-card" id="cardLaunchTournament">
+            <div>
+              <span class="game-card-badge">COMPETITIVO LIVE</span>
+              <div class="game-card-icon">👑</div>
+              <h2 class="game-card-title">Torneio do Templo</h2>
+              <p class="game-card-desc">Chaveamento eliminatório (8 jogadores). Batalhe até a grande final no Templo e ganhe relíquias!</p>
+            </div>
+            <button class="btn-play-game" id="btnLaunchTournament" style="background: linear-gradient(180deg, #F59E0B 0%, #D97706 50%, #B45309 100%); color: #FFF; box-shadow: 0 5px 0 #92400E;">ENTRAR NO TORNEIO ➔</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- TAB 2: ESTUDO BÍBLICO COM IA (CHAT CONVERSACIONAL LLAMA) -->
+      <section class="tab-view active view-visible" id="view-study">
+        <div class="unit-hero" style="margin-bottom: 24px;">
+          <span class="unit-tag">TUTOR TEOLÓGICO • LLAMA BÍBLICO</span>
+          <h1 class="unit-name">Jornada da Sabedoria</h1>
+          <p class="unit-quote">Trilha de estudo profunda mediada por IA com avaliação automática e mentoria Socrática.</p>
+        </div>
+
+        <!-- 1. AI Onboarding Card -->
+        <div class="ai-onboarding-card" id="aiOnboardingCard" style="background: var(--surface-card); padding: 24px; border-radius: var(--radius-lg); margin-bottom: 24px; border: 1px solid var(--border-subtle); display: none;">
+          <h3 style="color: var(--gold-primary); margin-bottom: 8px;">🧠 Baixando Córtex Teológico...</h3>
+          <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 16px;">O VERBUM roda a IA 100% offline no seu dispositivo para total privacidade. Isso requer o download inicial dos modelos matemáticos.</p>
+          <div style="background: var(--bg-dark); height: 8px; border-radius: 4px; overflow: hidden;">
+            <div id="aiDownloadProgressBar" style="width: 0%; height: 100%; background: var(--gold-primary); transition: width 0.3s ease;"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.8rem; color: var(--text-muted);">
+            <span id="aiDownloadStatusText">Iniciando download (MiniLM + Llama 3.2)...</span>
+            <span id="aiDownloadPercentage">0%</span>
+          </div>
+        </div>
+
+        <!-- 2. Trilha & Pergunta -->
+        <div id="journeyViewWrapper">
+          <div class="trail-wrapper">
+            <svg class="trail-svg-canvas" id="pathSvgCanvas"></svg>
+            <div class="path-tree" id="learningPath"></div>
+          </div>
+        </div>
+
+        <!-- O quizBody do app.js injetará a pergunta aqui -->
+        <div class="quiz-content" id="quizBody" style="display: none; background: var(--surface-card); padding: 24px; border-radius: var(--radius-lg); margin-bottom: 24px;"></div>
+
+        <!-- 3. Área de Interação Discursiva -->
+        <div id="aiInteractionArea" style="display: none;">
+          <textarea id="ai-user-answer" class="chat-input-field" style="width: 100%; min-height: 120px; padding: 16px; border-radius: var(--radius-md); background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--border-subtle); margin-bottom: 16px; font-family: inherit; resize: vertical;" placeholder="Escreva sua reflexão bíblica baseada na questão acima..."></textarea>
+          <button id="btn-submit-ai" class="btn-primary-action" style="width: 100%;">📖 Avaliar com o Mentor IA</button>
+        </div>
+
+        <!-- 4. Painel de Feedback Socrático -->
+        <div id="ai-feedback-container" style="display: none; margin-top: 24px;">
+          <div class="socratic-card" id="feedbackBanner">
+            <div class="socratic-dove">🕊️</div>
+            <div class="socratic-body" style="flex: 1;">
+              <h3 class="socratic-title" id="feedbackTitle">Aguardando Avaliação...</h3>
+              <p class="socratic-text" id="feedbackText">A IA analisará a precisão teológica da sua resposta.</p>
+              <div id="conceptBreakdownBox" style="margin-top: 10px; display: none;"></div>
+            </div>
+          </div>
+          <button class="btn-secondary-action" id="btnNextQuestion" style="margin-top: 16px; display: none; width: 100%;">Avançar na Trilha ➔</button>
+        </div>
+      </section>
+
+      <!-- TAB 3: AS 12 TRIBOS DE ISRAEL -->
+      <section class="tab-view" id="view-collection">
+        <div class="unit-hero">
+          <span class="unit-tag">LIGAS DE ISRAEL & PASSIVAS</span>
+          <h1 class="unit-name">As 12 Tribos e Clãs</h1>
+          <p class="unit-quote">Escolha sua Tribo para desbloquear bênçãos e habilidades passivas exclusivas em todo o Reino!</p>
+        </div>
+
+        <div class="tribes-grid" id="tribesGridContainer">
+          <!-- Dynamically populated -->
+        </div>
+
+      <!-- TAB 4: MERCADO DO REINO (Agora parte da Coleção) -->
+        <div class="unit-hero" style="margin-top: 48px;">
+          <span class="unit-tag">MERCADO DO TEMPLO</span>
+          <h1 class="unit-name">Mercado e Tesouros Sagrados</h1>
+          <p class="unit-quote">Adquira pacotes de cartas, bênçãos de proteção e itens espirituais com seus cristais de XP!</p>
+        </div>
+
+        <h3 class="section-subtitle">📦 PACOTES DE CARTAS SAGRADAS (TCG)</h3>
+        <div class="shop-grid" id="shopPacksContainer" style="margin-bottom: 32px;">
+          <!-- Dynamically populated -->
+        </div>
+
+        <h3 class="section-subtitle">🛡️ ARTEFATOS & CONSUMÍVEIS SAGRADOS</h3>
+        <div class="shop-grid" id="shopConsumablesContainer">
+          <!-- Dynamically populated -->
+        </div>
+
+      <!-- TAB 5: LIGA & AMIGOS (Agora parte da Coleção) -->
+        <div class="league-header" style="margin-top: 48px;">
+          <div class="league-shield">🛡️</div>
+          <h2 class="league-title" id="leagueTitleDisplay">Liga da Tribo de Judá</h2>
+          <p class="league-subtitle">Os discípulos mais dedicados no estudo da Palavra nesta semana!</p>
+          <button class="btn-add-friend" id="btnOpenAddFriendModal">+ Adicionar Irmão na Fé</button>
+        </div>
+
+        <div class="leaderboard-list" id="leaderboardList">
+          <!-- Dynamically populated from IndexedDB -->
+        </div>
+      </section>
+
+      <!-- TAB 6: PERFIL & QR CODE DO DISCÍPULO -->
+      <section class="tab-view" id="view-profile">
+        <!-- Hero Card do Discípulo -->
+        <div class="profile-hero-card">
+          <div class="profile-avatar-crest">
+            <div class="profile-avatar-large" id="profAvatarDisplay">⚔️</div>
+            <div class="avatar-crown-badge">👑</div>
+          </div>
+          
+          <h1 class="profile-name" id="profNameDisplay">Felipe Junqueira</h1>
+          
+          <div class="profile-clan-badge" id="profTitleDisplay">
+            <span>🦁</span> <span>Tribo de Judá • Nível 4</span>
+          </div>
+          
+          <div class="profile-verse-scroll">
+            <span class="verse-quote-mark">“</span>
+            <p class="profile-verse-text" id="profVerseDisplay">Lâmpada para os meus pés é tua palavra e luz, para o meu caminho. — Salmos 119:105</p>
+            <span class="verse-quote-mark">”</span>
+          </div>
+
+          <div class="profile-actions-row">
+            <button class="btn-profile-action btn-profile-edit" id="btnOpenEditProfile">✏️ Editar Perfil & IA</button>
+            <button class="btn-profile-action btn-profile-notes" id="btnOpenStudyNotesModal">📖 Caderno de Estudos IA</button>
+            <button class="btn-profile-action btn-profile-refill" id="btnQuickRefillHearts">❤️ Restaurar Vidas (5/5)</button>
+          </div>
+        </div>
+
+        <!-- Grade de Estatísticas Imperiais (4 Caixas 3D) -->
+        <div class="stats-grid" style="margin-bottom: 28px;">
+          <div class="stat-box stat-streak">
+            <div class="stat-box-icon-wrap">🔥</div>
+            <div>
+              <div class="stat-box-val" id="profStreakVal">1 Dia</div>
+              <div class="stat-box-label">Ofensiva Atual</div>
+            </div>
+          </div>
+          <div class="stat-box stat-xp">
+            <div class="stat-box-icon-wrap">💎</div>
+            <div>
+              <div class="stat-box-val" id="profXpVal">380 XP</div>
+              <div class="stat-box-label">Total Ganho</div>
+            </div>
+          </div>
+          <div class="stat-box stat-cards">
+            <div class="stat-box-icon-wrap">🃏</div>
+            <div>
+              <div class="stat-box-val" id="profCardsCount">9 Cartas</div>
+              <div class="stat-box-label">Coleção Sagrada</div>
+            </div>
+          </div>
+          <div class="stat-box stat-accuracy">
+            <div class="stat-box-icon-wrap">🕊️</div>
+            <div>
+              <div class="stat-box-val" id="profAccuracyVal">100%</div>
+              <div class="stat-box-label">Precisão Teológica</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seção da Mochila / Inventário de Consumíveis -->
+        <div class="profile-section-card" style="margin-bottom: 28px;">
+          <div class="section-card-header">
+            <span class="section-card-icon">🎒</span>
+            <div>
+              <h3 class="section-card-title">Mochila & Artefatos Sagrados</h3>
+              <p class="section-card-desc">Itens espirituais e bênçãos ativas adquiridas no Mercado do Templo.</p>
+            </div>
+          </div>
+          <div class="inventory-grid" id="profileInventoryContainer">
+            <!-- Dynamically populated inventory items with Use buttons -->
+          </div>
+        </div>
+
+        <!-- Seção do QR Code de Amizade -->
+        <div class="profile-section-card" style="margin-bottom: 28px;">
+          <div class="section-card-header">
+            <span class="section-card-icon">📱</span>
+            <div>
+              <h3 class="section-card-title">Seu QR Code de Discípulo</h3>
+              <p class="section-card-desc">Apresente este código a outro discípulo ou envie seu link direto para selar a amizade no Reino.</p>
+            </div>
+          </div>
+          
+          <div class="qr-code-center-box" id="profileQrContainer">
+            <!-- Dynamic SVG QR Code -->
+          </div>
+          
+          <div class="qr-buttons-row">
+            <button class="btn-primary-action" id="btnCopyInviteLink" style="width: auto; padding: 12px 24px;">🔗 Copiar Link de Amigo</button>
+            <button class="btn-primary-action" id="btnOpenAddFriendModalQr" style="width: auto; padding: 12px 24px; background: var(--bg-surface); color: var(--emerald); border: 2px solid var(--emerald); box-shadow: 0 4px 0 var(--emerald-dark);">➕ Digitar Código de Amigo</button>
+          </div>
+        </div>
+
+        <!-- Grade de Conquistas e Troféus Bíblicos -->
+        <div class="profile-section-card">
+          <div class="section-card-header" style="justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span class="section-card-icon">🏆</span>
+              <div>
+                <h3 class="section-card-title">Conquistas & Troféus do Discípulo</h3>
+                <p class="section-card-desc">Cumpra os desafios da fé para desbloquear recompensas divinas.</p>
+              </div>
+            </div>
+            <span id="achievementsCountBadge" class="ach-count-pill">1/6 Desbloqueadas</span>
+          </div>
+          <div class="achievements-grid" id="achievementsGridContainer">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Rodapé Minimalista de Créditos & Copyright -->
+        <footer class="app-minimal-footer">
+          <div class="footer-credit-text">
+            <span>© 2026 <strong>VERBUM</strong> • O Reino da Palavra. Todos os direitos reservados.</span>
+            <span class="footer-dev-by">Desenvolvido com fé por <strong>Felipe Junqueira Leite</strong></span>
+          </div>
+        </footer>
+      </section>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="mobile-bottom-nav">
+    <button class="mobile-nav-item active" data-tab="view-study" id="mobNavStudy">
+      <span class="mobile-nav-icon">📜</span>
+      <span>Estudo</span>
+    </button>
+    <button class="mobile-nav-item" data-tab="view-games" id="mobNavGames">
+      <span class="mobile-nav-icon">🎮</span>
+      <span>Jogos</span>
+    </button>
+    <button class="mobile-nav-item" data-tab="view-collection" id="mobNavCollection">
+      <span class="mobile-nav-icon">🃏</span>
+      <span>Coleção</span>
+    </button>
+    <button class="mobile-nav-item" data-tab="view-profile" id="mobNavProfile">
+      <span class="mobile-nav-icon">👤</span>
+      <span>Perfil</span>
+    </button>
+    <button class="btn-pwa-install" id="btnPwaInstall" title="Instalar Aplicativo">📲 INSTALAR APP</button>
+  </nav>
+
+
+  <!-- MODAL: SELETOR DE MODO DO DUELO TCG (SOLO VS ONLINE) -->
+  <div class="app-modal-overlay" id="tcgModeSelectModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 520px; text-align: center;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">⚔️ Duelo de Cartas Sagradas</h3>
+        <button class="btn-modal-close" id="btnCloseTcgModeSelect">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 24px;">
+        <p style="color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 20px;">
+          Escolha como deseja travar a batalha sagrada do Tabernáculo:
+        </p>
+        
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <!-- Opção Modo Solo -->
+          <div class="game-mode-card" id="btnStartTcgSolo" onclick="startCardDuelSession(false)">
+            <div style="font-size: 2.4rem;">🤖</div>
+            <div style="text-align: left; flex: 1;">
+              <strong style="font-size: 1.05rem; display: block; color: var(--gold-primary);">Modo Solo (vs Computador)</strong>
+              <span style="font-size: 0.8rem; color: var(--text-secondary);">Duele contra grandes chefes bíblicos (Golias, Faraó, Nabucodonosor, Sísera).</span>
+            </div>
+            <span style="font-size: 1.2rem;">➔</span>
+          </div>
+
+          <!-- Opção Modo Online -->
+          <div class="game-mode-card" id="btnStartTcgOnline" onclick="openOnlineLobbyModal('tcg_duel')">
+            <div style="font-size: 2.4rem;">🌐</div>
+            <div style="text-align: left; flex: 1;">
+              <strong style="font-size: 1.05rem; display: block; color: #60A5FA;">Modo Online Multiplayer</strong>
+              <span style="font-size: 0.8rem; color: var(--text-secondary);">Crie uma sala ou entre com o código do seu amigo para duelar em tempo real!</span>
+            </div>
+            <span style="font-size: 1.2rem;">➔</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LOBBY DE MULTIPLAYER ONLINE -->
+  <div class="app-modal-overlay" id="onlineLobbyModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 520px; text-align: center;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">🌐 Sala de Batalha Online</h3>
+        <button class="btn-modal-close" id="btnCloseOnlineLobby">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 24px;">
+        <!-- Seção Criar Sala -->
+        <div class="lobby-section-card">
+          <strong style="font-size: 1.05rem; color: var(--gold-primary); display: block; margin-bottom: 6px;">👑 Criar Nova Sala</strong>
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 12px;">Gere um código de batalha e envie para seu adversário conectar.</p>
+          <button class="btn-primary-action" id="btnCreateOnlineRoom" onclick="handleCreateOnlineRoom()">CRIAR SALA DE BATALHA ➔</button>
+          
+          <div id="createdRoomDisplay" style="display: none; margin-top: 14px; background: rgba(245,158,11,0.1); border: 2px dashed var(--gold-primary); padding: 12px; border-radius: 12px;">
+            <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Código da sua sala:</span>
+            <div style="font-size: 1.8rem; font-weight: 900; letter-spacing: 2px; color: var(--gold-primary);" id="roomCodeDisplayVal">VERB-7821</div>
+            <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px;">⏳ Aguardando oponente conectar...</div>
+            <button class="btn-danger-small" id="btnCancelCreatedRoom" style="margin-top: 10px; padding: 6px 14px; font-size: 0.8rem;" onclick="handleCancelOnlineRoom()">✕ Cancelar Espera</button>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 10px; margin: 18px 0;">
+          <div style="flex: 1; height: 1px; background: var(--border-subtle);"></div>
+          <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 800;">OU</span>
+          <div style="flex: 1; height: 1px; background: var(--border-subtle);"></div>
+        </div>
+
+        <!-- Seção Entrar na Sala -->
+        <div class="lobby-section-card">
+          <strong style="font-size: 1.05rem; color: #60A5FA; display: block; margin-bottom: 6px;">🚪 Entrar em Sala Existente</strong>
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 10px;">Digite o código da sala fornecido pelo seu amigo:</p>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" class="modal-input" id="inputJoinRoomCode" placeholder="Ex: VERB-8912" style="text-align: center; text-transform: uppercase; font-weight: 900; font-size: 1.1rem; letter-spacing: 1px;">
+            <button class="btn-primary-action" id="btnJoinOnlineRoom" style="width: auto; padding: 12px 20px;" onclick="handleJoinOnlineRoom()">ENTRAR</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ARENA DE DUELO DE CARTAS (TCG) -->
+  <div class="quiz-modal" id="cardDuelModal" style="display: none;">
+    <div class="quiz-container">
+      <div class="quiz-top-bar">
+        <button class="btn-quiz-close" id="btnCloseDuelModal" title="Sair da Arena (ESC)">✕</button>
+        <span style="font-weight: 900; color: var(--gold-primary); font-size: 1.15rem; font-family: var(--font-display);" id="duelArenaHeaderTitle">⚔️ ARENA DO TABERNÁCULO</span>
+      </div>
+
+      <div class="duel-arena">
+        <div class="floating-combat-overlay" id="combatTextOverlay"></div>
+
+        <!-- Oponente HP -->
+        <div class="duel-header">
+          <div>
+            <strong style="color: var(--crimson); font-size: 1.05rem;" id="duelOpponentNameLabel">👑 Oponente: Rei Golias de Gate</strong>
+            <div style="font-size: 0.78rem; color: var(--text-muted); font-style: italic;" id="duelOpponentQuote">"Hoje darei a tua carne às aves do céu!"</div>
+          </div>
+          <div class="hp-bar-box">
+            <div class="hp-label"><span>Vida Inimiga</span><span id="oppHpVal">30/30</span></div>
+            <div class="hp-track"><div class="hp-fill" id="oppHpFill" style="width: 100%;"></div></div>
+          </div>
+        </div>
+
+        <!-- Campo de Batalha -->
+        <div class="duel-board">
+          <div class="played-slot" id="playerPlayedSlot">Sua Carta</div>
+          <div style="font-size: 2rem; font-weight: 900; color: var(--gold-primary); font-family: var(--font-display);">VS</div>
+          <div class="played-slot" id="oppPlayedSlot">Carta Inimiga</div>
+        </div>
+
+        <!-- Barra de Cristais de Fé / Mana -->
+        <div class="faith-bar-container">
+          <span style="font-size: 0.8rem; font-weight: 800; color: #60A5FA;">⚡ FÉ DISPONÍVEL:</span>
+          <div class="faith-crystals-row" id="playerFaithRow">
+            <span class="faith-gem active">💎</span>
+            <span class="faith-gem active">💎</span>
+            <span class="faith-gem active">💎</span>
+          </div>
+        </div>
+
+        <!-- Log de Combate -->
+        <div id="duelCombatLog" style="font-size: 0.92rem; color: var(--gold-light); text-align: center; min-height: 28px; font-weight: 700;">
+          Escolha uma carta do seu baralho para duelar!
+        </div>
+
+        <!-- Jogador HP & Mão -->
+        <div class="duel-header" style="margin-top: 14px;">
+          <div><strong style="color: var(--emerald); font-size: 1.05rem;" id="duelPlayerNameLabel">🛡️ Você: Felipe</strong></div>
+          <div class="hp-bar-box">
+            <div class="hp-label"><span>Sua Vida</span><span id="playerHpVal">30/30</span></div>
+            <div class="hp-track"><div class="hp-fill player" id="playerHpFill" style="width: 100%;"></div></div>
+          </div>
+        </div>
+
+        <!-- Mão de Cartas -->
+        <div class="hand-cards-container" id="playerHandContainer">
+          <!-- Cartas da mão -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: JOGO DA PALAVRA SAGRADA -->
+  <div class="quiz-modal" id="wordGameModal" style="display: none;">
+    <div class="quiz-container">
+      <div class="quiz-top-bar">
+        <button class="btn-quiz-close" id="btnCloseWordGameModal" title="Sair do Jogo (ESC)">✕</button>
+        <span style="font-weight: 900; color: var(--gold-primary); font-size: 1.15rem; font-family: var(--font-display);">🧩 PALAVRA SAGRADA</span>
+      </div>
+
+      <div class="word-game-box">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span class="word-ref-tag" id="wordRefTag">GÊNESIS 1:1</span>
+          <button class="btn-hint-gold" id="btnWordHint">💡 Revelar Dica (💎 15 XP)</button>
+        </div>
+        
+        <h2 class="word-incomplete-verse" id="wordIncompleteVerse">"No princípio, criou Deus os céus e a _______."</h2>
+
+        <div class="word-slots-row" id="wordSlotsRow"></div>
+
+        <div class="keyboard-grid" id="wordKeyboardGrid"></div>
+
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+          <button class="btn-primary-action" id="btnWordBackspace" style="width: auto; background: var(--bg-surface); color: var(--text-primary); box-shadow: 0 4px 0 var(--border-subtle); border: 1px solid var(--border-subtle);">⌫ Apagar</button>
+          <button class="btn-primary-action" id="btnWordVerify" style="width: auto;">CONFIRMAR ➔</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: JOGO DA LINHA DO TEMPO SAGRADA -->
+  <div class="quiz-modal" id="timelineGameModal" style="display: none;">
+    <div class="quiz-container">
+      <div class="quiz-top-bar">
+        <button class="btn-quiz-close" id="btnCloseTimelineModal" title="Sair da Linha do Tempo (ESC)">✕</button>
+        <span style="font-weight: 900; color: var(--gold-primary); font-size: 1.15rem; font-family: var(--font-display);">⏳ LINHA DO TEMPO SAGRADA</span>
+      </div>
+
+      <div class="timeline-game-box">
+        <div class="unit-hero" style="padding: 18px 20px; margin-bottom: 20px;">
+          <span class="unit-tag" id="timelineStageEra">GÊNESIS E ÊXODO</span>
+          <h2 class="unit-name" id="timelineStageTitle" style="font-size: 1.35rem;">A Aliança Antiga e os Patriarcas</h2>
+          <p class="unit-quote" id="timelineStageDesc">Ordene os eventos da história da salvação na sequência cronológica correta (do 1º ao 4º). Clique em um slot posicionado para retirá-lo se desejar.</p>
+        </div>
+
+        <div class="timeline-slots-container" id="timelineSlotsContainer">
+          <!-- Slots de 1 a 4 -->
+        </div>
+
+        <div class="timeline-pool-container" id="timelinePoolContainer">
+          <!-- Eventos para arrastar/clicar -->
+        </div>
+
+        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 24px;">
+          <button class="btn-primary-action" id="btnResetTimeline" style="width: auto; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle);">🔄 Limpar Ordem</button>
+          <button class="btn-primary-action" id="btnVerifyTimeline" style="width: auto;">CONFIRMAR CRONOLOGIA ➔</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: GUERRA DAS TRIBOS (6 VS 6) -->
+  <div class="quiz-modal" id="clanWarModal" style="display: none;">
+    <div class="quiz-container" style="max-width: 900px;">
+      <div class="quiz-top-bar">
+        <button class="btn-quiz-close" id="btnCloseClanWarModal" title="Sair da Guerra (ESC)">✕</button>
+        <span style="font-weight: 900; color: #60A5FA; font-size: 1.15rem; font-family: var(--font-display);" id="clanWarTitle">🛡️ GUERRA DAS TRIBOS (6 VS 6)</span>
+      </div>
+
+      <div class="clan-war-battlefield">
+        <!-- Esquadrão Inimigo (6 Unidades) -->
+        <div class="squad-section">
+          <div class="squad-header-row">
+            <strong style="color: var(--crimson); font-size: 1.05rem;" id="oppSquadNameLabel">⚔️ Esquadrão Rival: Tribo de Benjamim</strong>
+            <span style="font-size: 0.85rem; font-weight: 800; color: var(--crimson);" id="oppSquadHpVal">HP: 140/140</span>
+          </div>
+          <div class="units-6v6-row" id="oppUnitsRow">
+            <!-- 6 Unidades Inimigas -->
+          </div>
+        </div>
+
+        <!-- Zona de Combate Central e Log -->
+        <div class="clan-war-center-board">
+          <div id="clanWarTurnLog" style="font-size: 0.95rem; font-weight: 700; color: var(--gold-light); text-align: center;">
+            Escolha uma Ordem Tática para comandar suas tropas nesta rodada!
+          </div>
+        </div>
+
+        <!-- Esquadrão do Jogador (6 Unidades) -->
+        <div class="squad-section">
+          <div class="squad-header-row">
+            <strong style="color: var(--emerald); font-size: 1.05rem;" id="playerSquadNameLabel">🦁 Seu Esquadrão: Tribo de Judá</strong>
+            <span style="font-size: 0.85rem; font-weight: 800; color: var(--emerald);" id="playerSquadHpVal">HP: 140/140</span>
+          </div>
+          <div class="units-6v6-row" id="playerUnitsRow">
+            <!-- 6 Unidades do Jogador -->
+          </div>
+        </div>
+
+        <!-- Barra de Ordens Táticas -->
+        <div class="tactical-orders-section">
+          <span style="font-size: 0.82rem; font-weight: 800; color: var(--gold-primary); display: block; margin-bottom: 8px;">📜 ESCOLHA A ORDEM TÁTICA DO SEU CLÃ:</span>
+          <div class="tactical-orders-grid" id="tacticalOrdersGrid">
+            <!-- Dynamically populated orders -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CADERNO DE ESTUDOS TEOLÓGICOS (IA) -->
+  <div class="app-modal-overlay" id="studyNotesModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 680px;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">📖 Caderno de Estudos com IA</h3>
+        <button class="btn-modal-close" id="btnCloseStudyNotes">✕</button>
+      </div>
+      <div class="modal-body" style="max-height: 480px; overflow-y: auto;">
+        <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 16px;">
+          Revise aqui todas as suas reflexões teológicas avaliadas pela Inteligência Artificial Socrática.
+        </p>
+        <div class="study-notes-list" id="studyNotesListContainer">
+          <!-- Dynamically populated from IndexedDB -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary-action" id="btnDismissStudyNotes">FECHAR CADERNO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR PERFIL & CONFIGURAÇÃO IA & MODO ADMIN -->
+  <div class="app-modal-overlay" id="editProfileModal" style="display: none;">
+    <div class="app-modal-box">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">Editar Perfil & IA</h3>
+        <button class="btn-modal-close" id="btnCloseEditProfile">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="modal-label">Seu Nome de Discípulo:</label>
+        <input type="text" class="modal-input" id="editProfileName" placeholder="Ex: Felipe Junqueira">
+
+        <label class="modal-label">Avatar / Emblema:</label>
+        <div class="avatar-picker" id="avatarPicker">
+          <button class="avatar-opt active" data-av="⚔️">⚔️</button>
+          <button class="avatar-opt" data-av="👑">👑</button>
+          <button class="avatar-opt" data-av="🕊️">🕊️</button>
+          <button class="avatar-opt" data-av="🛡️">🛡️</button>
+          <button class="avatar-opt" data-av="📜">📜</button>
+          <button class="avatar-opt" data-av="🦁">🦁</button>
+          <button class="avatar-opt" data-av="🌿">🌿</button>
+          <button class="avatar-opt" data-av="🎺">🎺</button>
+        </div>
+
+        <label class="modal-label">Versículo do Coração:</label>
+        <textarea class="modal-textarea" id="editProfileVerse" placeholder="Ex: Lâmpada para os meus pés é tua palavra..."></textarea>
+
+        <!-- Toggle Modo Administrador -->
+        <div class="admin-toggle-box">
+          <div>
+            <div style="font-weight: 800; font-size: 0.95rem; color: var(--gold-primary);">👑 Modo Administrador</div>
+            <div style="font-size: 0.78rem; color: var(--text-secondary);">Vidas infinitas (❤️ ∞) para testes e desenvolvimento ilimitado.</div>
+          </div>
+          <input type="checkbox" id="editProfileAdminToggle" style="width: 22px; height: 22px; cursor: pointer; accent-color: var(--gold-primary);">
+        </div>
+
+        <label class="modal-label">Chave Google Gemini API (Opcional - Para IA em Nuvem):</label>
+        <input type="password" class="modal-input" id="editProfileGeminiKey" placeholder="Deixe em branco para usar a IA local 100% gratuita">
+
+        <label class="modal-label">Endpoint Ollama / Llama (Opcional):</label>
+        <input type="text" class="modal-input" id="editProfileLlamaEndpoint" placeholder="http://localhost:11434/api/generate">
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: -6px; margin-bottom: 12px;">
+          💡 Dica: Inicie seu Ollama no terminal com <code>OLLAMA_ORIGINS="*" ollama serve</code> para permitir conexão local do navegador.
+        </p>
+
+        <div style="border-top: 1px solid var(--border-subtle); padding-top: 14px; margin-top: 6px; display: flex; flex-direction: column; gap: 8px;">
+          <label class="modal-label" style="margin-bottom: 2px;">Backup & Sincronização Unificada:</label>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-profile-action" id="btnExportBackup" style="flex: 1; padding: 8px 14px; font-size: 0.8rem; border: 1px solid var(--gold-primary); color: var(--gold-primary); background: var(--bg-surface);">💾 Baixar Backup JSON</button>
+            <button type="button" class="btn-profile-action" id="btnImportBackupTrigger" style="flex: 1; padding: 8px 14px; font-size: 0.8rem; border: 1px solid #60A5FA; color: #93C5FD; background: var(--bg-surface);">📥 Restaurar Backup</button>
+            <input type="file" id="inputImportBackupFile" accept=".json" style="display: none;">
+          </div>
+        </div>
+
+        <div style="border-top: 1px solid var(--border-subtle); padding-top: 14px; margin-top: 6px; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Zona de Desenvolvimento:</span>
+          <button type="button" class="btn-danger-small" id="btnResetProgressConfirm">🗑️ Resetar Progresso</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary-action" id="btnSaveProfile">SALVAR ALTERAÇÕES</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADICIONAR AMIGO -->
+  <div class="app-modal-overlay" id="addFriendModal" style="display: none;">
+    <div class="app-modal-box">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">Adicionar Irmão na Fé</h3>
+        <button class="btn-modal-close" id="btnCloseAddFriend">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="modal-label">Nome ou Código do Irmão(ã):</label>
+        <input type="text" class="modal-input" id="newFriendName" placeholder="Ex: Pr. Daniel ou Débora">
+
+        <label class="modal-label">Emblema:</label>
+        <div class="avatar-picker" id="friendAvatarPicker">
+          <button class="avatar-opt active" data-av="🛡️">🛡️</button>
+          <button class="avatar-opt" data-av="👑">👑</button>
+          <button class="avatar-opt" data-av="🕊️">🕊️</button>
+          <button class="avatar-opt" data-av="📜">📜</button>
+          <button class="avatar-opt" data-av="🦁">🦁</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary-action" id="btnConfirmAddFriend">+ CADASTRAR IRMÃO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE DIÁLOGO RICO (SUBSTITUTO DO ALERT) -->
+  <div class="app-modal-overlay" id="richNoticeModal" style="display: none;">
+    <div class="app-modal-box" style="text-align: center;">
+      <div class="modal-body" style="padding-top: 32px;">
+        <div id="noticeModalIcon" style="font-size: 3.8rem; margin-bottom: 12px; filter: drop-shadow(0 0 16px rgba(245,158,11,0.6));">🎉</div>
+        <h3 id="noticeModalTitle" style="font-size: 1.45rem; font-weight: 900; margin-bottom: 10px; font-family: var(--font-display);">Vitória Conquistada!</h3>
+        <p id="noticeModalMessage" style="font-size: 0.98rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 12px;">Parabéns!</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary-action" id="btnDismissNotice">CONTINUAR ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GUIA INSTALAR PWA -->
+  <div class="app-modal-overlay" id="pwaHelpModal" style="display: none;">
+    <div class="app-modal-box">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">📲 Como Instalar o VERBUM</h3>
+        <button class="btn-modal-close" id="btnClosePwaHelp">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="pwa-guide-item">
+          <span style="font-size: 1.8rem;">🤖</span>
+          <div>
+            <strong>No Android (Chrome):</strong>
+            <p>Toque no menu <strong>⋮ (três pontinhos)</strong> e escolha <strong>"Instalar aplicativo"</strong> ou <strong>"Adicionar à tela inicial"</strong>.</p>
+          </div>
+        </div>
+        <div class="pwa-guide-item">
+          <span style="font-size: 1.8rem;">🍎</span>
+          <div>
+            <strong>No iPhone / iPad (Safari):</strong>
+            <p>Toque no botão de <strong>Compartilhar ⎋</strong> na barra inferior e escolha <strong>"Adicionar à Tela de Início"</strong>.</p>
+          </div>
+        </div>
+        <div class="pwa-guide-item">
+          <span style="font-size: 1.8rem;">💻</span>
+          <div>
+            <strong>No Computador (Chrome/Edge):</strong>
+            <p>Clique no ícone de <strong>instalar ⊕</strong> na barra de endereços do navegador.</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary-action" id="btnDismissPwaHelp">ENTENDI</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts do App -->
+
+  <!-- MODAL: ARCA DE NOÉ (MATCH-3) -->
+  <div class="app-modal-overlay" id="noahArkModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 500px; text-align: center;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">A Arca de Noé</h3>
+        <button class="btn-modal-close" id="btnCloseNoahArk">✕</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; align-items: center; padding: 20px;">
+        <canvas id="noahArkCanvas" style="background: #2a2a2a; border-radius: 8px; box-shadow: inset 0 0 10px #000;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CLAMOR DE JERICÓ (RHYTHM) -->
+  <div class="app-modal-overlay" id="jerichoModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 500px; text-align: center;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">O Clamor de Jericó</h3>
+        <button class="btn-modal-close" id="btnCloseJericho">✕</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; align-items: center; padding: 20px;">
+        <canvas id="jerichoCanvas" style="background: #111; border-radius: 8px; box-shadow: inset 0 0 10px #000; border-bottom: 4px solid #b7410e;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ARMADURA DE DEUS -->
+  <div class="app-modal-overlay" id="armorModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 600px; text-align: center;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">A Armadura de Deus</h3>
+        <button class="btn-modal-close" id="btnCloseArmor">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="armorSlotsContainer" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0;">
+          <!-- Slots serão gerados aqui via JS -->
+        </div>
+        <button id="btnForgeRefine" class="btn-primary-action" style="background: linear-gradient(180deg, #F59E0B 0%, #D97706 100%); width: 100%;">FORJAR RELÍQUIAS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TORNEIO DO TEMPLO -->
+  <div class="app-modal-overlay" id="tournamentModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 700px; text-align: center;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">Torneio do Templo</h3>
+        <button class="btn-modal-close" id="btnCloseTournament">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="tournamentBracketTree" class="bracket-tree" style="margin: 20px 0; min-height: 300px;">
+          <!-- Árvore SignalR -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MODO CAMPANHA -->
+  <div class="app-modal-overlay" id="campaignModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 800px; text-align: center;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">Modo Campanha Histórico</h3>
+        <button class="btn-modal-close" id="btnCloseCampaign">✕</button>
+      </div>
+      <div class="modal-body" style="position: relative; height: 400px; background: #222;">
+        <svg id="campaignNodeMap" style="width: 100%; height: 100%;"></svg>
+        <div id="campaignDialogueBox" class="dialogue-box" style="position: absolute; bottom: 20px; left: 20px; right: 20px; background: rgba(0,0,0,0.8); padding: 16px; border-radius: 8px;">
+          <p id="dialogueText">...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PAINEL DA FAMÍLIA -->
+  <div class="app-modal-overlay" id="parentDashboardModal" style="display: none;">
+    <div class="app-modal-box" style="max-width: 600px; text-align: center;">
+      <div class="modal-header">
+        <h3 style="font-family: var(--font-display);">Painel da Família</h3>
+        <button class="btn-modal-close" id="btnCloseParentDashboard">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="stats-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0;">
+          <div class="stat-card">Tempo de Estudo<br><strong style="font-size: 1.5rem; color: #10B981;">45 min</strong></div>
+          <div class="stat-card">Versículos Dominados<br><strong style="font-size: 1.5rem; color: #3B82F6;">12</strong></div>
+        </div>
+        <button class="btn-primary-action" style="background: #4B5563; width: 100%;">EXPORTAR RELATÓRIO (PDF)</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/dist/index.js"></script>
+</body>
+</html>

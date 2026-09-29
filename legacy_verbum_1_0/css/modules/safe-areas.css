@@ -1,0 +1,135 @@
+  overscroll-behavior: contain;
+}
+
+@keyframes shakeError {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px) rotate(-2deg); }
+  75% { transform: translateX(5px) rotate(2deg); }
+}
+
+.shake-error {
+  animation: shakeError 0.3s ease-in-out;
+  border-color: #DC2626 !important;
+  box-shadow: 0 0 10px rgba(220, 38, 38, 0.5) !important;
+}
+
+/* ==========================================================================
+   FASE 21: SEGREGAÇÃO ESTRUTURAL MOBILE VS DESKTOP
+   ========================================================================== */
+
+/* MOBILE VIEWPORT (< 768px) */
+@media (max-width: 767px) {
+  .sidebar, .top-header-desktop {
+    display: none !important;
+  }
+  
+  .mobile-bottom-nav {
+    display: flex !important;
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 9999;
+  }
+
+  .content-area, .hub-grid {
+    flex-direction: column !important;
+    width: 100% !important;
+    padding: 16px !important;
+    margin-left: 0 !important;
+  }
+
+  .modal-content, .app-modal-overlay > div {
+    max-height: 90dvh !important;
+    width: 95vw !important;
+  }
+
+  /* Jogos no Mobile */
+  .noah-ark-canvas {
+    width: min(90vw, 400px) !important;
+    height: min(90vw, 400px) !important;
+    margin: 0 auto;
+  }
+  
+  .jericho-canvas {
+    height: 80vh !important;
+    width: 100% !important;
+  }
+  
+  .duel-hand-container {
+    overflow-x: auto;
+    white-space: nowrap;
+    padding-bottom: 8px;
+    display: flex;
+  }
+}
+
+/* DESKTOP VIEWPORT (>= 768px) */
+@media (min-width: 768px) {
+  .mobile-bottom-nav {
+    display: none !important;
+  }
+  
+  .sidebar {
+    display: flex !important;
+    position: fixed;
+    left: 0;
+    top: 0;
+    height: 100dvh;
+    width: 250px;
+    z-index: 1000;
+  }
+  
+  .content-area {
+    margin-left: 250px;
+    max-width: 1200px;
+    margin-right: auto;
+  }
+
+  .tab-view, .app-view, section[data-view] {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  
+  .hub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 24px;
+  }
+  
+  .modal-content, .app-modal-overlay > div {
+    max-width: 560px !important;
+    margin: 0 auto;
+    border-radius: var(--radius-lg);
+  }
+  
+  /* Jogos no Desktop */
+  .jericho-canvas {
+    margin: 0 auto;
+    display: block;
+    max-width: 400px;
+  }
+  
+  .noah-game-container {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 32px;
+  }
+}
+
+/* ==========================================================================
+   FASE 23: SEGREGAÇÃO DO BOTÃO PWA E BLOQUEIOS
+   ========================================================================== */
+
+@media (min-width: 768px) {
+  #btnPwaInstall, .btn-pwa-install {
+    display: none !important;
+  }
+}
+@media (max-width: 767px) {
+  #btnPwaInstall, .btn-pwa-install {
+    display: inline-flex;
+  }
+}
+
