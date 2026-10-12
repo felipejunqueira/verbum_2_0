@@ -1,56 +1,76 @@
 let currentQuiz = null;
 let currentQuestionIndex = 0;
 
+// Exatamente 2 perguntas discursivas estruturadas no padrão oficial de Rubricas do BioBlocks
 const QUIZ_DATA = {
     bolinha1: [
-        { type: "objective", question: "O que Deus criou no primeiro dia?", options: ["A Luz", "Os Animais", "O Homem"], answer: 0 },
-        { type: "objective", question: "Quem foi o primeiro homem?", options: ["Abraão", "Adão", "Moisés"], answer: 1 },
-        { type: "objective", question: "Qual foi o sinal da promessa de Deus a Noé?", options: ["Uma pomba", "Um arco-íris", "Uma ovelha"], answer: 1 }
-    ],
-    bolinha2: [
-        { type: "discursive", question: "Por que Deus decidiu enviar o dilúvio à terra?", rubric: { requiredConcepts: ["corrupcao", "maldade", "pecado", "violencia"] } },
-        { type: "discursive", question: "O que significa o Sábado para a Igreja Adventista?", rubric: { requiredConcepts: ["descanso", "memorial", "criacao", "sinal"] } }
+        {
+            type: "discursive",
+            question: "Por que Deus decidiu enviar o dilúvio à terra no relato de Gênesis?",
+            rubric: {
+                maxScore: 10.0,
+                requiredConcepts: [
+                    {
+                        id: "REQ-001",
+                        description: "Menciona a grande maldade, pecado contínuo ou corrupção moral dos seres humanos.",
+                        weight: 5.0,
+                        examples: ["maldade do homem", "pensamentos continuamente maus", "corrupcao", "pecado", "maldade", "afastamento de Deus"]
+                    },
+                    {
+                        id: "REQ-002",
+                        description: "Menciona que a terra se encheu de violência.",
+                        weight: 5.0,
+                        examples: ["violencia", "terra cheia de violencia", "violencia generalizada", "destruicao"]
+                    }
+                ]
+            }
+        },
+        {
+            type: "discursive",
+            question: "O que significa o Sábado para a Igreja Adventista do Sétimo Dia?",
+            rubric: {
+                maxScore: 10.0,
+                requiredConcepts: [
+                    {
+                        id: "REQ-001",
+                        description: "Identifica o sábado como memorial da criação estabelecido por Deus no sétimo dia.",
+                        weight: 5.0,
+                        examples: ["memorial da criacao", "lembrança da criação", "Deus descansou no sétimo dia", "criador dos céus", "memorial", "criacao"]
+                    },
+                    {
+                        id: "REQ-002",
+                        description: "Explica que o sábado é um dia sagrado de descanso, adoração e sinal de lealdade a Deus.",
+                        weight: 5.0,
+                        examples: ["dia de descanso", "descanso sagrado", "sinal entre Deus e seu povo", "comunhão", "lealdade a Deus", "sinal de aliança", "descanso"]
+                    }
+                ]
+            }
+        }
     ]
 };
 
+// Vincula a bolinha2 ao mesmo teste de 2 perguntas para acesso rápido na trilha
+QUIZ_DATA.bolinha2 = QUIZ_DATA.bolinha1;
+
 window.startQuiz = async function(nodeId) {
-    if (!QUIZ_DATA[nodeId]) {
-        alert("Nível ainda em desenvolvimento.");
-        return;
-    }
-    
-    currentQuiz = QUIZ_DATA[nodeId];
+    currentQuiz = QUIZ_DATA.bolinha1;
     currentQuestionIndex = 0;
     
     // Mostra a tela de quiz
     await mudarAba('quiz');
-    
-    // A Matemática Pura não precisa de inicialização, roda nativamente no JS
-    
     loadQuestion();
 };
 
 function loadQuestion() {
     const q = currentQuiz[currentQuestionIndex];
-    document.getElementById("quiz-title").innerText = `Pergunta ${currentQuestionIndex + 1} de ${currentQuiz.length}`;
+    document.getElementById("quiz-title").innerText = `Pergunta ${currentQuestionIndex + 1} de ${currentQuiz.length} (Pipeline BioBlocks: MiniLM + Llama 3.2)`;
     document.getElementById("quiz-question").innerText = q.question;
     
     document.getElementById("quiz-options").style.display = "none";
-    document.getElementById("quiz-discursive").style.display = "none";
+    document.getElementById("quiz-discursive").style.display = "block";
+    document.getElementById("quiz-textarea").value = "";
     document.getElementById("quiz-feedback-box").style.display = "none";
     document.getElementById("btn-verify").style.display = "block";
-    
-    if (q.type === "objective") {
-        const optsDiv = document.getElementById("quiz-options");
-        optsDiv.style.display = "block";
-        optsDiv.innerHTML = "";
-        q.options.forEach((opt, index) => {
-            optsDiv.innerHTML += `<div><input type="radio" name="quiz-opt" value="${index}" id="opt-${index}"> <label for="opt-${index}">${opt}</label></div><br>`;
-        });
-    } else {
-        document.getElementById("quiz-discursive").style.display = "block";
-        document.getElementById("quiz-textarea").value = "";
-    }
 }
 
 window.verifyAnswer = async function() {
@@ -60,53 +80,56 @@ window.verifyAnswer = async function() {
     const feedbackTitle = document.getElementById("quiz-feedback-title");
     const feedbackText = document.getElementById("quiz-feedback-text");
     
+    const userAnswer = document.getElementById("quiz-textarea").value.trim();
+    if (!userAnswer) {
+        alert("Por favor, digite sua resposta.");
+        return;
+    }
+    
     btnVerify.style.display = "none";
     feedbackBox.style.display = "block";
-    feedbackText.innerText = "Avaliando...";
-    feedbackTitle.innerText = "⏳";
+    feedbackTitle.innerText = "⏳ Avaliando com MiniLM...";
+    feedbackText.innerText = "Estágio 1: Extraindo vetores semânticos e calculando similaridade de cosseno com MiniLM...";
     
-    let isCorrect = false;
-    
-    if (q.type === "objective") {
-        const selected = document.querySelector('input[name="quiz-opt"]:checked');
-        if (!selected) {
-            alert("Selecione uma opção.");
-            btnVerify.style.display = "block";
-            feedbackBox.style.display = "none";
-            return;
-        }
-        isCorrect = parseInt(selected.value) === q.answer;
-        feedbackTitle.innerText = isCorrect ? "🎉 Correto!" : "❌ Incorreto";
-        feedbackText.innerText = isCorrect ? "Exato! Você domina esse assunto." : `A resposta certa seria: ${q.options[q.answer]}`;
-    } else {
-        // DISCURSIVA - Lógica Híbrida (Matemática Pura + Qwen)
-        const userAnswer = document.getElementById("quiz-textarea").value.trim();
-        if (!userAnswer) {
-             alert("Escreva alguma coisa.");
-             btnVerify.style.display = "block";
-             feedbackBox.style.display = "none";
-             return;
-        }
+    try {
+        // Estágio 1: Motor MiniLM (all-minilm via Ollama)
+        const evalResult = await window.evaluateBioBlocksRubric(userAnswer, q.rubric);
         
-        try {
-            feedbackText.innerText = "Analisando conceitos (Matemática Pura)...";
-            const evalResult = await window.evaluateSymbolic(userAnswer, q.rubric);
-            isCorrect = evalResult.isCorrect;
-            const diagText = isCorrect ? "CORRETA" : "INCORRETA";
-            feedbackTitle.innerText = isCorrect ? "🎉 Acerto Matemático!" : "❌ Erro Matemático";
-            feedbackText.innerText = `Conceitos encontrados: ${evalResult.conceptsFound}/${evalResult.totalConcepts}. Gerando feedback formativo com a IA...`;
+        feedbackTitle.innerText = evalResult.score >= 5.0 
+            ? `🎉 Nota Calculada pela Rubrica: ${evalResult.score} / 10.0`
+            : `❌ Nota Calculada pela Rubrica: ${evalResult.score} / 10.0`;
+        feedbackTitle.style.color = evalResult.score >= 5.0 ? "#4ade80" : "#f87171";
             
-            if (window.generateAIFeedback) {
-                const llamaFeedback = await window.generateAIFeedback(q.question, userAnswer, diagText);
-                feedbackText.innerText = llamaFeedback;
-            } else {
-                feedbackText.innerText = `Sem IA para feedback detalhado. Diagnóstico: ${diagText}.`;
-            }
-        } catch (error) {
-            console.error(error);
-            feedbackTitle.innerText = "⚠️ Erro no Motor Híbrido";
-            feedbackText.innerText = "Certifique-se de baixar a IA no Chat antes de testar a discursiva. Erro: " + error.message;
-        }
+        feedbackText.innerText = "MiniLM concluiu a nota! Estágio 2: Redigindo micro-feedback com o Llama 3.2...";
+        
+        // Estágio 2: Geração de Micro-Feedback Formativo via Llama 3.2 1B
+        const feedback = await window.generateAIFeedback(q.question, userAnswer, evalResult);
+        
+        const acertosHtml = evalResult.reqHits.length > 0 
+            ? evalResult.reqHits.map(h => `<li>${h}</li>`).join('') 
+            : '<li>Nenhum conceito principal atendido.</li>';
+            
+        const lacunasHtml = evalResult.missHits.length > 0 
+            ? evalResult.missHits.map(m => `<li>${m}</li>`).join('') 
+            : '<li>Nenhuma lacuna crítica detectada.</li>';
+
+        feedbackText.innerHTML = `
+            <div style="background: rgba(255, 255, 255, 0.05); padding: 12px; border-left: 4px solid #38bdf8; border-radius: 6px; margin-bottom: 12px; font-size: 0.92em; line-height: 1.5;">
+                <b style="color: #38bdf8;">📊 Diagnóstico do Estágio 1 (Rubrica BioBlocks):</b><br>
+                <strong>Motor:</strong> <span>${evalResult.motor}</span><br>
+                <div style="margin-top: 6px;"><strong>Conceitos Atendidos:</strong><ul style="margin: 4px 0; padding-left: 20px; color: #4ade80;">${acertosHtml}</ul></div>
+                <div style="margin-top: 6px;"><strong>Lacunas Identificadas:</strong><ul style="margin: 4px 0; padding-left: 20px; color: #f87171;">${lacunasHtml}</ul></div>
+            </div>
+            <div style="background: rgba(34, 197, 94, 0.08); padding: 12px; border: 1.5px solid #22c55e; border-radius: 6px; line-height: 1.5;">
+                <b style="color: #4ade80;">🤖 Micro-Feedback do Estágio 2 (Llama 3.2 1B):</b><br>
+                <div style="margin-top: 4px; font-size: 0.95em;">${feedback.replace(/\n/g, '<br>')}</div>
+            </div>
+        `;
+        
+    } catch (error) {
+        console.error(error);
+        feedbackTitle.innerText = "⚠️ Erro na Avaliação";
+        feedbackText.innerText = "Erro: " + error.message;
     }
 };
 
@@ -115,7 +138,7 @@ window.nextQuestion = function() {
     if (currentQuestionIndex < currentQuiz.length) {
         loadQuestion();
     } else {
-        alert("Parabéns! Você completou este nível da trilha.");
+        alert("Você completou as 2 perguntas do teste com o pipeline MiniLM + Llama 3.2!");
         mudarAba('trilha');
     }
 };
