@@ -2,6 +2,10 @@
 
 Este documento estabelece as diretrizes técnicas e limitações físicas descobertas durante a prototipação de inferência de LLMs (Large Language Models) utilizando a engine WebGPU em dispositivos móveis (Android e iOS).
 
+Para diretrizes de arquitetura e metodologia do projeto, consulte o [MANUAL DO PROJETO (O Norte)](../MANUAL.md) e o [README](../README.md).
+
+---
+
 ## 1. O Gargalo Técnico: `maxComputeWorkgroupStorageSize`
 A capacidade de executar inteligência artificial local não depende exclusivamente de Memória RAM ou capacidade de armazenamento do dispositivo. O limitador arquitetural primário reside na capacidade da Unidade de Processamento Gráfico (GPU) de processar matrizes matemáticas simultâneas através de Compute Shaders.
 

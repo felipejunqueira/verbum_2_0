@@ -13,6 +13,31 @@ build/
 *.log
 npm-debug.log*
 
+# .NET / C# Build Outputs
+**/[Bb]in/
+**/[Oo]bj/
+*.dll
+*.pdb
+*.exe
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+.vs/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Temporary & Cache
+*.tmp
+*.bak
+__pycache__/
+*.py[cod]
+
 # OS
 .DS_Store
 Thumbs.db
