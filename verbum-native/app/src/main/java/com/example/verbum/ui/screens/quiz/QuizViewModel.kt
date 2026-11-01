@@ -1,0 +1,160 @@
+package com.example.verbum.ui.screens.quiz
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.verbum.data.CurriculumRepository
+import com.example.verbum.data.UserProgressRepository
+import com.example.verbum.engine.HybridAiEngine
+import com.example.verbum.model.DiscursiveQuestion
+import com.example.verbum.model.EvaluationResult
+import com.example.verbum.model.Lesson
+import com.example.verbum.model.MultipleChoiceQuestion
+import com.example.verbum.model.Question
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class QuizUiState(
+    val lesson: Lesson? = null,
+    val currentQuestionIndex: Int = 0,
+    val hearts: Int = 5,
+    val selectedMultipleChoiceOption: Int? = null,
+    val discursiveAnswerText: String = "",
+    val isEvaluating: Boolean = false,
+    val evaluationResult: EvaluationResult? = null,
+    val isAnswerSubmitted: Boolean = false,
+    val isCurrentAnswerCorrect: Boolean = false,
+    val isLessonCompleted: Boolean = false,
+    val xpEarned: Int = 0,
+    val gemsEarned: Int = 0
+) {
+    val currentQuestion: Question?
+        get() = lesson?.questions?.getOrNull(currentQuestionIndex)
+
+    val progressFraction: Float
+        get() {
+            val total = lesson?.questions?.size ?: 1
+            return if (total > 0) currentQuestionIndex.toFloat() / total else 0f
+        }
+}
+
+class QuizViewModel(
+    private val lessonId: String,
+    private val curriculumRepository: CurriculumRepository = CurriculumRepository(),
+    private val progressRepository: UserProgressRepository = UserProgressRepository(),
+    private val aiEngine: HybridAiEngine = HybridAiEngine()
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(QuizUiState())
+    val uiState: StateFlow<QuizUiState> = _uiState.asStateFlow()
+
+    init {
+        loadLesson()
+    }
+
+    private fun loadLesson() {
+        val currentProgress = progressRepository.progress.value
+        val lesson = curriculumRepository.getLessonById(lessonId, currentProgress.completedLessonIds)
+        _uiState.update {
+            it.copy(
+                lesson = lesson,
+                hearts = currentProgress.hearts
+            )
+        }
+    }
+
+    fun selectOption(optionIndex: Int) {
+        if (_uiState.value.isAnswerSubmitted) return
+        _uiState.update { it.copy(selectedMultipleChoiceOption = optionIndex) }
+    }
+
+    fun updateDiscursiveText(text: String) {
+        if (_uiState.value.isAnswerSubmitted) return
+        _uiState.update { it.copy(discursiveAnswerText = text) }
+    }
+
+    fun verifyAnswer() {
+        val state = _uiState.value
+        val question = state.currentQuestion ?: return
+
+        when (question) {
+            is MultipleChoiceQuestion -> {
+                val selected = state.selectedMultipleChoiceOption ?: return
+                val isCorrect = selected == question.correctOptionIndex
+
+                if (!isCorrect) {
+                    val alive = progressRepository.deductHeart()
+                    _uiState.update { it.copy(hearts = progressRepository.progress.value.hearts) }
+                }
+
+                _uiState.update {
+                    it.copy(
+                        isAnswerSubmitted = true,
+                        isCurrentAnswerCorrect = isCorrect
+                    )
+                }
+            }
+
+            is DiscursiveQuestion -> {
+                val studentText = state.discursiveAnswerText.trim()
+                if (studentText.isBlank()) return
+
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isEvaluating = true) }
+
+                    // Avaliação pela Matriz Híbrida do BioBlocks (Módulo 1 & 2)
+                    val result = aiEngine.evaluateAnswer(
+                        prompt = question.prompt,
+                        studentAnswer = studentText,
+                        concepts = question.rubricConcepts
+                    )
+
+                    if (!result.isPassed) {
+                        progressRepository.deductHeart()
+                    }
+
+                    _uiState.update {
+                        it.copy(
+                            isEvaluating = false,
+                            evaluationResult = result,
+                            isAnswerSubmitted = true,
+                            isCurrentAnswerCorrect = result.isPassed,
+                            hearts = progressRepository.progress.value.hearts
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun proceedToNextQuestion() {
+        val state = _uiState.value
+        val lesson = state.lesson ?: return
+        val nextIndex = state.currentQuestionIndex + 1
+
+        if (nextIndex < lesson.questions.size) {
+            _uiState.update {
+                it.copy(
+                    currentQuestionIndex = nextIndex,
+                    selectedMultipleChoiceOption = null,
+                    discursiveAnswerText = "",
+                    evaluationResult = null,
+                    isAnswerSubmitted = false,
+                    isCurrentAnswerCorrect = false
+                )
+            }
+        } else {
+            // Lição concluída com sucesso!
+            progressRepository.completeLesson(lesson.id, lesson.xpReward, lesson.gemsReward)
+            _uiState.update {
+                it.copy(
+                    isLessonCompleted = true,
+                    xpEarned = lesson.xpReward,
+                    gemsEarned = lesson.gemsReward
+                )
+            }
+        }
+    }
+}
