@@ -7,13 +7,31 @@ import com.example.verbum.model.TheologicalConcept
  * Motor de IA Local e Matriz Híbrida do Verbum (BioBlocks Hybrid Engine).
  *
  * Integração sinérgica:
- * - Módulo 1: Avaliador Semântico / Determinístico (<1ms, 0 MB)
- * - Módulo 2: Micro-Feedback Didático Generativo com Fallback Offline Inteligente
+ * - Conecta e orquestra o [VerbumEvaluationPipeline], unindo o motor científico ASAG
+ *   e a inferência de micro-feedback on-device com MediaPipe Gemma / fallback determinístico.
+ * - Mantém 100% de retrocompatibilidade com [QuizViewModel] e fluxos legados.
  */
 class HybridAiEngine(
-    private val evaluator: RubricEvaluator = RubricEvaluator(),
-    private val feedbackGenerator: FeedbackGenerator = FeedbackGenerator()
+    val pipeline: VerbumEvaluationPipeline = VerbumEvaluationPipeline(),
+    private val evaluator: RubricEvaluator? = null,
+    private val feedbackGenerator: FeedbackGenerator? = null
 ) {
+
+    /**
+     * Construtor de retrocompatibilidade para injeção direta de componentes legados
+     * ([RubricEvaluator] e [FeedbackGenerator]).
+     */
+    constructor(
+        evaluator: RubricEvaluator,
+        feedbackGenerator: FeedbackGenerator = FeedbackGenerator()
+    ) : this(
+        pipeline = VerbumEvaluationPipeline(
+            asagEngine = AsagScoringEngine(),
+            gemmaProvider = null
+        ),
+        evaluator = evaluator,
+        feedbackGenerator = feedbackGenerator
+    )
 
     /**
      * Avalia uma resposta discursiva do aluno com base na lista de conceitos teológicos.
@@ -24,27 +42,29 @@ class HybridAiEngine(
         studentAnswer: String,
         concepts: List<TheologicalConcept>
     ): EvaluationResult {
-        // Módulo 1: Avaliação Determinística / Semântica
-        val raw = evaluator.evaluate(concepts, studentAnswer)
+        // Se instanciado com componentes legados customizados, preserva a rota legada
+        if (evaluator != null && feedbackGenerator != null) {
+            val raw = evaluator.evaluate(concepts, studentAnswer)
+            val feedback = feedbackGenerator.generateFeedback(
+                prompt = prompt,
+                studentAnswer = studentAnswer,
+                score = raw.score,
+                matched = raw.matched,
+                missing = raw.missing,
+                negated = raw.negatedConcepts
+            )
+            return EvaluationResult(
+                score = raw.score,
+                isPassed = raw.isPassed,
+                matchedConcepts = raw.matched,
+                missingConcepts = raw.missing,
+                formativeFeedback = feedback,
+                detectedNegations = raw.negatedConcepts
+            )
+        }
 
-        // Módulo 2: Geração do Micro-Feedback Didático
-        val feedback = feedbackGenerator.generateFeedback(
-            prompt = prompt,
-            studentAnswer = studentAnswer,
-            score = raw.score,
-            matched = raw.matched,
-            missing = raw.missing,
-            negated = raw.negatedConcepts
-        )
-
-        return EvaluationResult(
-            score = raw.score,
-            isPassed = raw.isPassed,
-            matchedConcepts = raw.matched,
-            missingConcepts = raw.missing,
-            formativeFeedback = feedback,
-            detectedNegations = raw.negatedConcepts
-        )
+        // Rota canônica: execução via VerbumEvaluationPipeline
+        return pipeline.evaluate(prompt, studentAnswer, concepts)
     }
 
     /**

@@ -48,8 +48,8 @@ import com.example.verbum.ui.theme.DuoBlueLight
 import com.example.verbum.ui.theme.DuoGreen
 
 /**
- * Tela de Chat com o Mentor Bíblico de IA Local.
- * Permite diálogos profundos e didáticos sobre as profecias bíblicas 100% offline.
+ * Tela de Chat com o Guia Teológico Temático Offline.
+ * Permite consultas didáticas e estruturadas sobre as profecias bíblicas 100% offline.
  */
 @Composable
 fun ChatMentorScreen(
@@ -109,7 +109,7 @@ fun ChatMentorScreen(
                             .background(DuoGreen)
                     )
                     Text(
-                        text = "Motor Teológico On-Device (100% Offline)",
+                        text = "Guia Teológico Temático (Offline)",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = DuoGreen

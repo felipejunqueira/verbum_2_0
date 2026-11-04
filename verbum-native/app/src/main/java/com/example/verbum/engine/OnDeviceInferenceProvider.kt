@@ -20,12 +20,12 @@ interface OnDeviceInferenceProvider {
 }
 
 /**
- * Provedor de Fallback Inteligente baseado em Matriz Generativa de Regras Didáticas.
- * Funciona offline, 0 MB, instantâneo (<1ms), ideal enquanto os pesos do modelo on-device
- * estão em download ou para aparelhos com recursos de hardware limitados.
+ * Provedor de Feedback Pedagógico Determinístico baseado na Matriz de Regras e Conceitos da Rubrica.
+ * Funciona offline, 0 MB adicionais, instantâneo (<1ms), gerando orientação didática estruturada
+ * estritamente a partir dos conceitos validados e faltantes, sem sorteios randômicos.
  */
 class TemplateFeedbackProvider : OnDeviceInferenceProvider {
-    override val providerName: String = "BioBlocks-GenerativeMatrix (Offline/0MB)"
+    override val providerName: String = "TemplateFeedbackProvider (Regras da Rubrica/Offline)"
     override fun isModelReady(): Boolean = true
 
     override suspend fun generateMicroFeedback(
@@ -36,22 +36,19 @@ class TemplateFeedbackProvider : OnDeviceInferenceProvider {
         missing: List<TheologicalConcept>,
         negated: List<String>
     ): String {
-        val total = matched.size + missing.size
-
         // Caso 1: Desempenho Excepcional (10.0 ou todos os conceitos acertados)
         if (score >= 9.0f || (missing.isEmpty() && matched.isNotEmpty())) {
-            val primaryPraise = when ((0..3).random()) {
-                0 -> "Incrível compreensão profética! 🌟"
-                1 -> "Brilhante! Você conectou os pontos com maestria bíblica! 🛡️"
-                2 -> "Excelente raciocínio teológico! Você dominou este fundamento! 📖"
-                else -> "Sensacional! Sua análise bíblica foi precisa e inspiradora! 🔥"
-            }
-            val details = if (matched.size >= 2) {
-                "Você explicou perfeitamente ${matched[0].label.lowercase()} e ${matched[1].label.lowercase()}."
-            } else if (matched.isNotEmpty()) {
-                "Você articulou muito bem o conceito de ${matched[0].label.lowercase()}."
-            } else {
-                "Sua resposta expressou o cerne da revelação divina."
+            val primaryPraise = "Excelente raciocínio teológico! Você dominou este fundamento! 📖"
+            val details = when {
+                matched.size >= 2 -> {
+                    "Você explicou perfeitamente ${matched[0].label.lowercase()} e ${matched[1].label.lowercase()}."
+                }
+                matched.isNotEmpty() -> {
+                    "Você articulou muito bem o conceito de ${matched[0].label.lowercase()}."
+                }
+                else -> {
+                    "Sua resposta expressou com fidelidade os princípios proféticos requeridos pela rubrica."
+                }
             }
             val conclusion = "Continue avançando na jornada da profecia para desvendar os próximos mistérios!"
             return "$primaryPraise $details $conclusion"
@@ -59,11 +56,7 @@ class TemplateFeedbackProvider : OnDeviceInferenceProvider {
 
         // Caso 2: Bom Desempenho (6.0 a 8.9 - Aprovado, com oportunidades de enriquecimento)
         if (score >= 6.0f) {
-            val encouragement = when ((0..2).random()) {
-                0 -> "Muito bom trabalho! Você captou o ponto central! 👏"
-                1 -> "Ótimo progresso teológico! O fundamento principal está claro! ✨"
-                else -> "Muito bem! Sua resposta demonstrou bom discernimento bíblico! 💡"
-            }
+            val encouragement = "Muito bem! Sua resposta demonstrou bom discernimento bíblico! 💡"
             val hitDetail = if (matched.isNotEmpty()) {
                 "Você acertou ao destacar ${matched.first().label.lowercase()}."
             } else ""
@@ -73,13 +66,18 @@ class TemplateFeedbackProvider : OnDeviceInferenceProvider {
             } else {
                 "Você está no caminho certo!"
             }
+            val alertNegation = if (negated.isNotEmpty()) {
+                "Atenção: verifique uma possível contradição em relação a ${negated.joinToString(", ") { it.lowercase() }}."
+            } else ""
             val closing = "Você passou! Revise esse detalhe para gabaritar na próxima!"
-            return "$encouragement $hitDetail $missHint $closing".trim()
+            return listOf(encouragement, hitDetail, missHint, alertNegation, closing)
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
         }
 
         // Caso 3: Desempenho em Desenvolvimento (< 6.0 - Não atingiu o limiar)
         val alertNegation = if (negated.isNotEmpty()) {
-            "Atenção: parece que houve uma negação involuntária de ${negated.joinToString(", ") { it.lowercase() }}."
+            "Atenção: parece que houve uma negação involuntária de ${negated.joinToString(", ") { it.lowercase() }}. "
         } else ""
 
         val constructiveFeedback = when {
@@ -89,7 +87,7 @@ class TemplateFeedbackProvider : OnDeviceInferenceProvider {
                 "Releia o texto bíblico com atenção e tente de novo — você consegue!"
             }
             else -> {
-                "Quase lá! $alertNegation Para responder com precisão, focalize os elementos essenciais da profecia, especialmente " +
+                "Quase lá! ${alertNegation}Para responder com precisão, focalize os elementos essenciais da profecia, especialmente " +
                 (if (missing.isNotEmpty()) missing.take(2).joinToString(" e ") { it.label.lowercase() } else "o contexto bíblico") +
                 ". Vamos tentar mais uma vez juntos!"
             }
@@ -99,15 +97,16 @@ class TemplateFeedbackProvider : OnDeviceInferenceProvider {
 }
 
 /**
- * Provedor para Inferência Local On-Device com LiteRT / MediaPipe GenAI / GGUF llama.cpp.
- * Atua com fallback gracioso para o [TemplateFeedbackProvider] caso o modelo não esteja inicializado.
+ * Provedor para futura integração de Inferência Local On-Device com LiteRT / MediaPipe GenAI / GGUF llama.cpp.
+ * Atua com delegação direta para o [TemplateFeedbackProvider] enquanto o backend neural compilado
+ * não estiver conectado via JNI/C++.
  */
 class LiteRtInferenceProvider(
     private val isModelDownloaded: Boolean = false,
     private val fallbackProvider: OnDeviceInferenceProvider = TemplateFeedbackProvider()
 ) : OnDeviceInferenceProvider {
 
-    override val providerName: String = "LiteRT/GGUF Local Engine"
+    override val providerName: String = "LiteRT/GGUF Local Engine (Não conectado)"
     override fun isModelReady(): Boolean = isModelDownloaded
 
     override suspend fun generateMicroFeedback(
@@ -118,15 +117,8 @@ class LiteRtInferenceProvider(
         missing: List<TheologicalConcept>,
         negated: List<String>
     ): String {
-        if (!isModelReady()) {
-            // Fallback gracioso instantâneo enquanto os pesos estão sendo baixados em background
-            return fallbackProvider.generateMicroFeedback(prompt, studentAnswer, score, matched, missing, negated)
-        }
-
-        // Quando o modelo compilado local está carregado na NPU/GPU:
-        // (Aqui a ponte JNI / LiteRT processa o prompt contextualizado)
-        return "Inferência local concluída: " + fallbackProvider.generateMicroFeedback(
-            prompt, studentAnswer, score, matched, missing, negated
-        )
+        // Enquanto a biblioteca nativa JNI/LiteRT não for empacotada no APK,
+        // o motor utiliza estritamente o avaliador pedagógico estruturado.
+        return fallbackProvider.generateMicroFeedback(prompt, studentAnswer, score, matched, missing, negated)
     }
 }

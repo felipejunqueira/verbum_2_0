@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.update
 import java.util.UUID
 
 /**
- * Repositório do Mentor Bíblico de IA Offline.
- * Fornece respostas didáticas e profundas sobre as profecias bíblicas de Daniel e Apocalipse.
+ * Repositório do Guia Teológico Temático Offline.
+ * Fornece respostas didáticas estruturadas por tópicos sobre as profecias bíblicas de Daniel e Apocalipse.
  */
 class ChatMentorRepository {
 
