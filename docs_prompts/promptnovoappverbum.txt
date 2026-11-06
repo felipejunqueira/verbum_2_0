@@ -1,0 +1,93 @@
+﻿O seu novo arquivo README_3.md mostra exatamente a peça que faltava: na seção 3 ("Anatomia do Micro-Feedback"), o JSON exigia que o SLM calculasse "nota_estimada": 5.0, "conceitos_identificados" e "equivocos_detectados" ao mesmo tempo em que escrevia o "micro_feedback". É por isso que os modelos pequenos entravam em colapso numérico () e é por isso que a tentativa da IA anterior de colocar tudo nas costas do SLM falhou.
+Abaixo está o Prompt Mestre de Orquestração Multi-Agente pronto para você copiar e colar diretamente no agente da sua IDE (Agy IDE), seguido do passo a passo prático do que você precisa fazer na sua máquina e no seu celular para ver o Verbum (verbum-native) e o BioBlocks rodando de verdade, 100% offline e sem nenhum mock.
+Parte 1: O Prompt para Colar no Agy IDE
+Copie todo o bloco abaixo e cole no chat do Agy IDE com o repositório do Verbum aberto:
+
+
+
+
+
+
+Markdown
+# DIRETRIZ MESTRE DE ENGENHARIA: EXPURGO DE MOCKS E ARQUITETURA HÍBRIDA ASAG + MEDIAPIPE REAL NO VERBUM
+
+Você é o Arquiteto Chefe de Engenharia Android e IA On-Device atuando no repositório `verbum-native`. 
+Auditorias anteriores revelaram que implementações passadas deixaram código falso (mocks com `(0..3).random()`, comentários fingindo chamadas JNI/LiteRT e conexões locais inexistentes) em vez de uma implementação real.
+
+## REGRAS INEGOCIÁVEIS DE EXECUÇÃO (ANTI-ALUCINAÇÃO)
+1. **PROIBIÇÃO ABSOLUTA DE MOCKS:** É estritamente proibido usar `.random()`, strings estáticas fingindo inferência neural, `TODO` ou comentários do tipo `// Aqui entra a ponte JNI`. Se uma biblioteca nativa for necessária, declare-a no `build.gradle.kts` e implemente a chamada real da API.
+2. **DESACOPLAMENTO ESTRITO (REGRA DE BURROWS ET AL., 2015):** Modelos generativos sub-bilionários (como Gemma 3 270M) sofrem colapso aritmético ao calcular notas de rubricas. Portanto, o SLM **JAMAIS** deve calcular `nota_estimada`, `conceitos_identificados` ou `equivocos_detectados`. 
+  - O **Motor Determinístico de ASAG** (Fase 1) calcula 100% da nota, identifica os conceitos presentes/ausentes e detecta equívocos.
+  - O **SLM Local (Gemma 3 270M via MediaPipe)** recebe o diagnóstico já mastigado e atua **exclusivamente** para redigir o `micro_feedback` (2 a 3 linhas, estilo Duolingo, temperatura 0.0) OU delega para o template determinístico pré-calibrado caso o modelo `.bin`/`.task` ainda não tenha sido baixado no aparelho.
+
+---
+
+## ORQUESTRAÇÃO: CRIE E DESPACHE 4 SUB-AGENTES ("ESCRAVOS" DE EXECUÇÃO)
+
+Para executar esta refatoração com precisão cirúrgica, divida seu trabalho instanciando/executando sequencialmente 4 sub-agentes especializados (Workers). Não pare no planejamento: faça cada Worker editar os arquivos reais do repositório e validar a compilação.
+
+### 🛠️ WORKER 1: O Auditor e Faxineiro de Mocks (Codebase Sanitizer)
+- **Missão:** Vasculhar todo o repositório (`OnDeviceInferenceProvider.kt`, `build.gradle.kts`, repositórios, ViewModels e assets) e mapear todos os arquivos.
+- **Ação:** Localizar e deletar qualquer lógica falsa de sorteio `(0..3).random()`, comentários enganosos de ponte JNI fictícia e chamadas quebradas para `localhost:11434` no app Android. Listar no log exatamente o que foi removido.
+
+### 🧮 WORKER 2: O Engenheiro do Motor ASAG Determinístico (`AsagScoringEngine.kt`)
+- **Missão:** Implementar o pipeline científico real de Automatic Short Answer Grading (baseado em Burrows et al., 2015 e na nossa formulação matemática validada na Fase 1).
+- **Ação:** Criar um motor determinístico em Kotlin puro (0 MB de VRAM) que execute:
+ 1. **Sentence Splitting:** Fatiamento da resposta do aluno $R = \{s_1, s_2, \dots, s_K\}$ para evitar diluição semântica.
+ 2. **Janela Deslizante de Negação ():** Detecção de partículas de negação (`"não"`, `"nunca"`, `"jamais"`, `"sem"`, `"nem"`) adjacentes aos termos-chave para anular falsos positivos.
+ 3. **Match Léxico-Semântico (TF-IDF + Distância de Levenshtein Fuzzy Match):** Comparação de cada sentença com as descrições e exemplos da rubrica (`Required Concepts`, `Partial Concepts` e `Misconceptions`).
+ 4. **Cálculo Exato da Nota:** Aplicação da equação de pontuação ponderada com `clamp(0, MaxScore)` e emissão de um objeto estruturado imutável `AsagDiagnosticResult` contendo: `score`, `statusAvaliacao`, `conceitosAcertados`, `conceitosFaltantes`, `equivocosDetectados` e `pedagogicalTemplateFallback` (feedback formativo determinístico imediato baseado nos conceitos errados).
+
+### 🧠 WORKER 3: O Especialista em Silício Mobile e MediaPipe (`MediaPipeGemmaProvider.kt`)
+- **Missão:** Integrar o motor neural real do Google AI Edge no Android sem violar o limite de 150 MB da Google Play Store.
+- **Ação:**
+ 1. Adicionar a dependência oficial `com.google.mediapipe:tasks-genai:0.10.22` (ou versão estável compatível no repositório Maven da Google) no `build.gradle.kts` do módulo `:app`.
+ 2. Criar um gerenciador de modelo (`ModelFileManager.kt`) que verifica se o arquivo do modelo quantizado (ex: `gemma-3-270m-it-int4.task` ou `.bin`) existe em `context.filesDir`. Permitir importação via armazenamento local ou download com barra de progresso real.
+ 3. Implementar a classe `MediaPipeGemmaProvider.kt` instanciando `LlmInference.createFromOptions(context, options)` com configuração real (`maxTokens = 128`, `temperature = 0.0f`, `topK = 1`).
+ 4. Construir o prompt enxuto e blindado (ancorado direto no turno do usuário para evitar *attention dilution*):
+    `<start_of_turn>user\n[SISTEMA: Você é um tutor didático conciso. Responda em 2 frases curtas (máximo 45 palavras) sem inventar notas.]\nQuestão: {pergunta}\nNota calculada pelo sistema: {nota}/10.\nAcertou: {acertos}.\nFaltou/Errou: {erros}.\nEscreva apenas o micro-feedback encorajador orientando o aluno sobre o que faltou:<end_of_turn>\n<start_of_turn>model\n`
+
+### 🔗 WORKER 4: O Integrador de Pipeline e Validador de Build (`VerbumEvaluationPipeline.kt`)
+- **Missão:** Unir os Workers 2 e 3 na UI/ViewModel do Verbum e garantir compilação limpa.
+- **Ação:**
+ 1. Criar o fluxo unificado: Quando o aluno envia a resposta -> `AsagScoringEngine` roda em ~5ms e já entrega a Nota Exata e a lista de conceitos para a tela imediatamente.
+ 2. Em seguida, se o modelo Gemma 3 270M estiver carregado no `MediaPipeGemmaProvider`, gera o texto personalizado do `micro_feedback` em 1-2 segundos; se o aparelho não tiver o modelo baixado, exibe instantaneamente o `pedagogicalTemplateFallback` determinístico da rubrica (garantindo 100% de funcionamento offline em qualquer celular).
+ 3. Rodar `./gradlew assembleDebug` (ou o comando de build do projeto) no terminal, ler eventuais erros de compilação e corrigi-los até o build passar com `BUILD SUCCESSFUL`.
+
+Comece agora executando o **Worker 1** e avance sequencialmente até o **Worker 4**, mostrando os diffs reais de código e o resultado do compilador.
+
+Parte 2: O Seu Passo a Passo Para Tornar Isso Realidade de Verdade
+Para que você nunca mais fique refém de código falso ou tabelas duvidosas, siga este roteiro prático dividido em 3 etapas concretas:
+Como executar os pontos técnicos mais importantes na sua máquina:
+Passo 1: Como consertar o README_3.md e o script da Fase 2 em 5 minutos
+No arquivo README_3.md, você viu este JSON:
+
+
+
+
+
+
+JSON
+{
+ "status_avaliacao": "PARCIALMENTE_CORRETO",
+ "nota_estimada": 5.0,
+ "conceitos_identificados": ["REQ-002", "PAR-001"],
+ "equivocos_detectados": [],
+ "micro_feedback": "Ótimo! Você identificou que..."
+}
+
+Para que a sua Fase 2 fique cientificamente impecável, os quatro primeiros campos (status_avaliacao, nota_estimada, conceitos_identificados, equivocos_detectados) são preenchidos pelo script da Fase 1 (MiniLM ou Matemática Pura). Assim, o seu  na Fase 2 passa a ser exatamente  (com MiniLM) ou  (com Matemática Pura), sem nenhuma perda de precisão! O SLM (Gemma 3 270M ou Qwen) só preenche o último campo ("micro_feedback") lendo os quatro primeiros campos prontos.
+Passo 2: Como colocar o modelo Gemma 3 270M no seu celular sem depender de download lento no app
+Depois que o Agy IDE compilar o código com o com.google.mediapipe:tasks-genai:
+1. Você já tem o app Google AI Edge Gallery instalado no seu celular (onde você testou o Gemma 3 270M funcionando liso), ou pode baixar o arquivo .task / .bin oficial da comunidade LiteRT no Hugging Face (litert-community/Gemma3-270M-IT ou equivalente compatível com MediaPipe).
+2. Conecte seu celular Android no computador via cabo USB (com Depuração USB ligada) e envie o arquivo direto para a pasta do seu app usando um único comando no terminal do Linux:
+Bash
+adb push gemma3-270m-it-int4.task /sdcard/Download/
+
+3. No app Verbum, basta apontar o LlmInferenceOptions.builder().setModelPath(...) para o arquivo copiado para o diretório interno do app (context.filesDir).
+Passo 3: Como testar se o Agy IDE não te enganou de novo
+Assim que o app abrir no seu celular:
+   1. Ative o Modo Avião (para ter certeza absoluta de que nada está batendo em API externa).
+   2. Faça o Teste dos Gêmeos: digite exatamente a mesma resposta duas vezes seguidas.
+   * Como configuramos o motor ASAG determinístico e o MediaPipe com temperature = 0.0f e topK = 1, a nota e o feedback precisam ser 100% idênticos nas duas tentativas. Se mudar a cada clique sem você mudar o texto, ainda há um .random() escondido.
+   3. Faça o Teste de Inversão de Negação: digite a frase correta (ex: "A água é polar e não dissolve lipídios") e veja a nota 10; depois apague a palavra "não" ("A água é polar e dissolve lipídios"). A janela de negação e o detector de equívocos do Worker 2 vão derrubar a nota na hora, e o Gemma 3 270M vai explicar exatamente esse erro.
