@@ -2,6 +2,7 @@ package com.example.verbum.ui.screens.trilha
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.verbum.VerbumApp
 import com.example.verbum.data.CurriculumRepository
 import com.example.verbum.data.UserProgressRepository
 import com.example.verbum.model.Lesson
@@ -21,8 +22,8 @@ data class TrilhaUiState(
 )
 
 class TrilhaViewModel(
-    private val curriculumRepository: CurriculumRepository = CurriculumRepository(),
-    private val progressRepository: UserProgressRepository = UserProgressRepository()
+    private val curriculumRepository: CurriculumRepository = VerbumApp.curriculumRepository,
+    private val progressRepository: UserProgressRepository = VerbumApp.progressRepository
 ) : ViewModel() {
 
     private val _selectedLesson = MutableStateFlow<Lesson?>(null)

@@ -1,5 +1,7 @@
 package com.example.verbum.ui.screens.mentor
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,10 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -42,14 +41,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.verbum.model.ChatMessage
 import com.example.verbum.ui.theme.DuoBlue
 import com.example.verbum.ui.theme.DuoBlueLight
 import com.example.verbum.ui.theme.DuoGreen
 
 /**
- * Tela de Chat com o Guia Teológico Temático Offline.
- * Permite consultas didáticas e estruturadas sobre as profecias bíblicas 100% offline.
+ * Tela de Chat com o Mentor Bíblico Elias Orbis-4 (RAG Local + Gemma On-Device + ASAG).
  */
 @Composable
 fun ChatMentorScreen(
@@ -57,21 +54,37 @@ fun ChatMentorScreen(
     viewModel: ChatMentorViewModel = viewModel()
 ) {
     val messages by viewModel.messages.collectAsStateWithLifecycle()
+    val isTyping by viewModel.isTyping.collectAsStateWithLifecycle()
+    val activeChallenge by viewModel.activeChallenge.collectAsStateWithLifecycle()
+    val modelStatusText by viewModel.modelStatusText.collectAsStateWithLifecycle()
+    val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
+
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(messages.size) {
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importModelUri(it) }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshModelStatus()
+    }
+
+    LaunchedEffect(messages.size, isTyping) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.size - 1)
         }
     }
+
+    val neuralActive = modelStatusText.contains("On-Device", ignoreCase = true)
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Cabeçalho do Mentor
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -93,34 +106,41 @@ fun ChatMentorScreen(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Elias, Mentor Bíblico",
+                    text = "Elias, Mentor Bíblico Orbis-4",
                     fontWeight = FontWeight.Black,
                     fontSize = 16.sp,
                     color = Color(0xFF2C2C2C)
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(DuoGreen)
+                            .background(if (neuralActive) DuoGreen else DuoBlue)
                     )
                     Text(
-                        text = "Guia Teológico Temático (Offline)",
+                        text = modelStatusText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = DuoGreen
+                        color = if (neuralActive) DuoGreen else DuoBlue
                     )
                 }
             }
         }
 
-        // Sugestões de Perguntas Rápidas (Chips carrossel)
+        MentorModelControlBar(
+            downloadState = downloadState,
+            hasActiveChallenge = activeChallenge != null,
+            onStartChallenge = { viewModel.startDiscursiveChallenge() },
+            onImportModelClick = { importLauncher.launch(arrayOf("*/*")) },
+            onDownloadDefaultClick = { viewModel.downloadDefaultModel() }
+        )
+
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(viewModel.suggestedQuestions) { question ->
@@ -129,7 +149,7 @@ fun ChatMentorScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color(0xFFF2F2F2))
                         .border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(16.dp))
-                        .clickable { viewModel.sendMessage(question) }
+                        .clickable(enabled = !isTyping) { viewModel.sendMessage(question) }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
@@ -142,7 +162,6 @@ fun ChatMentorScreen(
             }
         }
 
-        // Lista de Mensagens
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -154,9 +173,13 @@ fun ChatMentorScreen(
             items(messages, key = { it.id }) { msg ->
                 ChatMessageBubble(message = msg)
             }
+            if (isTyping) {
+                item(key = "typing_indicator") {
+                    MentorTypingBubble()
+                }
+            }
         }
 
-        // Campo de Entrada e Envio
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -169,7 +192,14 @@ fun ChatMentorScreen(
                 value = inputText,
                 onValueChange = { inputText = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Pergunte ao mentor sobre Daniel e Apocalipse...", fontSize = 13.sp) },
+                placeholder = {
+                    val hint = if (activeChallenge != null) {
+                        "Responda ao Desafio Discursivo para correção Orbis-4..."
+                    } else {
+                        "Pergunte sobre Daniel, Apocalipse, Dilúvio ou Sábado..."
+                    }
+                    Text(hint, fontSize = 13.sp)
+                },
                 shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = DuoBlue,
@@ -178,13 +208,14 @@ fun ChatMentorScreen(
                 maxLines = 3
             )
 
+            val canSend = inputText.isNotBlank() && !isTyping
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(if (inputText.isNotBlank()) DuoBlue else Color(0xFFE0E0E0))
+                    .background(if (canSend) DuoBlue else Color(0xFFE0E0E0))
                     .clickable(
-                        enabled = inputText.isNotBlank(),
+                        enabled = canSend,
                         onClick = {
                             viewModel.sendMessage(inputText)
                             inputText = ""
@@ -192,72 +223,7 @@ fun ChatMentorScreen(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "➤",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Black
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChatMessageBubble(message: ChatMessage) {
-    val isUser = message.isFromUser
-    val alignment = if (isUser) Alignment.End else Alignment.Start
-    val bgColor = if (isUser) DuoBlue else Color(0xFFF4F6F8)
-    val textColor = if (isUser) Color.White else Color(0xFF2C2C2C)
-    val shape = if (isUser) {
-        RoundedCornerShape(topStart = 18.dp, topEnd = 4.dp, bottomStart = 18.dp, bottomEnd = 18.dp)
-    } else {
-        RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 18.dp)
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = alignment
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(shape)
-                .background(bgColor)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-                .fillMaxWidth(if (isUser) 0.82f else 0.90f)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = message.text,
-                    color = textColor,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp
-                )
-
-                if (message.biblicalReferences.isNotEmpty()) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        message.biblicalReferences.forEach { ref ->
-                            Box(
-                                modifier = Modifier
-                                    .background(
-                                        color = if (isUser) Color.White.copy(alpha = 0.2f) else DuoBlue.copy(alpha = 0.12f),
-                                        shape = RoundedCornerShape(6.dp)
-                                    )
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "📖 $ref",
-                                    color = if (isUser) Color.White else DuoBlue,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
+                Text(text = "➤", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
             }
         }
     }

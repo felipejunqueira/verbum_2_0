@@ -9,6 +9,8 @@ package com.example.verbum.model
  * @param missingConcepts Lista de conceitos teológicos obrigatórios ausentes.
  * @param formativeFeedback Micro-feedback didático e acolhedor no tom Duolingo (2-3 frases).
  * @param detectedNegations Conceitos que foram invalidados por negações explícitas detectadas.
+ * @param engineUsed Identificador do motor responsável pela avaliação e feedback exibido.
+ * @param isNeuralFeedback Indica se o micro-feedback textual foi gerado e validado pelo SLM local.
  */
 data class EvaluationResult(
     val score: Float,
@@ -16,7 +18,9 @@ data class EvaluationResult(
     val matchedConcepts: List<TheologicalConcept>,
     val missingConcepts: List<TheologicalConcept>,
     val formativeFeedback: String,
-    val detectedNegations: List<String> = emptyList()
+    val detectedNegations: List<String> = emptyList(),
+    val engineUsed: String = "ASAG Determinístico",
+    val isNeuralFeedback: Boolean = false
 ) {
     val totalConceptsCount: Int
         get() = matchedConcepts.size + missingConcepts.size

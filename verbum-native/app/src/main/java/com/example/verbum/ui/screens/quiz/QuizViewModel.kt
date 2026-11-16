@@ -2,6 +2,7 @@ package com.example.verbum.ui.screens.quiz
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.verbum.VerbumApp
 import com.example.verbum.data.CurriculumRepository
 import com.example.verbum.data.UserProgressRepository
 import com.example.verbum.engine.HybridAiEngine
@@ -42,9 +43,9 @@ data class QuizUiState(
 
 class QuizViewModel(
     private val lessonId: String,
-    private val curriculumRepository: CurriculumRepository = CurriculumRepository(),
-    private val progressRepository: UserProgressRepository = UserProgressRepository(),
-    private val aiEngine: HybridAiEngine = HybridAiEngine()
+    private val curriculumRepository: CurriculumRepository = VerbumApp.curriculumRepository,
+    private val progressRepository: UserProgressRepository = VerbumApp.progressRepository,
+    private val aiEngine: HybridAiEngine = VerbumApp.aiEngine
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(QuizUiState())

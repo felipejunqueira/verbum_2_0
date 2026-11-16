@@ -1,6 +1,7 @@
 package com.example.verbum.ui.screens.loja
 
 import androidx.lifecycle.ViewModel
+import com.example.verbum.VerbumApp
 import com.example.verbum.data.UserProgressRepository
 import com.example.verbum.model.ShopItem
 import com.example.verbum.model.UserProgress
@@ -9,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class LojaViewModel(
-    private val progressRepository: UserProgressRepository = UserProgressRepository()
+    private val progressRepository: UserProgressRepository = VerbumApp.progressRepository
 ) : ViewModel() {
 
     val progress: StateFlow<UserProgress> = progressRepository.progress

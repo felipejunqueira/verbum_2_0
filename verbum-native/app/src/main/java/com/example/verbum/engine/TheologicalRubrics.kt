@@ -3,232 +3,271 @@ package com.example.verbum.engine
 import com.example.verbum.model.TheologicalConcept
 
 /**
- * Rubricas Teológicas oficiais fundamentadas no acervo histórico-profético
- * de Daniel e Apocalipse do Verbum.
+ * Rubricas Teológicas oficiais fundamentadas no acervo histórico-profético e doutrinário do Verbum.
  */
 object TheologicalRubrics {
 
+    private fun c(
+        id: String,
+        label: String,
+        desc: String,
+        kw: List<String>,
+        syn: List<String> = emptyList(),
+        neg: List<String> = emptyList()
+    ) = TheologicalConcept(id = id, label = label, description = desc, keywords = kw, synonyms = syn, negations = neg)
+
     val DANIEL_2_ESTATUA = listOf(
-        TheologicalConcept(
-            id = "ouro_babilonia",
-            label = "Cabeça de Ouro = Império Babilônico",
-            description = "Identifica a cabeça de ouro como Nabucodonosor e o Império de Babilônia (605-539 a.C.).",
-            keywords = listOf("ouro", "babilonia", "babilônia", "nabucodonosor"),
-            synonyms = listOf("imperio babilonico", "cabeça de ouro", "primeiro reino"),
-            negations = listOf("nao era babilonia", "nunca foi ouro")
+        c(
+            "ouro_babilonia", "Cabeça de Ouro = Império Babilônico",
+            "Identifica a cabeça de ouro como Nabucodonosor e o Império de Babilônia (605-539 a.C.).",
+            listOf("ouro", "babilonia", "babilônia", "nabucodonosor"),
+            listOf("imperio babilonico", "cabeça de ouro", "primeiro reino"),
+            listOf("nao era babilonia", "nunca foi ouro")
         ),
-        TheologicalConcept(
-            id = "metais_imperios_sucessivos",
-            label = "Sucessão dos Impérios (Prata, Bronze e Ferro)",
-            description = "Menciona os reinos subsequentes: Média-Pérsia (prata), Grécia (bronze) e Roma (ferro).",
-            keywords = listOf("prata", "bronze", "ferro", "media persia", "grecia", "roma"),
-            synonyms = listOf("persas", "medo-persia", "alexandre", "romanos", "imperio romano")
+        c(
+            "metais_imperios_sucessivos", "Sucessão dos Impérios (Prata, Bronze e Ferro)",
+            "Menciona os reinos subsequentes: Média-Pérsia (prata), Grécia (bronze) e Roma (ferro).",
+            listOf("prata", "bronze", "ferro", "media persia", "grecia", "roma"),
+            listOf("persas", "medo-persia", "alexandre", "romanos", "imperio romano")
         ),
-        TheologicalConcept(
-            id = "pes_divisao_europa",
-            label = "Pés de Ferro e Barro = Europa Dividida",
-            description = "Explica que o ferro e o barro representam reinos divididos e frágeis que não se fundem.",
-            keywords = listOf("barro", "ferro e barro", "divisao", "divisão", "europa"),
-            synonyms = listOf("reinos divididos", "pes da estatua", "pes misturados")
+        c(
+            "pes_divisao_europa", "Pés de Ferro e Barro = Europa Dividida",
+            "Explica que o ferro e o barro representam reinos divididos e frágeis que não se fundem.",
+            listOf("barro", "ferro e barro", "divisao", "divisão", "europa"),
+            listOf("reinos divididos", "pes da estatua", "pes misturados")
         ),
-        TheologicalConcept(
-            id = "pedra_reino_deus",
-            label = "Pedra Sem Mãos = Reino Eterno de Deus",
-            description = "Compreende que a pedra simboliza a intervenção soberana de Cristo estabelecendo Seu Reino Eterno.",
-            keywords = listOf("pedra", "reino de deus", "reino eterno", "cristo", "jesus"),
-            synonyms = listOf("segunda vinda", "rocha", "destroi a estatua", "pedra cortada sem maos")
+        c(
+            "pedra_reino_deus", "Pedra Sem Mãos = Reino Eterno de Deus",
+            "Compreende que a pedra simboliza a intervenção soberana de Cristo estabelecendo Seu Reino Eterno.",
+            listOf("pedra", "reino de deus", "reino eterno", "cristo", "jesus"),
+            listOf("segunda vinda", "rocha", "destroi a estatua", "pedra cortada sem maos")
         )
     )
 
     val DANIEL_3_FORNALHA = listOf(
-        TheologicalConcept(
-            id = "lealdade_inabalavel",
-            label = "Lealdade Incondicional a Deus",
-            description = "Destaca a coragem de Sadraque, Mesaque e Abede-Nego em obedecer a Deus acima de decretos humanos.",
-            keywords = listOf("fidelidade", "lealdade", "obedecer a deus", "coragem", "sadraque"),
-            synonyms = listOf("mesaque", "abede nego", "tres jovens", "permaneceram fieis")
+        c(
+            "lealdade_inabalavel", "Lealdade Incondicional a Deus",
+            "Destaca a coragem de Sadraque, Mesaque e Abede-Nego em obedecer a Deus acima de decretos humanos.",
+            listOf("fidelidade", "lealdade", "obedecer a deus", "coragem", "sadraque"),
+            listOf("mesaque", "abede nego", "tres jovens", "permaneceram fieis")
         ),
-        TheologicalConcept(
-            id = "recusa_idolatria",
-            label = "Recusa à Adoração da Imagem de Ouro",
-            description = "Reconhece a recusa de prostrar-se perante a estátua como obediência ao 2º Mandamento.",
-            keywords = listOf("idolatria", "estatua de ouro", "prostrar", "imagem", "mandamento"),
-            synonyms = listOf("nao se curvaram", "recusaram adorar", "nao adorar outros deuses")
+        c(
+            "recusa_idolatria", "Recusa à Adoração da Imagem de Ouro",
+            "Reconhece a recusa de prostrar-se perante a estátua como obediência ao 2º Mandamento.",
+            listOf("idolatria", "estatua de ouro", "prostrar", "imagem", "mandamento"),
+            listOf("nao se curvaram", "recusaram adorar", "nao adorar outros deuses")
         ),
-        TheologicalConcept(
-            id = "quarto_homem_presenca",
-            label = "A Presença de Cristo (O Quarto Homem)",
-            description = "Identifica o Quarto Homem na fornalha como o próprio Filho de Deus ao lado de Seus servos.",
-            keywords = listOf("quarto homem", "filho de deus", "cristo", "jesus", "presenca de deus"),
-            synonyms = listOf("anjo do senhor", "caminhava no fogo", "quarto ser")
+        c(
+            "quarto_homem_presenca", "A Presença de Cristo (O Quarto Homem)",
+            "Identifica o Quarto Homem na fornalha como o próprio Filho de Deus ao lado de Seus servos.",
+            listOf("quarto homem", "filho de deus", "cristo", "jesus", "presenca de deus"),
+            listOf("anjo do senhor", "caminhava no fogo", "quarto ser")
         ),
-        TheologicalConcept(
-            id = "livramento_divino",
-            label = "Livramento Soberano das Chamas",
-            description = "Ressalta que o fogo apenas queimou as amarras e Deus os preservou intactos.",
-            keywords = listOf("livramento", "salvou", "fogo nao queimou", "intactos", "libertos"),
-            synonyms = listOf("livrou da fornalha", "sem cheiro de fumaca", "milagre")
+        c(
+            "livramento_divino", "Livramento Soberano das Chamas",
+            "Ressalta que o fogo apenas queimou as amarras e Deus os preservou intactos.",
+            listOf("livramento", "salvou", "fogo nao queimou", "intactos", "libertos"),
+            listOf("livrou da fornalha", "sem cheiro de fumaca", "milagre")
         )
     )
 
     val DANIEL_8_9_2300_DIAS = listOf(
-        TheologicalConcept(
-            id = "decreto_457ac",
-            label = "Ponto de Partida: Decreto de 457 a.C.",
-            description = "Identifica o 7º ano do rei Artaxerxes Longímano com o decreto de restauração de Jerusalém.",
-            keywords = listOf("457", "artaxerxes", "decreto", "restauracao", "jerusalem"),
-            synonyms = listOf("457 a.c", "inicio da profecia", "decreto para restaurar")
+        c(
+            "decreto_457ac", "Ponto de Partida: Decreto de 457 a.C.",
+            "Identifica o 7º ano do rei Artaxerxes Longímano com o decreto de restauração de Jerusalém.",
+            listOf("457", "artaxerxes", "decreto", "restauracao", "jerusalem"),
+            listOf("457 a.c", "inicio da profecia", "decreto para restaurar")
         ),
-        TheologicalConcept(
-            id = "principio_dia_ano",
-            label = "Princípio Profético Dia-Ano (Ez 4:6, Nm 14:34)",
-            description = "Compreende que 2300 tardes e manhãs proféticas equivalem a 2300 anos literais na história.",
-            keywords = listOf("dia ano", "2300 anos", "dia por ano", "tardes e manhas"),
-            synonyms = listOf("anos literais", "tempo profetico", "principio biblico")
+        c(
+            "principio_dia_ano", "Princípio Profético Dia-Ano (Ez 4:6, Nm 14:34)",
+            "Compreende que 2300 tardes e manhãs proféticas equivalem a 2300 anos literais na história.",
+            listOf("dia ano", "2300 anos", "dia por ano", "tardes e manhas"),
+            listOf("anos literais", "tempo profetico", "principio biblico")
         ),
-        TheologicalConcept(
-            id = "setenta_semanas_messias",
-            label = "As 70 Semanas Cortadas e a Cruz (27 e 31 d.C.)",
-            description = "Explica que as primeiras 70 semanas (490 anos) apontavam para o Batismo e Crucificação de Cristo.",
-            keywords = listOf("70 semanas", "batismo", "cruz", "messias", "31 dc", "27 dc"),
-            synonyms = listOf("morte de cristo", "sacrificio", "confirmou a alianca", "cortadas")
+        c(
+            "setenta_semanas_messias", "As 70 Semanas Cortadas e a Cruz (27 e 31 d.C.)",
+            "Explica que as primeiras 70 semanas (490 anos) apontavam para o Batismo e Crucificação de Cristo.",
+            listOf("70 semanas", "batismo", "cruz", "messias", "31 dc", "27 dc"),
+            listOf("morte de cristo", "sacrificio", "confirmou a alianca", "cortadas")
         ),
-        TheologicalConcept(
-            id = "juizo_1844_santuario",
-            label = "Purificação do Santuário e Juízo em 1844",
-            description = "Indica que o término em 1844 d.C. marca o Juízo Investigativo no Santuário Celestial (Antítipo do Yom Kippur).",
-            keywords = listOf("1844", "santuario", "purificacao", "juizo investigativo", "santo dos santos"),
-            synonyms = listOf("dia da expiacao celestial", "juizo pre-advento", "santuario celestial")
+        c(
+            "juizo_1844_santuario", "Purificação do Santuário e Juízo em 1844",
+            "Indica que o término em 1844 d.C. marca o Juízo Investigativo no Santuário Celestial (Antítipo do Yom Kippur).",
+            listOf("1844", "santuario", "purificacao", "juizo investigativo", "santo dos santos"),
+            listOf("dia da expiacao celestial", "juizo pre-advento", "santuario celestial")
         )
     )
 
     val APOCALIPSE_SETE_IGREJAS = listOf(
-        TheologicalConcept(
-            id = "panorama_eras_igreja",
-            label = "Sete Eras Históricas do Cristianismo",
-            description = "Compreende que as 7 igrejas retratam a trajetória da igreja desde os apóstolos até o fim dos tempos.",
-            keywords = listOf("sete igrejas", "eras", "historia da igreja", "periodos", "cristianismo"),
-            synonyms = listOf("trajetoria profetica", "epocas", "eras da fe")
+        c(
+            "panorama_eras_igreja", "Sete Eras Históricas do Cristianismo",
+            "Compreende que as 7 igrejas retratam a trajetória da igreja desde os apóstolos até o fim dos tempos.",
+            listOf("sete igrejas", "eras", "historia da igreja", "periodos", "cristianismo"),
+            listOf("trajetoria profetica", "epocas", "eras da fe")
         ),
-        TheologicalConcept(
-            id = "efeso_esmirna_pergamo",
-            label = "De Éfeso a Pérgamo (Amor, Martírio e Compromisso)",
-            description = "Lembra o fervor inicial de Éfeso, os 10 dias de perseguição de Esmirna e a apostasia de Pérgamo.",
-            keywords = listOf("efeso", "esmirna", "pergamo", "primeiro amor", "perseguicao"),
-            synonyms = listOf("martires", "compromisso", "idade antiga")
+        c(
+            "efeso_esmirna_pergamo", "De Éfeso a Pérgamo (Amor, Martírio e Compromisso)",
+            "Lembra o fervor inicial de Éfeso, os 10 dias de perseguição de Esmirna e a apostasia de Pérgamo.",
+            listOf("efeso", "esmirna", "pergamo", "primeiro amor", "perseguicao"),
+            listOf("martires", "compromisso", "idade antiga")
         ),
-        TheologicalConcept(
-            id = "filadelfia_porta_aberta",
-            label = "Filadélfia: O Amor Fraternal e a Missão",
-            description = "Destaca a igreja do amor fraternal com a porta aberta do santuário e proclamação escatológica.",
-            keywords = listOf("filadelfia", "porta aberta", "amor fraternal", "avivamento", "missao"),
-            synonyms = listOf("igreja missionaria", "fiel a palavra")
+        c(
+            "filadelfia_porta_aberta", "Filadélfia: O Amor Fraternal e a Missão",
+            "Destaca a igreja do amor fraternal com a porta aberta do santuário e proclamação escatológica.",
+            listOf("filadelfia", "porta aberta", "amor fraternal", "avivamento", "missao"),
+            listOf("igreja missionaria", "fiel a palavra")
         ),
-        TheologicalConcept(
-            id = "laodiceia_cura_espiritual",
-            label = "Laodiceia e o Conselho de Cristo à Porta",
-            description = "Aponta a mornidão da última era e o remédio de Cristo: ouro provado, vestes brancas e colírio.",
-            keywords = listOf("laodiceia", "morno", "ouro", "vestes brancas", "colirio", "porta"),
-            synonyms = listOf("arrependimento", "testemunha fiel", "abrir o coracao")
+        c(
+            "laodiceia_cura_espiritual", "Laodiceia e o Conselho de Cristo à Porta",
+            "Aponta a mornidão da última era e o remédio de Cristo: ouro provado, vestes brancas e colírio.",
+            listOf("laodiceia", "morno", "ouro", "vestes brancas", "colirio", "porta"),
+            listOf("arrependimento", "testemunha fiel", "abrir o coracao")
         )
     )
 
     val APOCALIPSE_SETE_SELOS = listOf(
-        TheologicalConcept(
-            id = "quatro_cavaleiros",
-            label = "Os Quatro Cavaleiros e o Evangelho",
-            description = "Identifica a pureza da vitória apostólica (Branco), perseguição (Vermelho), trevas doutrinárias (Preto) e morte (Amarelo).",
-            keywords = listOf("cavalo branco", "vermelho", "preto", "amarelo", "quatro cavaleiros"),
-            synonyms = listOf("pureza da fe", "apostasia", "fome da palavra", "morte espiritual")
+        c(
+            "quatro_cavaleiros", "Os Quatro Cavaleiros e o Evangelho",
+            "Identifica a pureza apostólica (Branco), perseguição (Vermelho), trevas doutrinárias (Preto) e morte (Amarelo).",
+            listOf("cavalo branco", "vermelho", "preto", "amarelo", "quatro cavaleiros"),
+            listOf("pureza da fe", "apostasia", "fome da palavra", "morte espiritual")
         ),
-        TheologicalConcept(
-            id = "clamor_martires",
-            label = "O Clamor por Justiça no Quinto Selo",
-            description = "Reconhece o clamor das almas debaixo do altar pela vindicação da justiça divina.",
-            keywords = listOf("quinto selo", "almas debaixo do altar", "ate quando", "martires", "justica"),
-            synonyms = listOf("sangue dos santos", "vindicacao", "vestes brancas")
+        c(
+            "clamor_martires", "O Clamor por Justiça no Quinto Selo",
+            "Reconhece o clamor das almas debaixo do altar pela vindicação da justiça divina.",
+            listOf("quinto selo", "almas debaixo do altar", "ate quando", "martires", "justica"),
+            listOf("sangue dos santos", "vindicacao", "vestes brancas")
         ),
-        TheologicalConcept(
-            id = "sinais_cosmicos_sexto_selo",
-            label = "Os Grandes Sinais Cósmicos (1755, 1780, 1833)",
-            description = "Associa o 6º selo aos marcos escatológicos: Terremoto de Lisboa, Dia Escuro e Queda das Estrelas.",
-            keywords = listOf("sexto selo", "terremoto de lisboa", "sol escuro", "estrelas", "1755", "1780", "1833"),
-            synonyms = listOf("lua de sangue", "meteoros", "abalos na natureza")
+        c(
+            "sinais_cosmicos_sexto_selo", "Os Grandes Sinais Cósmicos (1755, 1780, 1833)",
+            "Associa o 6º selo aos marcos escatológicos: Terremoto de Lisboa, Dia Escuro e Queda das Estrelas.",
+            listOf("sexto selo", "terremoto de lisboa", "sol escuro", "estrelas", "1755", "1780", "1833"),
+            listOf("lua de sangue", "meteoros", "abalos na natureza")
         ),
-        TheologicalConcept(
-            id = "setimo_selo_segunda_vinda",
-            label = "Sétimo Selo: Silêncio no Céu e a Segunda Vinda",
-            description = "Compreende que o silêncio de cerca de meia hora no céu acompanha o retorno visível e triunfal de Cristo.",
-            keywords = listOf("setimo selo", "silencio no ceu", "segunda vinda", "meia hora", "volta de jesus"),
-            synonyms = listOf("retorno de cristo", "anjos descem", "gloria celeste")
+        c(
+            "setimo_selo_segunda_vinda", "Sétimo Selo: Silêncio no Céu e a Segunda Vinda",
+            "Compreende que o silêncio de cerca de meia hora no céu acompanha o retorno visível e triunfal de Cristo.",
+            listOf("setimo selo", "silencio no ceu", "segunda vinda", "meia hora", "volta de jesus"),
+            listOf("retorno de cristo", "anjos descem", "gloria celeste")
         )
     )
 
     val APOCALIPSE_SANTUARIO_JUIZO = listOf(
-        TheologicalConcept(
-            id = "primeiro_anjo_juizo_criador",
-            label = "1º Anjo: Evangelho Eterno, Juízo e Adoração ao Criador",
-            description = "Convoca a temer a Deus, proclamar o juízo chegado e adorar o Criador (Êx 20:8-11 - Sábado).",
-            keywords = listOf("primeiro anjo", "evangelho eterno", "hora do juizo", "adorai o criador", "sabado"),
-            synonyms = listOf("temei a deus", "memorial da criacao", "juizo de deus")
+        c(
+            "primeiro_anjo_juizo_criador", "1º Anjo: Evangelho Eterno, Juízo e Adoração ao Criador",
+            "Convoca a temer a Deus, proclamar o juízo chegado e adorar o Criador (Êx 20:8-11 - Sábado).",
+            listOf("primeiro anjo", "evangelho eterno", "hora do juizo", "adorai o criador", "sabado"),
+            listOf("temei a deus", "memorial da criacao", "juizo de deus")
         ),
-        TheologicalConcept(
-            id = "segundo_anjo_babilonia",
-            label = "2º Anjo: Queda Moral de Babilônia",
-            description = "Alerta para o colapso e corrupção das organizações religiosas apóstatas e falsas doutrinas.",
-            keywords = listOf("segundo anjo", "babilonia caiu", "confusao", "vinho da ira", "prostituicao"),
-            synonyms = listOf("queda de babilonia", "falsos ensinos", "embriagou as nacoes")
+        c(
+            "segundo_anjo_babilonia", "2º Anjo: Queda Moral de Babilônia",
+            "Alerta para o colapso e corrupção das organizações religiosas apóstatas e falsas doutrinas.",
+            listOf("segundo anjo", "babilonia caiu", "confusao", "vinho da ira", "prostituicao"),
+            listOf("queda de babilonia", "falsos ensinos", "embriagou as nacoes")
         ),
-        TheologicalConcept(
-            id = "terceiro_anjo_marca_besta",
-            label = "3º Anjo: Advertência Solene Contra a Marca da Besta",
-            description = "Adverte contra a lealdade a poderes humanos em oposição à Lei de Deus nos últimos dias.",
-            keywords = listOf("terceiro anjo", "marca da besta", "imagem da besta", "ira de deus", "sem mistura"),
-            synonyms = listOf("falsificacao do selo", "adverte contra o engano", "decreto final")
+        c(
+            "terceiro_anjo_marca_besta", "3º Anjo: Advertência Solene Contra a Marca da Besta",
+            "Adverte contra a lealdade a poderes humanos em oposição à Lei de Deus nos últimos dias.",
+            listOf("terceiro anjo", "marca da besta", "imagem da besta", "ira de deus", "sem mistura"),
+            listOf("falsificacao do selo", "adverte contra o engano", "decreto final")
         ),
-        TheologicalConcept(
-            id = "remanescente_mandamentos_jesus",
-            label = "O Remanescente Fiel (Ap 14:12)",
-            description = "Define o povo de Deus no fim: aqueles que guardam os Mandamentos de Deus e têm a Fé de Jesus.",
-            keywords = listOf("mandamentos de deus", "fe de jesus", "paciencia dos santos", "remanescente"),
-            synonyms = listOf("guardam a lei", "fe salvadora", "leais a cristo")
+        c(
+            "remanescente_mandamentos_jesus", "O Remanescente Fiel (Ap 14:12)",
+            "Define o povo de Deus no fim: aqueles que guardam os Mandamentos de Deus e têm a Fé de Jesus.",
+            listOf("mandamentos de deus", "fe de jesus", "paciencia dos santos", "remanescente"),
+            listOf("guardam a lei", "fe salvadora", "leais a cristo")
         )
     )
 
     val APOCALIPSE_NOVA_JERUSALEM = listOf(
-        TheologicalConcept(
-            id = "deus_com_homens",
-            label = "O Tabernáculo de Deus com os Homens",
-            description = "O ponto culminante da redenção: comunhão direta e face a face com Deus para sempre.",
-            keywords = listOf("tabernaculo de deus", "deus com os homens", "habitara com eles", "face a face"),
-            synonyms = listOf("comunhao eterna", "presenca real de deus", "estarao com cristo")
+        c(
+            "deus_com_homens", "O Tabernáculo de Deus com os Homens",
+            "O ponto culminante da redenção: comunhão direta e face a face com Deus para sempre.",
+            listOf("tabernaculo de deus", "deus com os homens", "habitara com eles", "face a face"),
+            listOf("comunhao eterna", "presenca real de deus", "estarao com cristo")
         ),
-        TheologicalConcept(
-            id = "fim_dor_lagrimas",
-            label = "O Fim do Sofrimento, Morte e Choro",
-            description = "Promessa consoladora de que as primeiras coisas passaram e Deus enxugará toda lágrima.",
-            keywords = listOf("nao havera mais morte", "dor", "choro", "pranto", "lagrimas"),
-            synonyms = listOf("sem morte", "sem sofrimento", "primeiras coisas passaram")
+        c(
+            "fim_dor_lagrimas", "O Fim do Sofrimento, Morte e Choro",
+            "Promessa consoladora de que as primeiras coisas passaram e Deus enxugará toda lágrima.",
+            listOf("nao havera mais morte", "dor", "choro", "pranto", "lagrimas"),
+            listOf("sem morte", "sem sofrimento", "primeiras coisas passaram")
         ),
-        TheologicalConcept(
-            id = "rio_arvore_vida",
-            label = "O Rio da Água da Vida e a Árvore da Vida",
-            description = "A fonte de vitalidade infinita procedente do trono de Deus e do Cordeiro.",
-            keywords = listOf("rio da agua da vida", "arvore da vida", "trono de deus", "cordeiro", "doze frutos"),
-            synonyms = listOf("aguas cristalinas", "folhas para a cura", "fruto todo mes")
+        c(
+            "rio_arvore_vida", "O Rio da Água da Vida e a Árvore da Vida",
+            "A fonte de vitalidade infinita procedente do trono de Deus e do Cordeiro.",
+            listOf("rio da agua da vida", "arvore da vida", "trono de deus", "cordeiro", "doze frutos"),
+            listOf("aguas cristalinas", "folhas para a cura", "fruto todo mes")
         ),
-        TheologicalConcept(
-            id = "nova_terra_restauracao",
-            label = "A Restauração Total do Paraíso Perdido",
-            description = "Novo céu e nova terra onde habita a justiça perfeita e a paz sem fim.",
-            keywords = listOf("novo ceu e nova terra", "nova jerusalem", "restauracao", "paraíso", "eterna paz"),
-            synonyms = listOf("terra renovada", "heranca dos salvos", "ouro puro e jaspe")
+        c(
+            "nova_terra_restauracao", "A Restauração Total do Paraíso Perdido",
+            "Novo céu e nova terra onde habita a justiça perfeita e a paz sem fim.",
+            listOf("novo ceu e nova terra", "nova jerusalem", "restauracao", "paraíso", "eterna paz"),
+            listOf("terra renovada", "heranca dos salvos", "ouro puro e jaspe")
         )
     )
 
-    /**
-     * Retorna a lista de conceitos da rubrica pelo id de referência.
-     */
+    val GENESIS_6_DILUVIO = listOf(
+        c(
+            "corrupcao_juizo_diluvio", "Corrupção da Terra e Juízo do Dilúvio",
+            "Explica que a violência e corrupção generalizada trouxeram o juízo universal das águas.",
+            listOf("diluvio", "corrupcao", "violencia", "maldade"),
+            listOf("juizo de deus", "aguas do diluvio", "choveu quarenta dias"),
+            listOf("nao houve diluvio", "diluvio foi mito", "nunca choveu")
+        ),
+        c(
+            "arca_fe_noe", "Fé e Obediência de Noé na Construção da Arca",
+            "Destaca Noé como pregador da justiça que construiu a arca de madeira de gofer em obediência.",
+            listOf("obediencia", "pregador", "justica", "madeira de gofer", "construiu a arca"),
+            listOf("noe foi fiel", "achou graca", "entrou na arca"),
+            listOf("nao construiu arca", "noe desobedeceu")
+        ),
+        c(
+            "salvacao_oito_pessoas", "Preservação da Família e dos Animais",
+            "Identifica o livramento de oito pessoas e dos animais trazidos à arca.",
+            listOf("oito pessoas", "familia", "animais", "salvacao"),
+            listOf("oito almas", "casais de animais", "preservados na arca"),
+            listOf("ninguem se salvou", "todos morreram na arca")
+        ),
+        c(
+            "alianca_arco_iris", "Aliança Divina e o Sinal do Arco-Íris",
+            "Reconhece o arco-íris nas nuvens como sinal da promessa de Deus de não destruir outra vez com dilúvio.",
+            listOf("arco iris", "alianca", "promessa", "misericordia"),
+            listOf("arco nas nuvens", "nunca mais diluvio", "sinal da alianca"),
+            listOf("sem alianca", "havera outro diluvio")
+        )
+    )
+
+    val EXODO_20_SABADO = listOf(
+        c(
+            "quarto_mandamento_setimo_dia", "Quarto Mandamento e o Sétimo Dia",
+            "Identifica o sábado como o sétimo dia santificado no Quarto Mandamento do Decálogo.",
+            listOf("sabado", "setimo dia", "quarto mandamento", "decalogo"),
+            listOf("lei de deus", "dez mandamentos", "exodo 20"),
+            listOf("sabado foi abolido", "nao e o setimo dia", "mudou para domingo")
+        ),
+        c(
+            "memorial_criacao_descanso", "Memorial da Criação (Gênesis 2:1-3)",
+            "Explica que Deus descansou, abençoou e santificou o sétimo dia na semana da criação.",
+            listOf("criacao", "criador", "descansou", "abencoou", "santificou"),
+            listOf("memorial da criacao", "fez os ceus e a terra", "seis dias"),
+            listOf("apenas para judeus", "criado no sinai")
+        ),
+        c(
+            "selo_sinal_deus_vivo", "Selo do Deus Vivo e Sinal de Aliança",
+            "Reconhece o sábado com nome, título de Criador e jurisdição universal como sinal entre Deus e Seu povo.",
+            listOf("selo de deus", "santificacao", "autoridade", "jurisdicao"),
+            listOf("sinal entre mim e vos", "ezequiel 20", "adorai o criador"),
+            listOf("nao e sinal", "sem autoridade")
+        ),
+        c(
+            "perpetuidade_cristo_eternidade", "Perpetuidade e Exemplo de Jesus Cristo",
+            "Compreende que Cristo guardou o sábado e que os salvos adorarão de sábado a sábado na Nova Terra.",
+            listOf("perpetuo", "eterno", "senhor do sabado", "nova terra", "fidelidade"),
+            listOf("costume de jesus", "isaias 66", "de um sabado ao outro"),
+            listOf("cravado na cruz", "terminou na cruz", "nao precisa guardar")
+        )
+    )
+
     fun getRubric(id: String): List<TheologicalConcept> = when (id) {
         "daniel_2_estatua" -> DANIEL_2_ESTATUA
         "daniel_3_fornalha" -> DANIEL_3_FORNALHA
@@ -237,6 +276,8 @@ object TheologicalRubrics {
         "apocalipse_sete_selos" -> APOCALIPSE_SETE_SELOS
         "apocalipse_santuario_juizo" -> APOCALIPSE_SANTUARIO_JUIZO
         "apocalipse_nova_jerusalem" -> APOCALIPSE_NOVA_JERUSALEM
+        "genesis_6_diluvio" -> GENESIS_6_DILUVIO
+        "exodo_20_sabado" -> EXODO_20_SABADO
         else -> DANIEL_2_ESTATUA
     }
 }

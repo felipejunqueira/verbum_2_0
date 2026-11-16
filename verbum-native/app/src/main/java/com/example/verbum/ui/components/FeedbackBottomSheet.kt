@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.verbum.model.EvaluationResult
+import com.example.verbum.ui.theme.DuoBlue
 import com.example.verbum.ui.theme.DuoGreen
 import com.example.verbum.ui.theme.DuoGreenDark
 import com.example.verbum.ui.theme.DuoGreenLight
@@ -63,13 +64,12 @@ fun FeedbackBottomSheet(
                 )
                 .padding(20.dp)
                 .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Ícone circular de status
                 Box(
                     modifier = Modifier
                         .size(36.dp)
@@ -93,12 +93,11 @@ fun FeedbackBottomSheet(
                 )
             }
 
-            // Exibição da avaliação da Matriz Híbrida do BioBlocks para discursivas
             if (evaluationResult != null) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.85f), shape = RoundedCornerShape(14.dp))
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -108,7 +107,7 @@ fun FeedbackBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Nota da Matriz Híbrida:",
+                            text = "Nota da Matriz Orbis-4:",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             color = Color(0xFF3C3C3C)
@@ -121,7 +120,19 @@ fun FeedbackBottomSheet(
                         )
                     }
 
-                    // Checklist de conceitos atendidos
+                    Box(
+                        modifier = Modifier
+                            .background(DuoBlue.copy(alpha = 0.12f), shape = RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "Motor: ${evaluationResult.engineUsed}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DuoBlue
+                        )
+                    }
+
                     if (evaluationResult.matchedConcepts.isNotEmpty()) {
                         Text(
                             text = "Conceitos Teológicos Atendidos:",
@@ -139,7 +150,6 @@ fun FeedbackBottomSheet(
                         }
                     }
 
-                    // Checklist de conceitos faltantes
                     if (evaluationResult.missingConcepts.isNotEmpty()) {
                         Text(
                             text = "Para aprofundar na próxima:",
@@ -156,7 +166,23 @@ fun FeedbackBottomSheet(
                         }
                     }
 
-                    // Micro-Feedback formativo gerado
+                    if (evaluationResult.detectedNegations.isNotEmpty()) {
+                        Text(
+                            text = "⚠️ Equívocos / Negações Detectadas:",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = DuoRedDark
+                        )
+                        evaluationResult.detectedNegations.forEach { negated ->
+                            Text(
+                                text = " ✖ $negated",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DuoRedDark
+                            )
+                        }
+                    }
+
                     Text(
                         text = evaluationResult.formativeFeedback,
                         fontSize = 13.sp,
@@ -166,33 +192,16 @@ fun FeedbackBottomSheet(
                     )
                 }
             } else {
-                // Feedback para Múltipla Escolha
                 if (!isCorrect && correctAnswerText != null) {
-                    Text(
-                        text = "Resposta correta:",
-                        color = primaryColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        text = correctAnswerText,
-                        color = Color(0xFF3C3C3C),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    )
+                    Text(text = "Resposta correta:", color = primaryColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(text = correctAnswerText, color = Color(0xFF3C3C3C), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
 
                 if (explanation != null) {
-                    Text(
-                        text = explanation,
-                        color = Color(0xFF4B4B4B),
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
+                    Text(text = explanation, color = Color(0xFF4B4B4B), fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
 
-            // Botão Continuar
             DuoButton(
                 text = "Continuar",
                 style = if (isCorrect) DuoButtonStyle.PRIMARY else DuoButtonStyle.DANGER,

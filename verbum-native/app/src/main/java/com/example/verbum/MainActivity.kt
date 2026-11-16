@@ -13,6 +13,7 @@ import com.example.verbum.ui.theme.VerbumTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VerbumApp.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             VerbumTheme {

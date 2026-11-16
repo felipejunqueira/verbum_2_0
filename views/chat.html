@@ -1,31 +1,43 @@
 <div class="chat-container">
-    <!-- Menu Lateral Esquerdo (Histórico) -->
+    <!-- Menu Lateral Esquerdo (Histórico e Atalhos) -->
     <div class="chat-sidebar">
-        <b>Histórico</b>
-        <button class="btn-new-chat">+ Novo Chat</button>
+        <b>Elias — Mentor Orbis-4</b>
+        <button class="btn-new-chat" onclick="window.resetChatHistory()">+ Novo Chat</button>
+        <button id="btn-challenge-sidebar" class="btn-new-chat" onclick="window.startDiscursiveChallenge()">🎯 Desafio Discursivo</button>
         <ul class="chat-history-list">
-            <li class="chat-history-item">Santuário Celestial</li>
+            <li class="chat-history-item" onclick="window.askSuggestedTopic('O que significa a estátua de Daniel 2?')">Daniel 2 (Estátua)</li>
+            <li class="chat-history-item" onclick="window.askSuggestedTopic('Explique as 2300 tardes e manhãs e 1844.')">Daniel 8–9 (2300 Dias)</li>
+            <li class="chat-history-item" onclick="window.askSuggestedTopic('Quais são as três mensagens angélicas de Apocalipse 14?')">Apocalipse 14 (3 Anjos)</li>
+            <li class="chat-history-item" onclick="window.askSuggestedTopic('O que significa o Sábado em Êxodo 20:8-11?')">Êxodo 20 (Sábado)</li>
         </ul>
     </div>
-    
+
     <!-- Área Principal de Chat -->
     <div class="chat-main">
-        
-        <!-- Painel de Download da IA -->
+        <!-- Painel de Conexão e Seleção de Modelo Orbis-4 -->
         <div class="box ai-status-panel">
-            <b>Status:</b> <span id="ai-status">Pronto para iniciar (100% Offline)</span><br>
-            <button id="btn-start-ai" onclick="window.startAI()" class="btn-bold">Conectar IA Local (Llama 3.2 1B)</button>
+            <b>Status:</b> <span id="ai-status">Pronto para conectar (Orbis-4 100% Local)</span><br>
+            <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center;">
+                <label for="ai-model-select" class="text-small"><b>Modelo:</b></label>
+                <select id="ai-model-select" onchange="window.onModelChange(this.value)">
+                    <option value="gemma3-1b-it" selected>gemma3-1b-it (Padrão)</option>
+                    <option value="gemma3:270m">gemma3:270m (Ultra-leve)</option>
+                    <option value="qwen2.5:1.5b">qwen2.5:1.5b (Alternativo)</option>
+                </select>
+                <button id="btn-start-ai" onclick="window.startAI()" class="btn-bold">Conectar IA Local (Gemma 3)</button>
+                <button id="btn-challenge" onclick="window.startDiscursiveChallenge()" class="btn-bold">🎯 Desafio Discursivo</button>
+            </div>
             <p id="ai-progress-text" class="text-small"></p>
         </div>
 
         <!-- Área de Exibição das Mensagens -->
         <div class="chat-messages" id="chat-messages">
-            <!-- As mensagens serão injetadas via Javascript aqui -->
+            <!-- As mensagens são renderizadas via js/ai_chat.js -->
         </div>
 
         <!-- Área de Input de Prompt -->
         <div class="chat-input-area">
-            <input type="text" id="chat-input" class="chat-input" placeholder="Pergunte à IA (Perspectiva ASD)..." disabled onkeypress="if(event.key === 'Enter') window.sendChatMessage()">
+            <input type="text" id="chat-input" class="chat-input" placeholder="Pergunte a Elias (Perspectiva ASD)..." disabled onkeypress="if(event.key === 'Enter') window.sendChatMessage()">
             <button id="btn-send-chat" class="btn-send" onclick="window.sendChatMessage()" disabled>Enviar ➡️</button>
         </div>
     </div>

@@ -1,15 +1,13 @@
 package com.example.verbum.engine
 
+import android.content.Context
 import com.example.verbum.model.EvaluationResult
 import com.example.verbum.model.TheologicalConcept
 
 /**
  * Motor de IA Local e Matriz Híbrida do Verbum (BioBlocks Hybrid Engine).
- *
- * Integração sinérgica:
- * - Conecta e orquestra o [VerbumEvaluationPipeline], unindo o motor científico ASAG
- *   e a inferência de micro-feedback on-device com MediaPipe Gemma / fallback determinístico.
- * - Mantém 100% de retrocompatibilidade com [QuizViewModel] e fluxos legados.
+ * Orquestra o [VerbumEvaluationPipeline] e a consulta teológica local ([BiblicalKnowledgeEngine]),
+ * preservando retrocompatibilidade total com os ViewModels e componentes legados.
  */
 class HybridAiEngine(
     val pipeline: VerbumEvaluationPipeline = VerbumEvaluationPipeline(),
@@ -17,10 +15,13 @@ class HybridAiEngine(
     private val feedbackGenerator: FeedbackGenerator? = null
 ) {
 
-    /**
-     * Construtor de retrocompatibilidade para injeção direta de componentes legados
-     * ([RubricEvaluator] e [FeedbackGenerator]).
-     */
+    constructor(
+        context: Context,
+        explicitModelPath: String? = null
+    ) : this(
+        pipeline = VerbumEvaluationPipeline(context, explicitModelPath = explicitModelPath)
+    )
+
     constructor(
         evaluator: RubricEvaluator,
         feedbackGenerator: FeedbackGenerator = FeedbackGenerator()
@@ -33,16 +34,11 @@ class HybridAiEngine(
         feedbackGenerator = feedbackGenerator
     )
 
-    /**
-     * Avalia uma resposta discursiva do aluno com base na lista de conceitos teológicos.
-     * Retorna a nota exata de 0.0 a 10.0, conceitos atendidos e faltantes, e micro-feedback no estilo Duolingo.
-     */
     suspend fun evaluateAnswer(
         prompt: String,
         studentAnswer: String,
         concepts: List<TheologicalConcept>
     ): EvaluationResult {
-        // Se instanciado com componentes legados customizados, preserva a rota legada
         if (evaluator != null && feedbackGenerator != null) {
             val raw = evaluator.evaluate(concepts, studentAnswer)
             val feedback = feedbackGenerator.generateFeedback(
@@ -59,17 +55,15 @@ class HybridAiEngine(
                 matchedConcepts = raw.matched,
                 missingConcepts = raw.missing,
                 formativeFeedback = feedback,
-                detectedNegations = raw.negatedConcepts
+                detectedNegations = raw.negatedConcepts,
+                engineUsed = "ASAG Legacy Evaluator",
+                isNeuralFeedback = false
             )
         }
 
-        // Rota canônica: execução via VerbumEvaluationPipeline
         return pipeline.evaluate(prompt, studentAnswer, concepts)
     }
 
-    /**
-     * Avalia utilizando um ID de rubrica pré-cadastrado no repositório teológico.
-     */
     suspend fun evaluateByRubricId(
         rubricId: String,
         prompt: String,
@@ -79,9 +73,21 @@ class HybridAiEngine(
         return evaluateAnswer(prompt, studentAnswer, concepts)
     }
 
-    /**
-     * Retorna os conceitos teológicos de uma rubrica específica.
-     */
+    suspend fun generateTutorReply(userMessage: String): KnowledgeQueryResult {
+        val rag = BiblicalKnowledgeEngine.query(userMessage)
+        val provider = pipeline.gemmaProvider
+        if (!rag.found || provider == null || !provider.isModelReady()) {
+            return rag
+        }
+        val reply = provider.generateTutorChatReply(
+            userMessage = userMessage,
+            atomicFacts = rag.atomicFacts,
+            references = rag.biblicalReferences,
+            fallbackText = rag.conciseAnswer
+        )
+        return rag.copy(conciseAnswer = reply)
+    }
+
     fun getConceptsForRubric(rubricId: String): List<TheologicalConcept> {
         return TheologicalRubrics.getRubric(rubricId)
     }

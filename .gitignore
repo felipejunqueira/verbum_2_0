@@ -41,3 +41,10 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local On-Device AI Weights (do not commit large binaries)
+models/
+*.task
+*.litertlm
+*.gguf
+*.bin

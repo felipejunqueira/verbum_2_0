@@ -13,7 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.verbum.VerbumApp
 import com.example.verbum.data.UserProgressRepository
 import com.example.verbum.ui.components.VerbumBottomBar
 import com.example.verbum.ui.components.VerbumTab
@@ -31,7 +31,7 @@ import com.example.verbum.ui.screens.trilha.TrilhaScreen
 fun MainContainerScreen(
     onNavigateToQuiz: (String) -> Unit,
     modifier: Modifier = Modifier,
-    progressRepository: UserProgressRepository = remember { UserProgressRepository() }
+    progressRepository: UserProgressRepository = VerbumApp.progressRepository
 ) {
     var selectedTab by remember { mutableStateOf(VerbumTab.TRILHA) }
     val progress by progressRepository.progress.collectAsStateWithLifecycle()

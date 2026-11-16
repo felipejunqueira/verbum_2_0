@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,11 +45,10 @@ import com.example.verbum.ui.components.FeedbackBottomSheet
 import com.example.verbum.ui.theme.DuoBlue
 import com.example.verbum.ui.theme.DuoGold
 import com.example.verbum.ui.theme.DuoGreen
-import com.example.verbum.ui.theme.DuoGreenLight
 import com.example.verbum.ui.theme.DuoRed
 
 /**
- * Tela de Exercício (Quiz) no estilo Duolingo com a Matriz Híbrida do BioBlocks.
+ * Tela de Exercício (Quiz) no estilo Duolingo com a Matriz Orbis-4 (ASAG + Gemma On-Device).
  */
 @Composable
 fun QuizScreen(
@@ -85,7 +85,6 @@ fun QuizScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // TopBar do Quiz: Botão Fechar, Barra de Progresso e Vidas
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -93,7 +92,6 @@ fun QuizScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Botão Fechar (✕)
                 Box(
                     modifier = Modifier
                         .size(36.dp)
@@ -101,15 +99,9 @@ fun QuizScreen(
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "✕",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color(0xFFAFAFAF)
-                    )
+                    Text(text = "✕", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Color(0xFFAFAFAF))
                 }
 
-                // Barra de Progresso Duolingo
                 LinearProgressIndicator(
                     progress = { progressAnimated },
                     modifier = Modifier
@@ -120,22 +112,15 @@ fun QuizScreen(
                     trackColor = Color(0xFFE5E5E5)
                 )
 
-                // Contador de Vidas (❤️)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(text = "❤️", fontSize = 18.sp)
-                    Text(
-                        text = "${uiState.hearts}",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 16.sp,
-                        color = DuoRed
-                    )
+                    Text(text = "${uiState.hearts}", fontWeight = FontWeight.Black, fontSize = 16.sp, color = DuoRed)
                 }
             }
 
-            // Corpo da Questão
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -144,7 +129,6 @@ fun QuizScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (currentQuestion != null) {
-                    // Tag da Referência Bíblica
                     Box(
                         modifier = Modifier
                             .background(DuoBlue.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp))
@@ -158,7 +142,6 @@ fun QuizScreen(
                         )
                     }
 
-                    // Enunciado da Pergunta
                     Text(
                         text = currentQuestion.prompt,
                         fontWeight = FontWeight.Black,
@@ -169,7 +152,6 @@ fun QuizScreen(
 
                     when (currentQuestion) {
                         is MultipleChoiceQuestion -> {
-                            // Snippet bíblico opcional em card destacado
                             currentQuestion.scriptureSnippet?.let { snippet ->
                                 Box(
                                     modifier = Modifier
@@ -181,7 +163,7 @@ fun QuizScreen(
                                     Text(
                                         text = "\"$snippet\"",
                                         fontSize = 14.sp,
-                                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                        fontStyle = FontStyle.Italic,
                                         color = Color(0xFF555555)
                                     )
                                 }
@@ -189,20 +171,17 @@ fun QuizScreen(
 
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            // Opções de Múltipla Escolha 3D
                             currentQuestion.options.forEachIndexed { index, optionText ->
-                                val isSelected = uiState.selectedMultipleChoiceOption == index
                                 MultipleChoiceOptionCard(
                                     text = optionText,
                                     index = index,
-                                    isSelected = isSelected,
+                                    isSelected = uiState.selectedMultipleChoiceOption == index,
                                     onClick = { viewModel.selectOption(index) }
                                 )
                             }
                         }
 
                         is DiscursiveQuestion -> {
-                            // Contexto teológico pedagógico
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -212,13 +191,14 @@ fun QuizScreen(
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "💡 Contexto do Mentor:",
+                                        text = "💡 Dica do Mentor:",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
                                         color = Color(0xFF8A5A00)
                                     )
                                     Text(
-                                        text = currentQuestion.theologicalContext,
+                                        text = "Reflita nos símbolos proféticos de ${currentQuestion.biblicalReference} " +
+                                            "e articule os conceitos-chave abaixo com suas próprias palavras.",
                                         fontSize = 13.sp,
                                         color = Color(0xFF4A3400),
                                         lineHeight = 18.sp
@@ -226,7 +206,6 @@ fun QuizScreen(
                                 }
                             }
 
-                            // Campo de resposta discursiva
                             OutlinedTextField(
                                 value = uiState.discursiveAnswerText,
                                 onValueChange = { viewModel.updateDiscursiveText(it) },
@@ -234,10 +213,7 @@ fun QuizScreen(
                                     .fillMaxWidth()
                                     .height(150.dp),
                                 placeholder = {
-                                    Text(
-                                        "Escreva sua resposta bíblica detalhada aqui...",
-                                        fontSize = 14.sp
-                                    )
+                                    Text("Escreva sua resposta bíblica detalhada aqui...", fontSize = 14.sp)
                                 },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -246,9 +222,8 @@ fun QuizScreen(
                                 )
                             )
 
-                            // Rubrica de conceitos a considerar
                             Text(
-                                text = "Matriz de Conceitos Esperados:",
+                                text = "Tópicos da Rubrica a Considerar:",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 color = Color(0xFF777777)
@@ -276,7 +251,6 @@ fun QuizScreen(
                 }
             }
 
-            // Barra inferior fixa com botão Verificar
             if (!uiState.isAnswerSubmitted) {
                 Box(
                     modifier = Modifier
@@ -310,7 +284,6 @@ fun QuizScreen(
             }
         }
 
-        // Painel Deslizante de Feedback Duolingo
         val mcQuestion = currentQuestion as? MultipleChoiceQuestion
         FeedbackBottomSheet(
             visible = uiState.isAnswerSubmitted,
@@ -318,168 +291,8 @@ fun QuizScreen(
             onContinue = { viewModel.proceedToNextQuestion() },
             modifier = Modifier.align(Alignment.BottomCenter),
             explanation = mcQuestion?.explanation,
-            correctAnswerText = mcQuestion?.let { mc ->
-                mc.options.getOrNull(mc.correctOptionIndex)
-            },
+            correctAnswerText = mcQuestion?.let { mc -> mc.options.getOrNull(mc.correctOptionIndex) },
             evaluationResult = uiState.evaluationResult
-        )
-    }
-}
-
-@Composable
-private fun MultipleChoiceOptionCard(
-    text: String,
-    index: Int,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val borderColor = if (isSelected) DuoGreen else Color(0xFFE5E5E5)
-    val bgColor = if (isSelected) DuoGreenLight.copy(alpha = 0.5f) else Color.White
-    val bottomBorderColor = if (isSelected) DuoGreen else Color(0xFFD0D0D0)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(bottomBorderColor)
-            .padding(bottom = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgColor)
-            .border(2.dp, borderColor, shape = RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(16.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, if (isSelected) DuoGreen else Color(0xFFAFAFAF), CircleShape)
-                    .background(if (isSelected) DuoGreen else Color.Transparent),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSelected) {
-                    Text(
-                        text = "✔",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                } else {
-                    Text(
-                        text = "${('A' + index)}",
-                        color = Color(0xFF777777),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            Text(
-                text = text,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isSelected) Color(0xFF1E4000) else Color(0xFF3C3C3C)
-            )
-        }
-    }
-}
-
-@Composable
-private fun LessonCompletedCelebrationView(
-    xp: Int,
-    gems: Int,
-    onFinish: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "🎉",
-            fontSize = 72.sp
-        )
-        Text(
-            text = "Lição Concluída!",
-            fontWeight = FontWeight.Black,
-            fontSize = 26.sp,
-            color = DuoGreen,
-            modifier = Modifier.padding(top = 16.dp)
-        )
-        Text(
-            text = "Você avançou na revelação da profecia bíblica!",
-            fontSize = 15.sp,
-            color = Color(0xFF555555),
-            modifier = Modifier.padding(top = 8.dp, bottom = 28.dp)
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            // Card XP
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(8.dp)
-                    .background(Color(0xFFFFF7D6), shape = RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = "⭐", fontSize = 28.sp)
-                Text(
-                    text = "TOTAL XP",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 12.sp,
-                    color = Color(0xFF8A5A00)
-                )
-                Text(
-                    text = "+$xp",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 22.sp,
-                    color = DuoGold
-                )
-            }
-
-            // Card Gemas
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(8.dp)
-                    .background(Color(0xFFE1F5FE), shape = RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = "💎", fontSize = 28.sp)
-                Text(
-                    text = "GEMAS",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 12.sp,
-                    color = Color(0xFF0277BD)
-                )
-                Text(
-                    text = "+$gems",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 22.sp,
-                    color = DuoBlue
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(36.dp))
-
-        DuoButton(
-            text = "Continuar",
-            style = DuoButtonStyle.PRIMARY,
-            onClick = onFinish
         )
     }
 }
