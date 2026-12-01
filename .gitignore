@@ -48,3 +48,5 @@ models/
 *.litertlm
 *.gguf
 *.bin
+*.onnx
+*.onnx_data

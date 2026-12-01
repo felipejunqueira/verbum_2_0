@@ -1,25 +1,58 @@
 package com.example.verbum.engine
 
 import android.content.Context
+import android.util.Log
 import com.example.verbum.model.EvaluationResult
+import com.example.verbum.model.EvaluationTimings
 import com.example.verbum.model.TheologicalConcept
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * Pipeline Integrado de Avaliação Pedagógica do Verbum (BioBlocks 2.0).
- * Conecta o Motor Determinístico ASAG ([AsagScoringEngine]) ao Provedor Neural On-Device
- * ([MediaPipeGemmaProvider]) com fallback instantâneo para a rubrica.
+ * Pipeline Neuro-Simbólico Integrado do Verbum (Compound AI — 2 Estágios + Swap Sequencial de RAM).
+ *
+ * - Estágio 1 ([NeuroSymbolicAsagEngine]): Cross-Encoder NLI FP16 (ONNX Runtime) sobre Proposições
+ *   Atômicas + Verificador Cronológico/Relacional no Grafo de Conhecimento SQLite (`conhecimento.db`)
+ *   + Fallback Simbólico Determinístico.
+ * - Estágio 2 ([SurfaceRealizerEngine]): Realização de Superfície (2–3 frases, máx. 4 linhas)
+ *   com política adaptativa por Tier de RAM (Tier 1 usa N=1 sem 2ª recarga do NLI; Tier 2/3 usa Best-of-N).
  */
 class VerbumEvaluationPipeline(
     val asagEngine: AsagScoringEngine = AsagScoringEngine(),
     val gemmaProvider: OnDeviceInferenceProvider? = null,
+    val nliEncoder: NliCrossEncoder? = null,
+    val knowledgeGraph: KnowledgeGraphEngine = KnowledgeGraphEngine.createBuiltInCoreGraph(),
+    val memoryManager: NeuroSymbolicMemoryManager = NeuroSymbolicMemoryManager(
+        onUnload = { engine ->
+            when (engine) {
+                ActiveEngine.NLI_ENCODER -> runCatching { nliEncoder?.close() }
+                ActiveEngine.MINI_LLM -> runCatching { (gemmaProvider as? LiteRtLmProvider)?.close() }
+                ActiveEngine.NONE -> Unit
+            }
+        }
+    ),
+    val executionPolicy: TierExecutionPolicy = TierExecutionPolicy(nCandidates = 3, enableSecondNliReload = true),
     val timeoutMillis: Long = DEFAULT_TIMEOUT_MS
 ) {
-
     companion object {
-        const val DEFAULT_TIMEOUT_MS: Long = 6000L
+        const val DEFAULT_TIMEOUT_MS: Long = 45_000L
+        private const val TELEMETRY_TAG = "VerbumTelemetry"
     }
+
+    private val neuroSymbolicAsag: NeuroSymbolicAsagEngine = NeuroSymbolicAsagEngine(
+        nliEncoder = nliEncoder,
+        knowledgeGraph = knowledgeGraph,
+        symbolicEngine = asagEngine,
+        memoryManager = memoryManager
+    )
+
+    private val surfaceRealizer: SurfaceRealizerEngine = SurfaceRealizerEngine(
+        memoryManager = memoryManager,
+        nCandidates = executionPolicy.nCandidates,
+        enableSecondNliReload = executionPolicy.enableSecondNliReload,
+        enableLlmSurfaceRealization = executionPolicy.enableLlmSurfaceRealization,
+        draftTimeoutMs = timeoutMillis
+    )
 
     constructor(
         context: Context,
@@ -28,99 +61,159 @@ class VerbumEvaluationPipeline(
         timeoutMillis: Long = DEFAULT_TIMEOUT_MS
     ) : this(
         asagEngine = asagEngine,
-        gemmaProvider = MediaPipeGemmaProvider(context, explicitModelPath),
+        gemmaProvider = LiteRtLmProvider(
+            context = context,
+            explicitModelPath = explicitModelPath,
+            hardwareTier = NeuroSymbolicMemoryManager.detectMemoryProfile(context).tier
+        ),
+        nliEncoder = OnnxNliCrossEncoder(context),
+        knowledgeGraph = KnowledgeGraphEngine.fromContext(context),
+        executionPolicy = TierExecutionPolicy.forTier(
+            NeuroSymbolicMemoryManager.detectMemoryProfile(context).tier
+        ),
         timeoutMillis = timeoutMillis
     )
 
     val isModelReady: Boolean
         get() = gemmaProvider?.isModelReady() == true
 
+    val isNliReady: Boolean
+        get() = nliEncoder?.isReady() == true
+
     val providerName: String
-        get() = gemmaProvider?.providerName ?: "ASAG Determinístico"
+        get() = when {
+            isNliReady && isModelReady -> "Neuro-Simbólico (NLI ONNX + Grafo + Gemma)"
+            isNliReady -> "Neuro-Simbólico (Cross-Encoder NLI + Grafo)"
+            isModelReady -> "Grafo + Rubrica + ${gemmaProvider?.providerName ?: "Mini-LLM"}"
+            else -> "Grafo + Rubrica Simbólica (Offline)"
+        }
 
     suspend fun evaluate(
         prompt: String,
         studentAnswer: String,
-        concepts: List<TheologicalConcept>
+        concepts: List<TheologicalConcept>,
+        biblicalReference: String = ""
     ): EvaluationResult {
-        val diagnostic: AsagDiagnosticResult = asagEngine.evaluateDiagnostic(concepts, studentAnswer)
+        val totalStart = System.nanoTime()
+        val onnxEnc = nliEncoder as? OnnxNliCrossEncoder
+        onnxEnc?.resetBatchMetrics()
 
-        var feedback = diagnostic.pedagogicalTemplateFallback
-        var isNeural = false
-        var engineUsed = "ASAG Determinístico"
+        // Estágio 1 em Dispatchers.Default (NUNCA bloqueia a Main Thread durante tokenização/ONNX)
+        val stage1Start = System.nanoTime()
+        val stage1 = withContext(Dispatchers.Default) {
+            neuroSymbolicAsag.evaluate(
+                concepts = concepts,
+                studentAnswer = studentAnswer,
+                biblicalReference = biblicalReference
+            )
+        }
+        val stage1Ms = (System.nanoTime() - stage1Start) / 1_000_000L
+        val plan = stage1.factualPlan
 
-        if (gemmaProvider != null && gemmaProvider.isModelReady()) {
-            try {
-                val resolved = withTimeoutOrNull(timeoutMillis) {
-                    if (gemmaProvider is MediaPipeGemmaProvider) {
-                        val validated = gemmaProvider.generateValidatedMicroFeedback(
-                            prompt = prompt,
-                            studentAnswer = studentAnswer,
-                            score = diagnostic.score,
-                            matched = diagnostic.matchedConcepts,
-                            missing = diagnostic.missingConcepts,
-                            negated = diagnostic.negatedConcepts
-                        )
-                        validated.text.trim().takeIf { it.isNotBlank() }?.let { it to validated.isNeural }
-                    } else {
-                        val raw = gemmaProvider.generateMicroFeedback(
-                            prompt = prompt,
-                            studentAnswer = studentAnswer,
-                            score = diagnostic.score,
-                            matched = diagnostic.matchedConcepts,
-                            missing = diagnostic.missingConcepts,
-                            negated = diagnostic.negatedConcepts
-                        )
-                        val cleaned = raw.trim().takeIf { it.isNotBlank() }
-                        cleaned?.let { it to (gemmaProvider !is TemplateFeedbackProvider) }
-                    }
-                }
-                if (resolved != null) {
-                    feedback = resolved.first
-                    isNeural = resolved.second
-                    engineUsed = if (isNeural) gemmaProvider.providerName else "ASAG Determinístico (Orbis-4 Fallback)"
-                } else {
-                    engineUsed = "ASAG Determinístico (Timeout Fallback)"
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                feedback = diagnostic.pedagogicalTemplateFallback
-                isNeural = false
-                engineUsed = "ASAG Determinístico (Fallback)"
+        val tokLoadMs = onnxEnc?.lastTokenizerLoadMs ?: 0L
+        val sessLoadMs = onnxEnc?.lastSessionLoadMs ?: 0L
+
+        // Estágio 2: Realização de Superfície (2–3 frases, máx. 4 linhas) + Best-of-N (quando política permitir)
+        val stage2Start = System.nanoTime()
+        val nliVerifier: (suspend (String, String) -> Float)? =
+            if (executionPolicy.enableSecondNliReload && nliEncoder != null && nliEncoder.isReady()) {
+                { premise, draft -> nliEncoder.contradictionRisk(premise, draft) }
+            } else {
+                null
             }
+
+        val realization = surfaceRealizer.realize(
+            prompt = prompt,
+            studentAnswer = studentAnswer,
+            factualPlan = plan,
+            matchedConcepts = stage1.matchedConcepts,
+            missingConcepts = stage1.missingConcepts,
+            negatedLabels = stage1.negatedLabels,
+            llmProvider = gemmaProvider,
+            nliContradictionScorer = nliVerifier
+        )
+        val stage2Ms = (System.nanoTime() - stage2Start) / 1_000_000L
+        val totalMs = (System.nanoTime() - totalStart) / 1_000_000L
+
+        val timings = EvaluationTimings(
+            tokenizerLoadMs = tokLoadMs,
+            nliSessionLoadMs = sessLoadMs,
+            stage1Ms = stage1Ms,
+            stage2SurfaceMs = stage2Ms,
+            totalMs = totalMs
+        )
+        runCatching {
+            Log.i(
+                TELEMETRY_TAG,
+                "ASAG score=${plan.score} nli=${stage1.nliActive} llm=${realization.isNeural} " +
+                    "bestOfN=${realization.bestOfNVerified} tokMs=$tokLoadMs sessMs=$sessLoadMs " +
+                    "stage1Ms=$stage1Ms stage2Ms=$stage2Ms totalMs=$totalMs"
+            )
         }
 
+        val engineLabel = buildEngineBadge(
+            nliActive = stage1.nliActive,
+            isNeuralFeedback = realization.isNeural,
+            bestOfNVerified = realization.bestOfNVerified,
+            llmName = gemmaProvider?.providerName
+        )
+
         return EvaluationResult(
-            score = diagnostic.score,
-            isPassed = diagnostic.isPassed,
-            matchedConcepts = diagnostic.matchedConcepts,
-            missingConcepts = diagnostic.missingConcepts,
-            formativeFeedback = feedback,
-            detectedNegations = diagnostic.negatedConcepts,
-            engineUsed = engineUsed,
-            isNeuralFeedback = isNeural
+            score = plan.score,
+            isPassed = plan.isPassed,
+            matchedConcepts = stage1.matchedConcepts,
+            missingConcepts = stage1.missingConcepts,
+            formativeFeedback = realization.microFeedback,
+            detectedNegations = stage1.negatedLabels,
+            engineUsed = engineLabel,
+            isNeuralFeedback = realization.isNeural,
+            propositionEvaluations = plan.propositionEvaluations,
+            orderViolations = plan.orderViolations,
+            graphBridges = plan.graphBridges,
+            nliEngineActive = stage1.nliActive,
+            bestOfNVerified = realization.bestOfNVerified,
+            timings = timings
         )
     }
 
     suspend fun evaluateByRubricId(
         rubricId: String,
         prompt: String,
-        studentAnswer: String
+        studentAnswer: String,
+        biblicalReference: String = ""
     ): EvaluationResult {
         val concepts = TheologicalRubrics.getRubric(rubricId)
-        return evaluate(prompt, studentAnswer, concepts)
+        return evaluate(prompt, studentAnswer, concepts, biblicalReference)
     }
 
     suspend fun evaluateAnswer(
         prompt: String,
         studentAnswer: String,
-        concepts: List<TheologicalConcept>
-    ): EvaluationResult = evaluate(prompt, studentAnswer, concepts)
+        concepts: List<TheologicalConcept>,
+        biblicalReference: String = ""
+    ): EvaluationResult = evaluate(prompt, studentAnswer, concepts, biblicalReference)
 
     fun evaluateDiagnostic(
         concepts: List<TheologicalConcept>,
         studentAnswer: String,
         maxScore: Float = 10.0f
     ): AsagDiagnosticResult = asagEngine.evaluateDiagnostic(concepts, studentAnswer, maxScore)
+
+    private fun buildEngineBadge(
+        nliActive: Boolean,
+        isNeuralFeedback: Boolean,
+        bestOfNVerified: Boolean,
+        llmName: String?
+    ): String = when {
+        nliActive && isNeuralFeedback && bestOfNVerified ->
+            "Cross-Encoder NLI + Grafo + Best-of-N Verificado"
+        nliActive && isNeuralFeedback ->
+            "Cross-Encoder NLI + Grafo + ${llmName ?: "Mini-LLM"}"
+        nliActive ->
+            "Cross-Encoder NLI (ONNX FP16) + Grafo"
+        isNeuralFeedback ->
+            llmName ?: "Grafo + Mini-LLM On-Device"
+        else ->
+            "Grafo + Rubrica Atômica (Offline)"
+    }
 }

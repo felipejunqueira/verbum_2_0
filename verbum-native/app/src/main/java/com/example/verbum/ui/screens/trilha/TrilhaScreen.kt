@@ -1,6 +1,7 @@
 package com.example.verbum.ui.screens.trilha
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,22 +26,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.verbum.data.CurriculumRepository
 import com.example.verbum.model.Lesson
 import com.example.verbum.model.LessonStatus
 import com.example.verbum.model.PropheticUnit
 import com.example.verbum.ui.components.DuoButton
 import com.example.verbum.ui.components.DuoButtonStyle
 import com.example.verbum.ui.components.PathNode
-import com.example.verbum.ui.theme.DuoGreen
+import com.example.verbum.ui.theme.DuoBlue
+import com.example.verbum.ui.theme.DuoBlueDark
+import com.example.verbum.ui.theme.DuoBlueLight
 import com.example.verbum.ui.theme.DuoGreenDark
 
 /**
- * Trilha Interativa do Verbum com caminho em serpentina estilo Duolingo.
+ * Trilha Interativa do Verbum com destaque para o Laboratório Discursivo e caminho em serpentina.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,6 +65,12 @@ fun TrilhaScreen(
             contentPadding = PaddingValues(bottom = 90.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "discursive_lab_card") {
+                DiscursiveLabCard(
+                    onStartLab = { onStartLesson(CurriculumRepository.DISCURSIVE_LAB_LESSON_ID) }
+                )
+            }
+
             uiState.units.forEach { unit ->
                 // Banner Cabeçalho da Unidade Profética
                 item(key = "unit_header_${unit.id}") {
@@ -110,14 +123,69 @@ fun TrilhaScreen(
 }
 
 @Composable
+private fun DiscursiveLabCard(onStartLab: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .testTag("trilha_discursive_lab_card")
+            .background(DuoBlueLight.copy(alpha = 0.7f), shape = RoundedCornerShape(20.dp))
+            .border(1.5.dp, DuoBlue.copy(alpha = 0.55f), shape = RoundedCornerShape(20.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "🧠 Laboratório Discursivo",
+                fontWeight = FontWeight.Black,
+                fontSize = 18.sp,
+                color = DuoBlueDark
+            )
+            Box(
+                modifier = Modifier
+                    .background(DuoBlue, shape = RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "NLI + GRAFO",
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 10.sp
+                )
+            }
+        }
+
+        Text(
+            text = "Pratique respostas abertas avaliadas por Cross-Encoder NLI + Grafo de Conhecimento, com nota 0–10 e micro-feedback em 2–3 linhas.",
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = Color(0xFF23455B)
+        )
+
+        DuoButton(
+            text = "Praticar Discursivas",
+            style = DuoButtonStyle.SECONDARY,
+            height = 46.dp,
+            onClick = onStartLab,
+            modifier = Modifier
+                .testTag("trilha_discursive_lab_button")
+                .semantics { onClick { onStartLab(); true } }
+        )
+    }
+}
+
+@Composable
 private fun UnitHeaderBanner(unit: PropheticUnit) {
     val bannerColor = Color(unit.colorHex)
-    val accentColor = Color(unit.accentColorHex)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .background(bannerColor, shape = RoundedCornerShape(20.dp))
             .padding(18.dp)
     ) {
@@ -157,10 +225,7 @@ private fun LessonPreviewSheetContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = lesson.iconEmoji,
-            fontSize = 48.sp
-        )
+        Text(text = lesson.iconEmoji, fontSize = 48.sp)
         Text(
             text = lesson.title,
             fontWeight = FontWeight.Black,

@@ -18,10 +18,28 @@ data class TheologicalConcept(
     val keywords: List<String>,
     val synonyms: List<String> = emptyList(),
     val negations: List<String> = emptyList(),
-    val weight: Float = 1.0f
+    val weight: Float = 1.0f,
+    val atomicStatement: String = description,
+    val chronologicalOrder: List<String> = emptyList(),
+    val alternativeStatements: List<String> = emptyList()
 ) {
     /**
      * Retorna todos os termos válidos (palavras-chave + sinônimos).
      */
     fun allValidTerms(): List<String> = (keywords + synonyms).map { it.trim().lowercase() }
+
+    /**
+     * Converte o conceito em uma proposição atômica verificável para o Cross-Encoder NLI.
+     */
+    fun toAtomicProposition(normalizedWeight: Float = weight): AtomicProposition = AtomicProposition(
+        id = id,
+        label = label,
+        statement = atomicStatement.ifBlank { description },
+        weight = normalizedWeight,
+        keywords = keywords,
+        synonyms = synonyms,
+        negations = negations,
+        chronologicalOrder = chronologicalOrder,
+        alternativeStatements = alternativeStatements
+    )
 }

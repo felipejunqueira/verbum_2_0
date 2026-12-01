@@ -13,34 +13,58 @@ object TheologicalRubrics {
         desc: String,
         kw: List<String>,
         syn: List<String> = emptyList(),
-        neg: List<String> = emptyList()
-    ) = TheologicalConcept(id = id, label = label, description = desc, keywords = kw, synonyms = syn, negations = neg)
+        neg: List<String> = emptyList(),
+        atomic: String = desc,
+        order: List<String> = emptyList(),
+        altAtomic: List<String> = emptyList()
+    ) = TheologicalConcept(
+        id = id,
+        label = label,
+        description = desc,
+        keywords = kw,
+        synonyms = syn,
+        negations = neg,
+        atomicStatement = atomic,
+        chronologicalOrder = order,
+        alternativeStatements = altAtomic
+    )
 
     val DANIEL_2_ESTATUA = listOf(
         c(
             "ouro_babilonia", "Cabeça de Ouro = Império Babilônico",
             "Identifica a cabeça de ouro como Nabucodonosor e o Império de Babilônia (605-539 a.C.).",
             listOf("ouro", "babilonia", "babilônia", "nabucodonosor"),
-            listOf("imperio babilonico", "cabeça de ouro", "primeiro reino"),
-            listOf("nao era babilonia", "nunca foi ouro")
+            listOf("imperio babilonico", "cabeça de ouro", "primeiro reino", "metal dourado"),
+            listOf("nao era babilonia", "nunca foi ouro", "cabeca de ouro era roma"),
+            atomic = "A cabeça de ouro representa Babilônia.",
+            altAtomic = listOf("O metal dourado representa o império babilônico.")
         ),
         c(
             "metais_imperios_sucessivos", "Sucessão dos Impérios (Prata, Bronze e Ferro)",
-            "Menciona os reinos subsequentes: Média-Pérsia (prata), Grécia (bronze) e Roma (ferro).",
+            "Menciona os reinos subsequentes na ordem correta: Medo-Pérsia (prata), Grécia (bronze) e Roma (ferro).",
             listOf("prata", "bronze", "ferro", "media persia", "grecia", "roma"),
-            listOf("persas", "medo-persia", "alexandre", "romanos", "imperio romano")
+            listOf("persas", "medo-persia", "medo persa", "medio persa", "alexandre", "romanos", "imperio romano"),
+            listOf("grecia veio antes da medo persia", "roma veio antes da grecia"),
+            atomic = "Os impérios são Medo-Pérsia, Grécia e Roma.",
+            order = listOf("Babilonia", "Medo_Persia", "Grecia", "Roma"),
+            altAtomic = listOf("Os persas, os gregos e o império romano sucederam Babilônia.")
         ),
         c(
             "pes_divisao_europa", "Pés de Ferro e Barro = Europa Dividida",
             "Explica que o ferro e o barro representam reinos divididos e frágeis que não se fundem.",
             listOf("barro", "ferro e barro", "divisao", "divisão", "europa"),
-            listOf("reinos divididos", "pes da estatua", "pes misturados")
+            listOf("reinos divididos", "pes da estatua", "pes misturados", "nacoes divididas"),
+            listOf("reinos unidos para sempre", "sem divisao"),
+            atomic = "Os pés de ferro e barro representam reinos divididos."
         ),
         c(
             "pedra_reino_deus", "Pedra Sem Mãos = Reino Eterno de Deus",
             "Compreende que a pedra simboliza a intervenção soberana de Cristo estabelecendo Seu Reino Eterno.",
             listOf("pedra", "reino de deus", "reino eterno", "cristo", "jesus"),
-            listOf("segunda vinda", "rocha", "destroi a estatua", "pedra cortada sem maos")
+            listOf("segunda vinda", "rocha", "destroi a estatua", "pedra cortada sem maos", "governo eterno de deus"),
+            listOf("pedra representa imperio humano", "reino passageiro", "imperio humano passageiro"),
+            atomic = "A pedra representa o reino eterno de Deus.",
+            altAtomic = listOf("A rocha traz o governo eterno de Deus.")
         )
     )
 
@@ -49,25 +73,29 @@ object TheologicalRubrics {
             "lealdade_inabalavel", "Lealdade Incondicional a Deus",
             "Destaca a coragem de Sadraque, Mesaque e Abede-Nego em obedecer a Deus acima de decretos humanos.",
             listOf("fidelidade", "lealdade", "obedecer a deus", "coragem", "sadraque"),
-            listOf("mesaque", "abede nego", "tres jovens", "permaneceram fieis")
+            listOf("mesaque", "abede nego", "tres jovens", "permaneceram fieis"),
+            atomic = "Sadraque, Mesaque e Abede-Nego permaneceram fiéis e obedeceram a Deus acima do decreto do rei."
         ),
         c(
             "recusa_idolatria", "Recusa à Adoração da Imagem de Ouro",
             "Reconhece a recusa de prostrar-se perante a estátua como obediência ao 2º Mandamento.",
             listOf("idolatria", "estatua de ouro", "prostrar", "imagem", "mandamento"),
-            listOf("nao se curvaram", "recusaram adorar", "nao adorar outros deuses")
+            listOf("nao se curvaram", "recusaram adorar", "nao adorar outros deuses"),
+            atomic = "Os três jovens recusaram prostrar-se diante da estátua de ouro porque rejeitaram a idolatria."
         ),
         c(
             "quarto_homem_presenca", "A Presença de Cristo (O Quarto Homem)",
             "Identifica o Quarto Homem na fornalha como o próprio Filho de Deus ao lado de Seus servos.",
             listOf("quarto homem", "filho de deus", "cristo", "jesus", "presenca de deus"),
-            listOf("anjo do senhor", "caminhava no fogo", "quarto ser")
+            listOf("anjo do senhor", "caminhava no fogo", "quarto ser"),
+            atomic = "Um quarto homem semelhante ao Filho de Deus apareceu dentro da fornalha andando com os três jovens."
         ),
         c(
             "livramento_divino", "Livramento Soberano das Chamas",
             "Ressalta que o fogo apenas queimou as amarras e Deus os preservou intactos.",
             listOf("livramento", "salvou", "fogo nao queimou", "intactos", "libertos"),
-            listOf("livrou da fornalha", "sem cheiro de fumaca", "milagre")
+            listOf("livrou da fornalha", "sem cheiro de fumaca", "milagre"),
+            atomic = "Deus livrou os três jovens da fornalha ardente sem que o fogo os queimasse."
         )
     )
 
@@ -76,25 +104,30 @@ object TheologicalRubrics {
             "decreto_457ac", "Ponto de Partida: Decreto de 457 a.C.",
             "Identifica o 7º ano do rei Artaxerxes Longímano com o decreto de restauração de Jerusalém.",
             listOf("457", "artaxerxes", "decreto", "restauracao", "jerusalem"),
-            listOf("457 a.c", "inicio da profecia", "decreto para restaurar")
+            listOf("457 a.c", "inicio da profecia", "decreto para restaurar"),
+            atomic = "A profecia das 2300 tardes e manhãs começou com o decreto de Artaxerxes em 457 a.C. para restaurar Jerusalém.",
+            order = listOf("Decreto_457aC", "Cruz_31dC", "Purificacao_1844")
         ),
         c(
             "principio_dia_ano", "Princípio Profético Dia-Ano (Ez 4:6, Nm 14:34)",
             "Compreende que 2300 tardes e manhãs proféticas equivalem a 2300 anos literais na história.",
             listOf("dia ano", "2300 anos", "dia por ano", "tardes e manhas"),
-            listOf("anos literais", "tempo profetico", "principio biblico")
+            listOf("anos literais", "tempo profetico", "principio biblico"),
+            atomic = "Pelo princípio bíblico dia-ano, 2300 tardes e manhãs proféticas equivalem a 2300 anos literais."
         ),
         c(
             "setenta_semanas_messias", "As 70 Semanas Cortadas e a Cruz (27 e 31 d.C.)",
             "Explica que as primeiras 70 semanas (490 anos) apontavam para o Batismo e Crucificação de Cristo.",
             listOf("70 semanas", "batismo", "cruz", "messias", "31 dc", "27 dc"),
-            listOf("morte de cristo", "sacrificio", "confirmou a alianca", "cortadas")
+            listOf("morte de cristo", "sacrificio", "confirmou a alianca", "cortadas"),
+            atomic = "As 70 semanas apontam para o batismo de Jesus em 27 d.C. e Sua morte na cruz em 31 d.C."
         ),
         c(
             "juizo_1844_santuario", "Purificação do Santuário e Juízo em 1844",
             "Indica que o término em 1844 d.C. marca o Juízo Investigativo no Santuário Celestial (Antítipo do Yom Kippur).",
             listOf("1844", "santuario", "purificacao", "juizo investigativo", "santo dos santos"),
-            listOf("dia da expiacao celestial", "juizo pre-advento", "santuario celestial")
+            listOf("dia da expiacao celestial", "juizo pre-advento", "santuario celestial"),
+            atomic = "Em 1844 iniciou-se a purificação do santuário celestial e o juízo investigativo."
         )
     )
 
@@ -212,28 +245,32 @@ object TheologicalRubrics {
             "Explica que a violência e corrupção generalizada trouxeram o juízo universal das águas.",
             listOf("diluvio", "corrupcao", "violencia", "maldade"),
             listOf("juizo de deus", "aguas do diluvio", "choveu quarenta dias"),
-            listOf("nao houve diluvio", "diluvio foi mito", "nunca choveu")
+            listOf("nao houve diluvio", "diluvio foi mito", "nunca choveu"),
+            atomic = "Deus enviou o dilúvio por causa da grande corrupção, maldade e violência da humanidade."
         ),
         c(
             "arca_fe_noe", "Fé e Obediência de Noé na Construção da Arca",
             "Destaca Noé como pregador da justiça que construiu a arca de madeira de gofer em obediência.",
             listOf("obediencia", "pregador", "justica", "madeira de gofer", "construiu a arca"),
             listOf("noe foi fiel", "achou graca", "entrou na arca"),
-            listOf("nao construiu arca", "noe desobedeceu")
+            listOf("nao construiu arca", "noe desobedeceu"),
+            atomic = "Noé agiu com fé e obediência a Deus ao construir a arca."
         ),
         c(
             "salvacao_oito_pessoas", "Preservação da Família e dos Animais",
             "Identifica o livramento de oito pessoas e dos animais trazidos à arca.",
             listOf("oito pessoas", "familia", "animais", "salvacao"),
             listOf("oito almas", "casais de animais", "preservados na arca"),
-            listOf("ninguem se salvou", "todos morreram na arca")
+            listOf("ninguem se salvou", "todos morreram na arca"),
+            atomic = "Oito pessoas da família de Noé e os animais foram salvos dentro da arca."
         ),
         c(
             "alianca_arco_iris", "Aliança Divina e o Sinal do Arco-Íris",
             "Reconhece o arco-íris nas nuvens como sinal da promessa de Deus de não destruir outra vez com dilúvio.",
             listOf("arco iris", "alianca", "promessa", "misericordia"),
             listOf("arco nas nuvens", "nunca mais diluvio", "sinal da alianca"),
-            listOf("sem alianca", "havera outro diluvio")
+            listOf("sem alianca", "havera outro diluvio"),
+            atomic = "O arco-íris nas nuvens é o sinal da aliança de Deus prometendo não destruir novamente a terra com um dilúvio."
         )
     )
 
@@ -243,28 +280,32 @@ object TheologicalRubrics {
             "Identifica o sábado como o sétimo dia santificado no Quarto Mandamento do Decálogo.",
             listOf("sabado", "setimo dia", "quarto mandamento", "decalogo"),
             listOf("lei de deus", "dez mandamentos", "exodo 20"),
-            listOf("sabado foi abolido", "nao e o setimo dia", "mudou para domingo")
+            listOf("sabado foi abolido", "nao e o setimo dia", "mudou para domingo"),
+            atomic = "O sábado é o sétimo dia santificado por Deus no Quarto Mandamento."
         ),
         c(
             "memorial_criacao_descanso", "Memorial da Criação (Gênesis 2:1-3)",
             "Explica que Deus descansou, abençoou e santificou o sétimo dia na semana da criação.",
             listOf("criacao", "criador", "descansou", "abencoou", "santificou"),
             listOf("memorial da criacao", "fez os ceus e a terra", "seis dias"),
-            listOf("apenas para judeus", "criado no sinai")
+            listOf("apenas para judeus", "criado no sinai"),
+            atomic = "O sábado é o memorial da criação porque Deus descansou, abençoou e santificou o sétimo dia."
         ),
         c(
             "selo_sinal_deus_vivo", "Selo do Deus Vivo e Sinal de Aliança",
             "Reconhece o sábado com nome, título de Criador e jurisdição universal como sinal entre Deus e Seu povo.",
             listOf("selo de deus", "santificacao", "autoridade", "jurisdicao"),
             listOf("sinal entre mim e vos", "ezequiel 20", "adorai o criador"),
-            listOf("nao e sinal", "sem autoridade")
+            listOf("nao e sinal", "sem autoridade"),
+            atomic = "O sábado funciona como selo do Deus Criador e sinal de aliança com Seu povo."
         ),
         c(
             "perpetuidade_cristo_eternidade", "Perpetuidade e Exemplo de Jesus Cristo",
             "Compreende que Cristo guardou o sábado e que os salvos adorarão de sábado a sábado na Nova Terra.",
             listOf("perpetuo", "eterno", "senhor do sabado", "nova terra", "fidelidade"),
             listOf("costume de jesus", "isaias 66", "de um sabado ao outro"),
-            listOf("cravado na cruz", "terminou na cruz", "nao precisa guardar")
+            listOf("cravado na cruz", "terminou na cruz", "nao precisa guardar"),
+            atomic = "Jesus guardou o sábado como exemplo perpétuo e ele continuará sendo observado na Nova Terra."
         )
     )
 

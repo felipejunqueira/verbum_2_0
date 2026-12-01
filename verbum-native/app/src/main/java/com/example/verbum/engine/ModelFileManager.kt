@@ -23,6 +23,96 @@ sealed interface ModelDownloadState {
 }
 
 /**
+ * Catálogo oficial 2026 de modelos `.litertlm` ungated na `litert-community` (HuggingFace)
+ * entregue por faixa de memória RAM do dispositivo Android.
+ */
+enum class LiteRtModelSpec(
+    val id: String,
+    val displayName: String,
+    val fileName: String,
+    val downloadUrl: String,
+    val sizeBytes: Long,
+    val sizeLabel: String,
+    val recommendedTier: HardwareTier,
+    val subtitle: String,
+    val requiresHfToken: Boolean = false
+) {
+    LFM25_350M_INT4(
+        id = "lfm25_350m_int4",
+        displayName = "LFM2.5-350M (INT4)",
+        fileName = "LFM2.5-350M_int4.litertlm",
+        downloadUrl = "https://huggingface.co/litert-community/LFM2.5-350M/resolve/main/LFM2.5-350M_int4.litertlm",
+        sizeBytes = 247_808_000L,
+        sizeLabel = "236 MB",
+        recommendedTier = HardwareTier.TIER_1_ENTRY,
+        subtitle = "Tier 1 (≤ 4 GB RAM) · Padrão leve (~543 MB total c/ NLI)"
+    ),
+    LFM25_350M_INT8(
+        id = "lfm25_350m_int8",
+        displayName = "LFM2.5-350M (INT8)",
+        fileName = "LFM2.5-350M_int8.litertlm",
+        downloadUrl = "https://huggingface.co/litert-community/LFM2.5-350M/resolve/main/LFM2.5-350M_int8.litertlm",
+        sizeBytes = 403_472_384L,
+        sizeLabel = "385 MB",
+        recommendedTier = HardwareTier.TIER_1_ENTRY,
+        subtitle = "Tier 1 Avançado · Maior fidelidade (~700 MB total c/ NLI)"
+    ),
+    QWEN35_08B_INT8(
+        id = "qwen35_08b_int8",
+        displayName = "Qwen3.5-0.8B (INT8)",
+        fileName = "Qwen3.5-0.8B_int8.litertlm",
+        downloadUrl = "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_int8.litertlm",
+        sizeBytes = 964_657_152L,
+        sizeLabel = "920 MB",
+        recommendedTier = HardwareTier.TIER_2_MID,
+        subtitle = "Tier 2 (6 GB RAM) · Híbrido Gated DeltaNet (~1,26 GB total)"
+    ),
+    LFM3_17B_MIXED_INT4(
+        id = "lfm3_17b_mixed_int4",
+        displayName = "LFM3-1.7B (Mixed INT4)",
+        fileName = "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+        downloadUrl = "https://huggingface.co/litert-community/LFM3-1.7B-LiteRT/resolve/main/LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+        sizeBytes = 1_441_620_928L,
+        sizeLabel = "1.37 GB",
+        recommendedTier = HardwareTier.TIER_3_HIGH,
+        subtitle = "Tier 3 (8+ GB RAM) · Tri-híbrido Liquid AI (~1,74 GB total)"
+    ),
+    GEMMA3_270M_Q8(
+        id = "gemma3_270m_q8",
+        displayName = "Gemma 3 270M (Q8)",
+        fileName = "gemma3-270m-it-q8.litertlm",
+        downloadUrl = "https://huggingface.co/litert-community/gemma-3-270m-it/resolve/main/gemma3-270m-it-q8.litertlm",
+        sizeBytes = 304_005_120L,
+        sizeLabel = "304 MB",
+        recommendedTier = HardwareTier.TIER_1_ENTRY,
+        subtitle = "Tier 1 · Transformer puro (reutiliza Engine) · Gated HF/ADB",
+        requiresHfToken = true
+    ),
+    GEMMA3_1B_INT4(
+        id = "gemma3_1b_int4",
+        displayName = "Gemma 3 1B (INT4)",
+        fileName = "Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm",
+        downloadUrl = "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm",
+        sizeBytes = 584_417_280L,
+        sizeLabel = "584 MB",
+        recommendedTier = HardwareTier.TIER_2_MID,
+        subtitle = "Tier 2 · Transformer puro (reutiliza Engine) · Gated HF/ADB",
+        requiresHfToken = true
+    );
+
+    companion object {
+        fun recommendedForTier(tier: HardwareTier): LiteRtModelSpec = when (tier) {
+            HardwareTier.TIER_1_ENTRY -> LFM25_350M_INT4
+            HardwareTier.TIER_2_MID -> QWEN35_08B_INT8
+            HardwareTier.TIER_3_HIGH -> LFM3_17B_MIXED_INT4
+        }
+
+        fun fromFileName(fileName: String): LiteRtModelSpec? =
+            entries.firstOrNull { it.fileName.equals(fileName, ignoreCase = true) }
+    }
+}
+
+/**
  * Gerenciador de Armazenamento, Descoberta e Download de Modelos Neurais On-Device (Google AI Edge / LiteRT).
  */
 object ModelFileManager {
@@ -30,29 +120,198 @@ object ModelFileManager {
     private const val MIN_WILDCARD_MODEL_BYTES = 1024L * 1024L
     private const val IO_BUFFER_SIZE = 64 * 1024
     private const val MAX_REDIRECTS = 5
-    private val SUPPORTED_EXTENSIONS = setOf("task", "litertlm", "bin")
+    private const val AI_PREFS_NAME = "verbum_ai_prefs"
+    private const val KEY_PREFERRED_LLM_FILE = "preferred_llm_file_name"
+    private const val KEY_HF_ACCESS_TOKEN = "hf_access_token"
+    private val SUPPORTED_EXTENSIONS = setOf("litertlm")
 
+    /**
+     * Prioriza modelos `.litertlm` escalonados por Tier de RAM (LFM2.5 -> Qwen3.5 -> LFM3 -> Gemma 3).
+     */
     val SUPPORTED_MODEL_NAMES: List<String> = listOf(
-        "gemma3-1b-it-int4.task",
-        "gemma3-270m-it-q8.task",
-        "gemma-3-270m-it-int4.task",
-        "gemma3-270m-it-int4.task",
-        "gemma3-270m-it-q4_0-web.task",
+        "LFM2.5-350M_int4.litertlm",
+        "LFM2.5-350M_int8.litertlm",
+        "Qwen3.5-0.8B_int8.litertlm",
+        "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+        "gemma3-270m-it-q8.litertlm",
         "gemma-3-270m-it.litertlm",
-        "gemma-2b-it-cpu-int4.bin",
-        "gemma-2b-it-gpu-int4.bin",
-        "gemma.task",
-        "model.task"
+        "Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm",
+        "gemma3-1b-it-int4.litertlm",
+        "model.litertlm"
     )
 
-    const val DEFAULT_MODEL_NAME: String = "gemma3-270m-it-q8.task"
+    @JvmField
+    val DEFAULT_MODEL_NAME: String = LiteRtModelSpec.LFM25_350M_INT4.fileName
+
+    // Cross-Encoder NLI FP16 (ONNX Runtime Mobile — MiniLMv2-L6 204 MB, fidelidade FP32 sem colapso de quantização)
+    const val NLI_MODEL_FILE_NAME: String = "nli_minilm_fp16.onnx"
+    const val NLI_TOKENIZER_FILE_NAME: String = "nli_tokenizer.json"
+    const val NLI_CONFIG_FILE_NAME: String = "nli_config.json"
+
+    const val NLI_MINILM_MODEL_URL: String =
+        "https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/resolve/main/onnx/model_fp16.onnx"
+    const val NLI_MINILM_TOKENIZER_URL: String =
+        "https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/resolve/main/tokenizer.json"
+    const val NLI_MINILM_CONFIG_URL: String =
+        "https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/resolve/main/config.json"
+
+    val SUPPORTED_NLI_MODEL_NAMES: List<String> = listOf(
+        NLI_MODEL_FILE_NAME,
+        "model_fp16.onnx",
+        "nli_minilm_int8.onnx",
+        "model_int8.onnx",
+        "model_quantized.onnx",
+        "mdeberta_nli_int8.onnx"
+    )
+
+    data class NliBundlePaths(
+        val modelPath: String,
+        val tokenizerPath: String,
+        val configPath: String?
+    )
+
+    @JvmStatic
+    fun getNliBundlePaths(context: Context): NliBundlePaths? {
+        val dirs = getSearchDirectories(context)
+        val modelPath = findModelInDirectories(dirs, SUPPORTED_NLI_MODEL_NAMES, allowWildcard = false)
+            ?: findOnnxWildcard(dirs)
+            ?: return null
+        val modelDir = File(modelPath).parentFile
+        val tokenizerCandidates = listOfNotNull(
+            modelDir?.let { File(it, NLI_TOKENIZER_FILE_NAME) },
+            modelDir?.let { File(it, "tokenizer.json") }
+        ) + dirs.flatMap { listOf(File(it, NLI_TOKENIZER_FILE_NAME), File(it, "tokenizer.json")) }
+
+        val tokenizerFile = tokenizerCandidates.firstOrNull { it.exists() && it.isFile && it.length() > 1024L }
+            ?: return null
+
+        val configCandidates = listOfNotNull(
+            modelDir?.let { File(it, NLI_CONFIG_FILE_NAME) },
+            modelDir?.let { File(it, "config.json") }
+        ) + dirs.flatMap { listOf(File(it, NLI_CONFIG_FILE_NAME), File(it, "config.json")) }
+        val configPath = configCandidates.firstOrNull { it.exists() && it.isFile && it.length() > 16L }?.absolutePath
+
+        return NliBundlePaths(
+            modelPath = modelPath,
+            tokenizerPath = tokenizerFile.absolutePath,
+            configPath = configPath
+        )
+    }
+
+    @JvmStatic
+    fun isNliModelAvailable(context: Context): Boolean = getNliBundlePaths(context) != null
+
+    @JvmStatic
+    fun getNliDisplayName(context: Context): String? {
+        val bundle = getNliBundlePaths(context) ?: return null
+        val file = File(bundle.modelPath)
+        val sizeMb = file.length() / (1024f * 1024f)
+        return String.format(Locale.US, "%s (%.0f MB)", file.name, sizeMb)
+    }
+
+    private fun findOnnxWildcard(directories: List<File>): String? {
+        for (dir in directories) {
+            if (!dir.exists() || !dir.isDirectory) continue
+            val found = runCatching { dir.listFiles() }.getOrNull()
+                ?.firstOrNull { it.isFile && it.canRead() && it.length() > MIN_WILDCARD_MODEL_BYTES && it.extension.equals("onnx", true) }
+            if (found != null) return found.absolutePath
+        }
+        return null
+    }
+
+    suspend fun downloadNliCrossEncoderBundle(
+        context: Context,
+        onProgress: (ModelDownloadState) -> Unit = {}
+    ): ModelDownloadState {
+        val cfgRes = downloadModelToInternalStorage(
+            context = context,
+            url = NLI_MINILM_CONFIG_URL,
+            targetFileName = NLI_CONFIG_FILE_NAME
+        )
+        if (cfgRes is ModelDownloadState.Error) {
+            onProgress(cfgRes)
+            return cfgRes
+        }
+        val tokRes = downloadModelToInternalStorage(
+            context = context,
+            url = NLI_MINILM_TOKENIZER_URL,
+            targetFileName = NLI_TOKENIZER_FILE_NAME
+        ) { state ->
+            if (state is ModelDownloadState.Downloading) {
+                onProgress(ModelDownloadState.Downloading((state.progressPercent * 0.15f).toInt(), "Tokenizer NLI"))
+            }
+        }
+        if (tokRes is ModelDownloadState.Error) {
+            onProgress(tokRes)
+            return tokRes
+        }
+        return downloadModelToInternalStorage(
+            context = context,
+            url = NLI_MINILM_MODEL_URL,
+            targetFileName = NLI_MODEL_FILE_NAME
+        ) { state ->
+            if (state is ModelDownloadState.Downloading) {
+                val overall = 15 + (state.progressPercent * 0.85f).toInt()
+                onProgress(ModelDownloadState.Downloading(overall.coerceIn(0, 100), "Cross-Encoder NLI FP16"))
+            } else {
+                onProgress(state)
+            }
+        }
+    }
+
+    @JvmStatic
+    fun savePreferredLlmFileName(context: Context, fileName: String) {
+        if (fileName.isBlank()) return
+        runCatching {
+            context.getSharedPreferences(AI_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_PREFERRED_LLM_FILE, fileName)
+                .apply()
+        }
+    }
+
+    @JvmStatic
+    fun getPreferredLlmFileName(context: Context): String? =
+        runCatching {
+            context.getSharedPreferences(AI_PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_PREFERRED_LLM_FILE, null)
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+
+    @JvmStatic
+    fun saveHfAccessToken(context: Context, token: String) {
+        runCatching {
+            context.getSharedPreferences(AI_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_HF_ACCESS_TOKEN, token.trim())
+                .apply()
+        }
+    }
+
+    @JvmStatic
+    fun getHfAccessToken(context: Context): String =
+        runCatching {
+            context.getSharedPreferences(AI_PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_HF_ACCESS_TOKEN, "")
+                .orEmpty()
+        }.getOrDefault("")
+
+    @JvmStatic
+    fun isSpecInstalled(context: Context, spec: LiteRtModelSpec): Boolean =
+        findModelInDirectories(getSearchDirectories(context), listOf(spec.fileName), allowWildcard = false) != null
 
     @JvmStatic
     fun isModelAvailable(context: Context): Boolean = getModelPath(context) != null
 
     @JvmStatic
-    fun getModelPath(context: Context): String? =
-        findModelInDirectories(getSearchDirectories(context), SUPPORTED_MODEL_NAMES)
+    fun getModelPath(context: Context): String? {
+        val dirs = getSearchDirectories(context)
+        val preferred = getPreferredLlmFileName(context)
+        if (!preferred.isNullOrBlank()) {
+            findModelInDirectories(dirs, listOf(preferred), allowWildcard = false)?.let { return it }
+        }
+        return findModelInDirectories(dirs, SUPPORTED_MODEL_NAMES)
+    }
 
     @JvmStatic
     fun getLoadedModelDisplayName(context: Context): String? {
@@ -87,7 +346,8 @@ object ModelFileManager {
 
     internal fun findModelInDirectories(
         directories: List<File>,
-        modelNames: List<String> = SUPPORTED_MODEL_NAMES
+        modelNames: List<String> = SUPPORTED_MODEL_NAMES,
+        allowWildcard: Boolean = true
     ): String? {
         for (dir in directories) {
             if (!dir.exists() || !dir.isDirectory) continue
@@ -98,6 +358,7 @@ object ModelFileManager {
                 }
             }
         }
+        if (!allowWildcard) return null
         for (dir in directories) {
             if (!dir.exists() || !dir.isDirectory) continue
             val files = runCatching { dir.listFiles() }.getOrNull() ?: continue
@@ -131,6 +392,7 @@ object ModelFileManager {
         context: Context,
         url: String,
         targetFileName: String = DEFAULT_MODEL_NAME,
+        authToken: String? = null,
         onProgress: (ModelDownloadState) -> Unit = {}
     ): ModelDownloadState = withContext(Dispatchers.IO) {
         val modelsDir = File(context.filesDir, "models").apply { if (!exists()) mkdirs() }
@@ -140,8 +402,13 @@ object ModelFileManager {
 
         try {
             onProgress(ModelDownloadState.Downloading(0, targetFileName))
-            connection = openFollowingRedirects(url)
+            connection = openFollowingRedirects(url, authToken)
             val status = connection.responseCode
+            if (status == 401 || status == 403) {
+                return@withContext ModelDownloadState.Error(
+                    "HTTP $status: modelo restrito (gated). Aceite a licença na Hugging Face e informe seu Token no Perfil, ou importe o .litertlm localmente."
+                ).also(onProgress)
+            }
             if (status !in 200..299) {
                 return@withContext ModelDownloadState.Error("Falha HTTP $status ao baixar $targetFileName").also(onProgress)
             }
@@ -182,20 +449,26 @@ object ModelFileManager {
         }
     }
 
-    private fun openFollowingRedirects(initialUrl: String): HttpURLConnection {
+    private fun openFollowingRedirects(initialUrl: String, authToken: String? = null): HttpURLConnection {
         var currentUrl = initialUrl
+        val trimmedToken = authToken?.trim().orEmpty()
         repeat(MAX_REDIRECTS) {
-            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+            val parsedUrl = URL(currentUrl)
+            val host = parsedUrl.host.orEmpty().lowercase(Locale.US)
+            val conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = false
                 requestMethod = "GET"
+                if (trimmedToken.isNotEmpty() && (host == "huggingface.co" || host.endsWith(".huggingface.co"))) {
+                    setRequestProperty("Authorization", "Bearer $trimmedToken")
+                }
             }
             if (conn.responseCode in listOf(301, 302, 303, 307, 308)) {
                 val location = conn.getHeaderField("Location")
                 conn.disconnect()
                 if (location.isNullOrBlank()) throw IllegalStateException("Redirecionamento HTTP sem destino.")
-                currentUrl = URL(URL(currentUrl), location).toString()
+                currentUrl = URL(parsedUrl, location).toString()
             } else {
                 return conn
             }

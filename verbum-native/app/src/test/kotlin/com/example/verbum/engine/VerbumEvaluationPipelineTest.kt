@@ -86,13 +86,14 @@ class VerbumEvaluationPipelineTest {
     }
 
     @Test
-    fun `score invariance - explicit negation detects and annuls concept while preserving score`() = runTest {
+    fun `score invariance - explicit negation detects and penalizes concept while preserving determinism`() = runTest {
         val studentAnswer = "A cabeça de ouro não era Babilônia. O reino eterno é de Deus."
         val provider = TestInferenceProvider(modelReady = true, feedbackOutput = "Atenção: revise a negação sobre Babilônia.")
         val pipeline = VerbumEvaluationPipeline(AsagScoringEngine(), provider)
         val result = pipeline.evaluateByRubricId("daniel_2_estatua", "Explique a visão.", studentAnswer)
 
-        assertEquals(2.5f, result.score, 0.01f)
+        // +2.5 (Reino Eterno) - 0.5 * 2.5 (penalidade por contradição em Babilônia) = 1.25 -> 1.2 (round half-to-even)
+        assertEquals(1.2f, result.score, 0.05f)
         assertFalse(result.isPassed)
         assertTrue(result.detectedNegations.contains("Cabeça de Ouro = Império Babilônico"))
         assertFalse(result.matchedConcepts.any { it.id == "ouro_babilonia" })
@@ -100,7 +101,7 @@ class VerbumEvaluationPipelineTest {
     }
 
     @Test
-    fun `instant fallback when gemmaProvider is null returns deterministic rubric template`() = runTest {
+    fun `instant fallback when gemmaProvider is null returns clean natural micro-feedback`() = runTest {
         val studentAnswer = "A cabeça de ouro representa a Babilônia de Nabucodonosor. " +
             "Depois vieram a Média-Pérsia e a Grécia e Roma. Europa dividida em ferro e barro. " +
             "A pedra é o Reino de Deus."
@@ -111,22 +112,23 @@ class VerbumEvaluationPipelineTest {
         assertTrue(result.isPassed)
         assertTrue(result.formativeFeedback.isNotBlank())
         assertTrue(result.formativeFeedback.contains("Excelente"))
-        assertTrue(result.formativeFeedback.contains("📖"))
+        assertTrue(result.formativeFeedback.contains("10/10"))
     }
 
     @Test
-    fun `instant fallback when model is not ready on device returns deterministic template`() = runTest {
+    fun `instant fallback when model is not ready on device returns clean natural micro-feedback`() = runTest {
         val notDownloadedProvider = TestInferenceProvider(modelReady = false, feedbackOutput = "Não deve ser chamado")
         val pipeline = VerbumEvaluationPipeline(AsagScoringEngine(), notDownloadedProvider)
         val result = pipeline.evaluateByRubricId("daniel_2_estatua", "Explique a estátua.", "A cabeça de ouro era a Babilônia.")
 
         assertEquals(2.5f, result.score, 0.01f)
         assertFalse(result.isPassed)
-        assertTrue(result.formativeFeedback.contains("Bom início") || result.formativeFeedback.contains("necessário abordar"))
+        assertTrue(result.formativeFeedback.isNotBlank())
+        assertTrue(result.formativeFeedback.contains("2.5/10"))
     }
 
     @Test
-    fun `instant fallback when neural provider throws exception returns deterministic template`() = runTest {
+    fun `instant fallback when neural provider throws exception returns clean natural micro-feedback`() = runTest {
         val studentAnswer = "A cabeça de ouro representa o Império de Babilônia. A pedra representa o Reino de Deus."
         val crashingProvider = TestInferenceProvider(modelReady = true, exceptionToThrow = RuntimeException("Out of Memory na GPU"))
         val pipeline = VerbumEvaluationPipeline(AsagScoringEngine(), crashingProvider)
@@ -134,7 +136,8 @@ class VerbumEvaluationPipelineTest {
 
         assertEquals(5.0f, result.score, 0.01f)
         assertFalse(result.isPassed)
-        assertTrue(result.formativeFeedback.contains("Muito bem") || result.formativeFeedback.contains("você consegue"))
+        assertTrue(result.formativeFeedback.isNotBlank())
+        assertTrue(result.formativeFeedback.contains("5/10"))
     }
 
     @Test
@@ -153,13 +156,13 @@ class VerbumEvaluationPipelineTest {
     }
 
     @Test
-    fun `instant fallback when neural provider returns blank string returns template`() = runTest {
+    fun `instant fallback when neural provider returns blank string returns clean natural micro-feedback`() = runTest {
         val blankProvider = TestInferenceProvider(modelReady = true, feedbackOutput = "   \n\t  ")
         val pipeline = VerbumEvaluationPipeline(AsagScoringEngine(), blankProvider)
         val result = pipeline.evaluateByRubricId("daniel_2_estatua", "Explique a visão.", "A pedra representa o Reino de Deus.")
 
         assertTrue(result.formativeFeedback.isNotBlank())
-        assertTrue(result.formativeFeedback.contains("Bom início") || result.formativeFeedback.contains("necessário abordar"))
+        assertTrue(result.formativeFeedback.contains("2.5/10"))
     }
 
     @Test

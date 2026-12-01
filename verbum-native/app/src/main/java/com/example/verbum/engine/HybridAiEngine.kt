@@ -5,15 +5,18 @@ import com.example.verbum.model.EvaluationResult
 import com.example.verbum.model.TheologicalConcept
 
 /**
- * Motor de IA Local e Matriz Híbrida do Verbum (BioBlocks Hybrid Engine).
- * Orquestra o [VerbumEvaluationPipeline] e a consulta teológica local ([BiblicalKnowledgeEngine]),
- * preservando retrocompatibilidade total com os ViewModels e componentes legados.
+ * Motor de IA Local Neuro-Simbólico do Verbum (implementa [BibleAiProvider]).
+ * Orquestra o [VerbumEvaluationPipeline] (Cross-Encoder NLI + Grafo + Surface Realizer Best-of-N)
+ * e a consulta relacional ([KnowledgeGraphEngine] PPR/BFS + [BiblicalKnowledgeEngine]),
+ * preservando retrocompatibilidade total com os ViewModels e testes existentes.
  */
 class HybridAiEngine(
     val pipeline: VerbumEvaluationPipeline = VerbumEvaluationPipeline(),
     private val evaluator: RubricEvaluator? = null,
     private val feedbackGenerator: FeedbackGenerator? = null
-) {
+) : BibleAiProvider {
+
+    override val providerId: String = "local_neuro_symbolic"
 
     constructor(
         context: Context,
@@ -28,16 +31,25 @@ class HybridAiEngine(
     ) : this(
         pipeline = VerbumEvaluationPipeline(
             asagEngine = AsagScoringEngine(),
-            gemmaProvider = null
+            gemmaProvider = null,
+            nliEncoder = null
         ),
         evaluator = evaluator,
         feedbackGenerator = feedbackGenerator
     )
 
+    override suspend fun evaluateDiscursive(
+        prompt: String,
+        studentAnswer: String,
+        concepts: List<TheologicalConcept>,
+        biblicalReference: String
+    ): EvaluationResult = evaluateAnswer(prompt, studentAnswer, concepts, biblicalReference)
+
     suspend fun evaluateAnswer(
         prompt: String,
         studentAnswer: String,
-        concepts: List<TheologicalConcept>
+        concepts: List<TheologicalConcept>,
+        biblicalReference: String = ""
     ): EvaluationResult {
         if (evaluator != null && feedbackGenerator != null) {
             val raw = evaluator.evaluate(concepts, studentAnswer)
@@ -61,31 +73,58 @@ class HybridAiEngine(
             )
         }
 
-        return pipeline.evaluate(prompt, studentAnswer, concepts)
+        return pipeline.evaluate(prompt, studentAnswer, concepts, biblicalReference)
     }
 
     suspend fun evaluateByRubricId(
         rubricId: String,
         prompt: String,
-        studentAnswer: String
+        studentAnswer: String,
+        biblicalReference: String = ""
     ): EvaluationResult {
         val concepts = TheologicalRubrics.getRubric(rubricId)
-        return evaluateAnswer(prompt, studentAnswer, concepts)
+        return evaluateAnswer(prompt, studentAnswer, concepts, biblicalReference)
     }
+
+    override suspend fun answerBibleQuestion(userMessage: String): KnowledgeQueryResult =
+        generateTutorReply(userMessage)
 
     suspend fun generateTutorReply(userMessage: String): KnowledgeQueryResult {
         val rag = BiblicalKnowledgeEngine.query(userMessage)
+        val graphContext = pipeline.knowledgeGraph.queryRelationalContext(userMessage)
+        val enrichedFacts = (rag.atomicFacts + graphContext.bridges).distinct()
+        val enrichedRefs = (rag.biblicalReferences + graphContext.references).distinct()
+
         val provider = pipeline.gemmaProvider
         if (!rag.found || provider == null || !provider.isModelReady()) {
-            return rag
+            return if (!rag.found && graphContext.bridges.isNotEmpty()) {
+                val bridgeText = "Encontrei estas conexões no Grafo Bíblico: ${graphContext.bridges.take(2).joinToString("; ")}."
+                KnowledgeQueryResult(
+                    found = true,
+                    title = graphContext.anchorNodes.firstOrNull()?.name?.replace("_", " ") ?: "Grafo Bíblico",
+                    conciseAnswer = bridgeText,
+                    atomicFacts = graphContext.bridges,
+                    biblicalReferences = graphContext.references,
+                    confidence = 0.65f
+                )
+            } else {
+                rag.copy(atomicFacts = enrichedFacts, biblicalReferences = enrichedRefs)
+            }
         }
-        val reply = provider.generateTutorChatReply(
-            userMessage = userMessage,
-            atomicFacts = rag.atomicFacts,
-            references = rag.biblicalReferences,
-            fallbackText = rag.conciseAnswer
+
+        val reply = pipeline.memoryManager.runWith(ActiveEngine.MINI_LLM) {
+            provider.generateTutorChatReply(
+                userMessage = userMessage,
+                atomicFacts = enrichedFacts,
+                references = enrichedRefs,
+                fallbackText = rag.conciseAnswer
+            )
+        }
+        return rag.copy(
+            conciseAnswer = reply,
+            atomicFacts = enrichedFacts,
+            biblicalReferences = enrichedRefs
         )
-        return rag.copy(conciseAnswer = reply)
     }
 
     fun getConceptsForRubric(rubricId: String): List<TheologicalConcept> {

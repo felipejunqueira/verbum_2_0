@@ -13,6 +13,10 @@ import com.example.verbum.model.PropheticUnit
  */
 class CurriculumRepository {
 
+    companion object {
+        const val DISCURSIVE_LAB_LESSON_ID = "discursive_lab"
+    }
+
     fun getUnits(completedLessonIds: Set<String>): List<PropheticUnit> {
         val rawUnits = buildRawCurriculum()
 
@@ -38,8 +42,32 @@ class CurriculumRepository {
     }
 
     fun getLessonById(lessonId: String, completedLessonIds: Set<String>): Lesson? {
+        if (lessonId == DISCURSIVE_LAB_LESSON_ID) {
+            return buildDiscursiveLabLesson(completedLessonIds)
+        }
         val allLessons = getUnits(completedLessonIds).flatMap { it.lessons }
         return allLessons.find { it.id == lessonId }
+    }
+
+    fun buildDiscursiveLabLesson(completedLessonIds: Set<String>): Lesson {
+        val allDiscursive = buildRawCurriculum()
+            .flatMap { it.lessons }
+            .flatMap { it.questions }
+            .filterIsInstance<DiscursiveQuestion>()
+        return Lesson(
+            id = DISCURSIVE_LAB_LESSON_ID,
+            unitId = "laboratorio_discursivo",
+            order = 0,
+            title = "Laboratório Discursivo",
+            subtitle = "Correção Neuro-Simbólica (Cross-Encoder NLI + Grafo)",
+            biblicalReference = "Daniel, Gênesis, Êxodo e Apocalipse",
+            iconEmoji = "🧠",
+            status = if (completedLessonIds.contains(DISCURSIVE_LAB_LESSON_ID)) LessonStatus.COMPLETED else LessonStatus.AVAILABLE,
+            stars = if (completedLessonIds.contains(DISCURSIVE_LAB_LESSON_ID)) 3 else 0,
+            xpReward = 100,
+            gemsReward = 35,
+            questions = allDiscursive
+        )
     }
 
     private fun getPreviousLesson(units: List<PropheticUnit>, unitIdx: Int, lessonIdx: Int): Lesson? {

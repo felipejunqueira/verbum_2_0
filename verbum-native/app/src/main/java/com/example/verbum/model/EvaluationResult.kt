@@ -12,6 +12,17 @@ package com.example.verbum.model
  * @param engineUsed Identificador do motor responsável pela avaliação e feedback exibido.
  * @param isNeuralFeedback Indica se o micro-feedback textual foi gerado e validado pelo SLM local.
  */
+/**
+ * Telemetria real em milissegundos de cada estágio da avaliação Neuro-Simbólica (para auditoria via adb).
+ */
+data class EvaluationTimings(
+    val tokenizerLoadMs: Long = 0L,
+    val nliSessionLoadMs: Long = 0L,
+    val stage1Ms: Long = 0L,
+    val stage2SurfaceMs: Long = 0L,
+    val totalMs: Long = 0L
+)
+
 data class EvaluationResult(
     val score: Float,
     val isPassed: Boolean,
@@ -20,11 +31,20 @@ data class EvaluationResult(
     val formativeFeedback: String,
     val detectedNegations: List<String> = emptyList(),
     val engineUsed: String = "ASAG Determinístico",
-    val isNeuralFeedback: Boolean = false
+    val isNeuralFeedback: Boolean = false,
+    val propositionEvaluations: List<PropositionEvaluation> = emptyList(),
+    val orderViolations: List<String> = emptyList(),
+    val graphBridges: List<String> = emptyList(),
+    val nliEngineActive: Boolean = false,
+    val bestOfNVerified: Boolean = false,
+    val timings: EvaluationTimings? = null
 ) {
     val totalConceptsCount: Int
         get() = matchedConcepts.size + missingConcepts.size
 
     val progressFraction: Float
         get() = if (totalConceptsCount > 0) matchedConcepts.size.toFloat() / totalConceptsCount else 0f
+
+    val hasContradictionsOrOrderErrors: Boolean
+        get() = detectedNegations.isNotEmpty() || orderViolations.isNotEmpty()
 }

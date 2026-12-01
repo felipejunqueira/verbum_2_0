@@ -1,7 +1,5 @@
 package com.example.verbum.ui.screens.mentor
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,17 +34,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.verbum.engine.ModelDownloadState
 import com.example.verbum.ui.theme.DuoBlue
 import com.example.verbum.ui.theme.DuoBlueLight
 import com.example.verbum.ui.theme.DuoGreen
 
 /**
- * Tela de Chat com o Mentor Bíblico Elias Orbis-4 (RAG Local + Gemma On-Device + ASAG).
+ * Tela de Chat com o Mentor Bíblico Elias Orbis-4 (Grafo + RAG + NLI + Gemma On-Device).
  */
 @Composable
 fun ChatMentorScreen(
@@ -58,15 +58,10 @@ fun ChatMentorScreen(
     val activeChallenge by viewModel.activeChallenge.collectAsStateWithLifecycle()
     val modelStatusText by viewModel.modelStatusText.collectAsStateWithLifecycle()
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
+    val nliDownloadState by viewModel.nliDownloadState.collectAsStateWithLifecycle()
 
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
-
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importModelUri(it) }
-    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshModelStatus()
@@ -78,7 +73,11 @@ fun ChatMentorScreen(
         }
     }
 
-    val neuralActive = modelStatusText.contains("On-Device", ignoreCase = true)
+    val llmReady = downloadState is ModelDownloadState.Ready ||
+        modelStatusText.contains("Neural", ignoreCase = true) ||
+        modelStatusText.contains("On-Device", ignoreCase = true)
+    val nliReady = nliDownloadState is ModelDownloadState.Ready
+    val hasAnyNeuralModel = llmReady || nliReady
 
     Column(
         modifier = modifier
@@ -119,24 +118,23 @@ fun ChatMentorScreen(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(if (neuralActive) DuoGreen else DuoBlue)
+                            .background(if (llmReady) DuoGreen else DuoBlue)
                     )
                     Text(
                         text = modelStatusText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (neuralActive) DuoGreen else DuoBlue
+                        color = if (llmReady) DuoGreen else DuoBlue,
+                        modifier = Modifier.testTag("mentor_status_text")
                     )
                 }
             }
         }
 
         MentorModelControlBar(
-            downloadState = downloadState,
             hasActiveChallenge = activeChallenge != null,
-            onStartChallenge = { viewModel.startDiscursiveChallenge() },
-            onImportModelClick = { importLauncher.launch(arrayOf("*/*")) },
-            onDownloadDefaultClick = { viewModel.downloadDefaultModel() }
+            hasAnyNeuralModel = hasAnyNeuralModel,
+            onStartChallenge = { viewModel.startDiscursiveChallenge() }
         )
 
         LazyRow(
@@ -191,12 +189,14 @@ fun ChatMentorScreen(
             OutlinedTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("mentor_chat_input"),
                 placeholder = {
                     val hint = if (activeChallenge != null) {
                         "Responda ao Desafio Discursivo para correção Orbis-4..."
                     } else {
-                        "Pergunte sobre Daniel, Apocalipse, Dilúvio ou Sábado..."
+                        "Pergunte sobre qualquer tema bíblico..."
                     }
                     Text(hint, fontSize = 13.sp)
                 },
@@ -220,7 +220,8 @@ fun ChatMentorScreen(
                             viewModel.sendMessage(inputText)
                             inputText = ""
                         }
-                    ),
+                    )
+                    .testTag("mentor_send_button"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = "➤", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)

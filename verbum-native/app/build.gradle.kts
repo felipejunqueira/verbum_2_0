@@ -13,6 +13,16 @@ android {
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
+    ndk {
+      // Padrão arm64-v8a (~65 MB APK) para aparelhos 64-bit como Moto G30.
+      // Passe -PincludeArmv7=true para incluir também armeabi-v7a (32-bit).
+      val includeArmv7 = project.findProperty("includeArmv7")?.toString()?.toBoolean() == true
+      if (includeArmv7) {
+        abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+      } else {
+        abiFilters += listOf("arm64-v8a")
+      }
+    }
   }
 
   buildTypes {
@@ -82,6 +92,12 @@ dependencies {
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
-  // MediaPipe AI Edge GenAI
-  implementation(libs.tasks.genai)
+  // Google LiteRT-LM (Surface Realizer Mini-LLM em .litertlm: LFM2.5 / Qwen3.5 / LFM3)
+  implementation(libs.litertlm.android)
+
+  // ONNX Runtime Mobile (Cross-Encoder NLI FP16 + Best-of-N Verifier)
+  implementation(libs.onnxruntime.android)
+
+  // Kotlinx Serialization JSON (tokenizer.json & config.json parsing)
+  implementation(libs.kotlinx.serialization.json)
 }

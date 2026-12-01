@@ -10,7 +10,9 @@ object Orbis4OutputGuard {
 
     private val PROMPT_LEAK_MARKERS = listOf(
         "<start_of_turn>", "<end_of_turn>", "[sistema", "nota calculada pelo sistema",
-        "fatos verificados:", "referencias biblicas:"
+        "fatos verificados:", "referencias biblicas:", "exclusivo:", "significado:",
+        "erros: nenhum", "faltou: nenhum", "exemplo de estilo", "nota:",
+        "o aluno acertou:", "o acertado", "correcao necessaria:", "faltou:"
     )
 
     private val ROLE_INVERSION_PHRASES = listOf(

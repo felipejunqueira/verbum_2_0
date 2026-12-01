@@ -105,11 +105,12 @@ class QuizViewModel(
                 viewModelScope.launch {
                     _uiState.update { it.copy(isEvaluating = true) }
 
-                    // Avaliação pela Matriz Híbrida do BioBlocks (Módulo 1 & 2)
+                    // Avaliação pela Matriz Híbrida Neuro-Simbólica (NLI + Grafo + Best-of-N)
                     val result = aiEngine.evaluateAnswer(
                         prompt = question.prompt,
                         studentAnswer = studentText,
-                        concepts = question.rubricConcepts
+                        concepts = question.rubricConcepts,
+                        biblicalReference = question.biblicalReference
                     )
 
                     if (!result.isPassed) {
