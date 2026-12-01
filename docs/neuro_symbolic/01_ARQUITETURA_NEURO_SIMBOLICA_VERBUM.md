@@ -1,8 +1,8 @@
 # Arquitetura Neuro-Simbólica do Verbum (`org.verbum.app`)
 
 **Documento de Referência Técnica Consolidada**  
-**Escopo:** Evolução arquitetural do Verbum — da falha do modelo generativo monolítico *sub-500M* à arquitetura híbrida *Compound AI Neuro-Simbólica* para dispositivos móveis populares (Android 4 GB RAM, pacote `< 1 GB`, pico de RAM `< 600 MB`).  
-**Status:** Especificação oficial consolidada a partir dos registros de engenharia, auditoria do APK (`verbum_ui.xml`), testes empíricos em dispositivo real e manifesto tecnológico.
+**Escopo:** Evolução arquitetural do Verbum — da falha do modelo generativo monolítico *sub-500M* à arquitetura híbrida *Compound AI Neuro-Simbólica* validada em silício real (Motorola Moto G30, Snapdragon 662, `3,64 GB` RAM, pacote `< 1 GB`, platô plano de `~595–620 MB` PSS sem *memory leak*).  
+**Status:** Especificação oficial consolidada e alinhada aos benchmarks em hardware real ([Relatório Moto G30](file:///home/felipe/Documents/verbum_2_0/docs/benchmarks/asag_stress_report_motog30.md)), auditoria do APK (`verbum_ui.xml`) e manifesto tecnológico.
 
 ---
 
@@ -15,7 +15,7 @@ O projeto **Verbum (`org.verbum.app`)** foi concebido como uma plataforma gamifi
 
 Na primeira iteração, adotou-se uma **arquitetura monolítica** tentando delegar todas as funções cognitivas (memória factual, compreensão de leitura, checagem cronológica, cálculo de nota e redação em português) a um único LLM embarcado pequeno. Os testes empíricos em smartphone Android de entrada (`720×1600`, ~4 GB de RAM) comprovaram o colapso dessa abordagem por limitações físicas de memória e atenção causal.
 
-A solução definitiva adota o paradigma **Compound AI Systems** (Zaharia et al., BAIR 2024) combinado à **IA Neuro-Simbólica**: separa-se o **Planejamento de Conteúdo e Verificação** (delegado a Cross-Encoders NLI bidirecionais em ONNX Runtime Mobile, Banco Híbrido SQLite e Grafo de Conhecimento com Personalized PageRank) da **Realização de Superfície** (executada via **Google LiteRT-LM 0.20.0** `.litertlm` — catálogo Tiered 2026 liderado por `LFM2.5-350M_int4.litertlm` no Tier 1 — com verificação *Test-Time Compute Best-of-N* e degradação segura para templates naturais).
+A solução definitiva adota o paradigma **Compound AI Systems** (Zaharia et al., BAIR 2024) combinado à **IA Neuro-Simbólica**: separa-se o **Planejamento de Conteúdo e Verificação** — delegado a um Cross-Encoder NLI bidirecional em ONNX Runtime Mobile (`mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` com **Quantização Seletiva MatMul-only INT8 de `384 MB`**, `4` threads intra-op / `1` inter-op, pre-warming silencioso `~9,7s` e *Short-Circuit* em 2 passos), Banco Híbrido SQLite e Grafo de Conhecimento (`conhecimento.db`, `87` nós / `135` arestas) com escopo de subgrafo por componente conexo — da **Realização de Superfície**. No **ASAG Tier 1**, após testes empíricos no Moto G30 comprovarem falha grave de mini-LLMs generativos em português, o Estágio 2 adota a **Opção C (Templates Dinâmicos Estruturados sobre `FactualPlan`, `< 2 ms`, `0 MB` extra, `0%` de alucinação)**, mantendo `LiteRT-LM 0.20.0` (`LFM2.5` / `Gemma 3` / `Qwen3.5`) estritamente opcional/reservado para o `ChatMentor`, dispositivos Tier 2–3 ou futura destilação LoRA.
 
 ---
 
@@ -50,44 +50,48 @@ A nova arquitetura aplica a separação clássica de Sistemas de Geração de Li
 
 ```mermaid
 flowchart TD
-    U["Resposta do Aluno ou Pergunta no Chat"] --> S0["Normalizacao e Busca Hibrida SQLite FTS5 + Matryoshka int8 + RRF"]
-    S0 -->|"Fluxo ASAG - Corretor"| NLI["Estagio 1A: Cross-Encoder NLI FP16/INT8 via ONNX Runtime Mobile"]
-    S0 -->|"Fluxo Chat ou Ordem"| KG["Estagio 1B: Grafo de Conhecimento SQLite + PPR / BFS / SUCEDIDO_POR"]
-    NLI --> PLAN["Plano Factual Verificado + Nota Deterministica 0-10"]
+    U["Resposta do Aluno ou Pergunta no Chat"] --> S0["Normalizacao + Escopo de Subgrafo por Componente Conexo"]
+    S0 -->|"Fluxo ASAG - Tier 1 Validado"| NLI["Estagio 1A: mDeBERTa-v3 Selective INT8 384 MB - ORT 4 intra / 1 inter + Short-Circuit 2 passos"]
+    S0 -->|"Fluxo Chat ou Ordem"| KG["Estagio 1B: Grafo SQLite 87 nos / 135 arestas + SUCEDIDO_POR + Narracao Reversa"]
+    NLI --> PLAN["FactualPlan Verificado + Nota Deterministica 0-10"]
     KG --> PLAN
-    PLAN -->|"Swap Sequencial via Mutex"| S2["Estagio 2: Realizacao de Superficie LiteRT-LM 0.20.0 - max 2 a 3 frases"]
-    S2 -->|"Best-of-N: 2 a 3 rascunhos"| VER["Verificador NLI contra Plano Factual"]
-    VER -->|"Contradicao <= 0.45"| OUT["Micro-Feedback Natural Validado"]
-    VER -->|"Todos reprovados"| FB["Degradacao Segura: Template Deterministico Limpo"]
+    PLAN -->|"Tier 1 ASAG Padrao"| S2["Estagio 2 Opcao C: NLG Estruturado Deterministico < 2 ms, 0 MB extra, 0% alucinacao"]
+    S2 --> OUT["Micro-Feedback Formativo + Caixa de Vidro Raio-X: E/N/C, subgrafo, latencia, ONNX, RAM"]
+    PLAN -.->|"Opcional: ChatMentor / Tier 2-3 / Futuro LoRA"| LLM["LiteRT-LM 0.20.0: Gemma 3 / LFM2.5 / Qwen3.5"]
 ```
 
 ### 3.1. Os 5 Pilares de Engenharia Aplicados
-1. **Quantização e Precisão Seletiva:** Cross-Encoder NLI em `FP16` no Tier 1 (`204,2 MB` via ONNX Runtime Mobile, evitando o colapso de quantização `INT8` comunitária), embeddings `EmbeddingGemma 2` truncados por *Matryoshka Representation Learning* (`MRL 768d → 128d`) quantizados em `int8`, e realizadores de superfície modernos em `.litertlm` via **Google LiteRT-LM 0.20.0** (`LFM2.5-350M_int4.litertlm`, `236,3 MiB` no Tier 1), substituindo integralmente o formato legado MediaPipe `.task` (`tasks-genai` removido do Gradle).
-2. **RAG Híbrido + Grafo em Arquivo Único (`conhecimento.db`):** Combinação de busca lexical exata (`SQLite FTS5` com `BM25`) + varredura vetorial `int8` em Kotlin (`< 40 ms` sem NDK/`sqlite-vec`) fundidas por **Reciprocal Rank Fusion (RRF, `k = 60`)**, somada a um **Grafo de Conhecimento** inspirado no **HippoRAG** (Gutiérrez et al., 2024).
-3. **NLI Bidirecional por Proposições Atômicas:** Substituição do *LLM-as-a-Judge* por Cross-Encoders bidirecionais que leem simultaneamente `[CLS] Resposta_Aluno [SEP] P_i [SEP]`.
-4. **Realização de Superfície Restrita + Test-Time Compute (`Best-of-N`):** O mini-LLM não decide a nota nem busca fatos na memória paramétrica; apenas verbaliza o plano factual em 2–3 frases, sendo auditado em tempo de inferência pelo NLI.
-5. **Desacoplamento via Padrão Strategy (`BibleAiProvider`):** O app mantém UI, SQLite FTS5, Room e gamificação 100% locais, permitindo alternar de forma transparente entre `LocalAiProvider` (motor Neuro-Simbólico on-device) e `RemoteAiProvider` (servidor universitário ou API em nuvem).
+1. **Quantização Seletiva MatMul-only INT8 (Sem Colapso):** Em vez de usar quantizações comunitárias ingênuas (`MiniLMv2 INT8` de `102 MB` ou `mDeBERTa-v3` comunitário de `322 MB`, ambos reprovados por colapso empírico), o Tier 1 utiliza **`mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`** exportado com **Quantização Seletiva MatMul-only INT8 (`384 MB` / `383,9 MB`)** via `tools/export_mdeberta_selective_int8.py`, mantendo `/pooler`, `/classifier` e as 12 projeções FFN `output/dense/MatMul` em `FP32`. Como perfil alternativo ultra-leve (`~0,7s` warm, menor capacidade em paráfrases), mantém-se `MiniLMv2-L6 FP16` (`204,2 MB`). Embeddings `EmbeddingGemma 2` truncados por *Matryoshka Representation Learning* (`MRL 768d → 128d`) em `int8` e runtimes `.litertlm` via **Google LiteRT-LM 0.20.0** ficam reservados para o `ChatMentor`, Tier 2–3 ou futura destilação LoRA (formato legado `.task` / `tasks-genai` removido).
+2. **RAG Híbrido + Grafo com Escopo de Domínio (`conhecimento.db`):** Combinação de busca lexical exata (`SQLite FTS5` com `BM25`) + varredura vetorial `int8` em Kotlin (`< 40 ms` sem NDK/`sqlite-vec`) fundidas por **Reciprocal Rank Fusion (RRF, `k = 60`)**, somada a um **Grafo de Conhecimento** (`87` nós / `135` arestas, incluindo o micro-mundo de `9` nós da Parábola do Semeador em `Mateus 13:3-23`) com **escopo de subgrafo por componente conexo da questão** para impedir vazamento semântico entre livros/temas.
+3. **NLI Bidirecional por Proposições Atômicas + *AlgoV2* + *Short-Circuit*:** Cross-Encoder bidirecional `[CLS] Resposta_Aluno [SEP] P_i [SEP]` com correções do *AlgoV2* (eliminação do veto falso em negações bíblicas válidas, checagem lexical na cláusula específica, segmentação resiliente a texto sem pontuação) e **Short-Circuit em 2 passos** para reduzir chamadas ONNX em respostas óbvias/inválidas.
+4. **Realização de Superfície Determinística (Opção C) no Tier 1 ASAG:** O Estágio 2 no Tier 1 gera o feedback exclusivamente via **Templates Dinâmicos Estruturados sobre `FactualPlan`** (`< 2 ms`, `0 MB` extra, `0%` de alucinação factual), após testes no Moto G30 reprovarem `LFM2.5-350M_int4` (`13–15s`, vazamento de prompt e alucinação histórica). `LiteRT-LM` (`Gemma 3`, `LFM2.5`, `Qwen3.5`) permanece opcional/reservado para `ChatMentor`, Tier 2–3 ou futura destilação LoRA.
+5. **Observabilidade Caixa de Vidro (`🔬 Raio-X`) & Desacoplamento (`BibleAiProvider`):** O app expõe telemetria ao vivo `(E/N/C)`, subgrafo acionado, latência, chamadas ONNX e RAM em tempo real, mantendo UI, SQLite e gamificação locais com alternância limpa entre `LocalAiProvider` e `RemoteAiProvider`.
 
 ---
 
 ## 4. Estágio 1: Raciocínio Simbólico, Grafo e Cross-Encoder NLI
 
-### 4.1. Cross-Encoder NLI via ONNX Runtime Mobile (Benchmark Real: `FP16` vs. `INT8`)
+### 4.1. Cross-Encoder NLI via ONNX Runtime Mobile (Benchmark Real no Moto G30)
 Modelos *encoder-only* bidirecionais comparam todos os tokens da resposta do aluno contra todos os tokens de cada proposição de referência simultaneamente, superando largamente *decoders* de 270M–350M na detecção de paráfrases e contradições.
 
-**Descoberta Empírica Crítica (`onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX`):**
-- **`onnx/model_int8.onnx` (`102,4 MB`) — Reprovado (Colapso de Quantização):** A quantização simétrica agressiva (`reduce_range=true`) aplicada a todas as camadas colapsou os logits do modelo, produzindo `E = 0.39` em *entailment* trivial e `C = 0.32` (ruído uniforme) em contradições claras.
-- **`onnx/model_fp16.onnx` (`204,2 MB`) — Aprovado em Produção (Tier 1):** Reproduziu a saída FP32 com precisão até a 4ª casa decimal (`0.9405`, `0.9796`, `0.9923`), executando em **`6,30 ms/par`** na CPU (`~212 ms` por resposta completa). Combinado à divisão por cláusulas (*clause-level splitting*) e limiares calibrados (`entail_threshold = 0.68..0.70`, `contradiction_veto = 0.50`, `contradiction_threshold = 0.60`), atingiu **0/7 falsos positivos** em todas as contradições/não-respostas e **100% de acerto nos 6 casos de teste de Daniel 2**.
+**Descoberta Empírica Crítica — Colapso de Quantizações Comunitárias vs. Quantização Seletiva Própria:**
+Testes comparativos e auditoria de estresse adversarial (32 casos cegos contínuos no silício real do Moto G30, Snapdragon 662, `3,64 GB` RAM) comprovaram que modelos `INT8` genéricos/comunitários sofrem **colapso de quantização severo** e não devem ser usados:
+- **`MiniLMv2` `onnx/model_int8.onnx` (`102,4 MB`) — Reprovado (Colapso de Quantização):** A quantização simétrica agressiva aplicada a todas as camadas colapsou os logits do modelo, produzindo `E = 0.39` em *entailment* trivial e `C = 0.32` (ruído uniforme) em contradições claras.
+- **`mDeBERTa-v3` `model_quantized.onnx` comunitário (`322,7 MB`) — Reprovado (Colapso de Quantização):** Sofreu colapso total na bateria adversarial (`MAE 4.062`, **`0,00 / 10`** em Paráfrases Radicais e **`0,00 / 10`** em Português de Celular), devido à saturação de acumulador `MatMulInteger` sem `reduce_range=True` e *outliers* extremos nas 12 projeções down-FFN (`output/dense/MatMul`).
+- **`mDeBERTa-v3` Quantização Seletiva MatMul-only INT8 (`384 MB` / `383,9 MB`) — Aprovado em Produção (Tier 1 Padrão):** Exportado via `tools/export_mdeberta_selective_int8.py` (`quant_pre_process` + `quantize_dynamic(op_types=['MatMul', 'Gather'], weight_type=QInt8, reduce_range=True, per_channel=True)`), mantendo `/pooler/dense/Gemm`, `/classifier/Gemm` e as 12 projeções FFN `output/dense/MatMul` em `FP32`. Rodando no **ONNX Runtime Mobile** (`4` threads intra-op, `1` thread inter-op, *pre-warming* silencioso `~9,7s`, *Short-Circuit* em 2 passos), atingiu no Moto G30 real **`MAE 1.550`** (-40,5% de erro vs baseline), **`20/32 (62,5%)`** na faixa esperada, **`0/11 (0,0%)` falsos positivos críticos**, **`4,24 / 10`** em Paráfrases Radicais (salto de 17,7×) e **`5,62 / 10`** em Português de Celular, com **platô plano de `~595–620 MB` PSS** (`578,2 → 620,8 MB` em 32 execuções contínuas, zero *memory leak*).
+- **`MiniLMv2-L6` `onnx/model_fp16.onnx` (`204,2 MB`) — Opção Ultra-Rápida (`~0,7s`):** Mantido como alternativa ultraleve de baixa latência (`0,70 s` mediana / `0,76 s` média warm no Moto G30, `~456 MB` PSS), porém com teto semântico inferior em paráfrases sem overlap lexical (`MAE 2.606` baseline Moto G30; `MAE 2.381` / `radAvg 0.48` com *AlgoV2*).
 
-| Tier de Hardware | Critério de RAM | Modelo NLI ONNX | Tamanho em Disco | Papel no Estágio 1 e Verificação |
+| Perfil NLI ONNX | Critério / Uso | Modelo e Precisão | Tamanho em Disco | Resultado Validado (32 Casos Cegos) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1 (Entrada)** | `≤ 4 GB RAM` | `multilingual-MiniLMv2-L6-mnli-xnli-ONNX` (`onnx/model_fp16.onnx` + `tokenizer.json`) | **204,2 MB** (+ 16 MB tok.) | Inferência NLI fiel ao FP32 (`6,30 ms/par`, `~212 ms/resposta`) para proposições por cláusulas e *Best-of-N*. |
-| **Tier 2 / 3 (Interm./Moderno)** | `6 GB` / `8+ GB RAM` | `mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-ONNX` (`INT8` / `FP16`) | **322 MB** (INT8) | Máxima acurácia multilíngue em nuances semânticas, negações e paráfrases complexas em português. |
+| **Tier 1 Padrão (Validado Moto G30)** | `≤ 4 GB RAM` (equilíbrio acurácia/RAM) | `mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` (**Selective MatMul-only INT8** + *AlgoV2* + *Short-Circuit*) | **384 MB** (`383,9 MB`) | **`MAE 1.550`**, **`0/11` Crit FP**, `4,24` radAvg, `5,62` mobAvg, PSS **`~595–620 MB`** |
+| **Tier 1 Ultra-Rápido (Opcional)** | Dispositivos limitados buscando `< 1s` warm | `multilingual-MiniLMv2-L6-mnli-xnli-ONNX` (`FP16`) | **204,2 MB** (+ 16 MB tok.) | `~0,7s` warm no G30, PSS `~456 MB`, `0/11` Crit FP, menor capacidade em paráfrases (`MAE 2.38–2.61`) |
+| **Tier 2 / 3 (Máxima Precisão FP16)** | `6–8+ GB RAM` | `mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` (`model_fp16_clean.onnx`) | **533 MB** | `MAE 1.547`, `4,74` radAvg, `6,25` mobAvg em x86 (nota: `onnx/model_fp16.onnx` upstream requer reconversão com `keep_io_types=True`) |
+| **Reprovados (Colapso Empírico)** | **Não usar** | `MiniLMv2 INT8` (`102 MB`) / `mDeBERTa-v3` comunitário (`322 MB`) | `102,4 MB` / `322,7 MB` | Colapso de logits (`E=0.39/C=0.32` no MiniLM; `MAE 4.062` e `0,00` em paráfrases no mDeBERTa comunitário) |
 
 > [!IMPORTANT]
-> **Mapeamento Real de Rótulos (`id2label`):** Tanto `MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli` quanto `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` definem em seus arquivos `config.json` do HuggingFace o mapeamento **`{'0': 'entailment', '1': 'neutral', '2': 'contradiction'}`**. O código de produção **deve ler `id2label` dinamicamente** (nunca assumir índices fixos invertidos), evitando o bug crítico documentado no manual anterior.
+> **Mapeamento Dinâmico (`id2label` e `tokenizer.json`):** Tanto `MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli` quanto `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` definem em `config.json` o mapeamento **`{'0': 'entailment', '1': 'neutral', '2': 'contradiction'}`**. Além disso, o `SentencePieceUnigramTokenizer.kt` lê dinamicamente os IDs especiais e o separador de par do `tokenizer.json` para suportar nativamente tanto XLM-R/MiniLMv2 (`<s> A </s></s> B </s>`) quanto `mDeBERTa-v3` (`[CLS]=1, [SEP]=2, [PAD]=0, [UNK]=3`, par `[CLS] A [SEP] B [SEP]`).
 
-### 4.2. Decomposição em Proposições Atômicas (`∑ w_i = 10`)
+### 4.2. Decomposição em Proposições Atômicas (`∑ w_i = 10`), *AlgoV2* e *Short-Circuit*
 Cada questão discursiva é modelada no banco com **3 a 5 proposições atômicas verificáveis** `{(P_i, w_i)}` cuja soma dos pesos é exatamente `10`:
 
 $$
@@ -100,105 +104,105 @@ Para o caso clássico de **Daniel 2**:
 - `P3 (w=2.5)`: *"O ventre e as coxas de bronze representam a Grécia, que sucedeu a Medo-Pérsia."*
 - `P4 (w=2.5)`: *"As pernas de ferro representam Roma, e os pés de ferro e barro os reinos divididos antes do reino eterno (pedra)."*
 
-A avaliação aplica **divisão por cláusulas (*clause-level splitting*)** sobre a resposta do aluno e limiares empiricamente calibrados: `entail_threshold = 0.68..0.70` (crédito `+w_i`), `contradiction_veto = 0.50` (veto ao *entailment* caso alguma cláusula contradiga o fato) e `contradiction_threshold = 0.60` (penalidade explícita `-λ · w_i`), com nota final truncada em `[0.0, 10.0]`.
+A avaliação aplica o pipeline **AlgoV2 + Short-Circuit em 2 passos**:
+1. **Segmentação Resiliente:** divisão por cláusulas (*clause-level splitting*) com quebra adaptativa por conjunções/janelas deslizantes em texto corrido sem pontuação ("português de celular").
+2. **Checagem de Contradição Localizada e Respeito a Negações Válidas:** `hasTopicOverlap(clause, prop)` é verificado **na cláusula específica** que gerou contradição (eliminando penalidades fantasmas cross-clause) e a janela lexical de negação não sobrescreve *entailment* NLI válido em proposições afirmativas que contêm negação (*"pedra cortada sem mãos"*, *"não se unem"*).
+3. **Short-Circuit em 2 Passos:** reduz chamadas ONNX desnecessárias ao detectar rapidamente respostas vazias, *prompt injection* ou consenso conclusivo nas primeiras passagens, preservando `0/11` falsos positivos críticos.
 
-### 4.3. Verificação Cronológica e Relacional no Grafo de Conhecimento
-Para garantir robustez absoluta contra inversões de ordem mesmo em respostas telegráficas sem conectivos explícitos (ex.: `"Babilônia Grécia médio persa e Roma"`), o Estágio 1 executa uma **verificação simbólica determinística sobre arestas `SUCEDIDO_POR`** no SQLite:
+### 4.3. Grafo de Conhecimento, Escopo por Componente Conexo e Narração Reversa
+Para garantir robustez contra inversões de ordem e evitar contaminação temática entre livros bíblicos, o Estágio 1 combina o **Grafo SQLite (`conhecimento.db`, `87` nós / `135` arestas — incluindo o micro-mundo de `9` nós da Parábola do Semeador em `Mateus 13:3-23`)** com regras simbólicas determinísticas:
 
-1. **Extração Offline (Build Time):** Um LLM professor processa o corpus em servidor universitário gerando triplas `(Entidade A) --[Relação]--> (Entidade B)` vinculadas ao `passagem_id` probatório.
+1. **Escopo de Subgrafo por Componente Conexo da Questão:** Antes de navegar ou pontuar âncoras, o motor restringe a busca ao componente conexo pertencente à questão ativa, impedindo vazamento semântico entre livros/temas distintos (ex.: termos de Apocalipse ou Parábolas não interferem em Daniel 2).
 2. **Navegação em Runtime (`< 30 ms` em CPU):**
-   - **Personalized PageRank (PPR):** propaga relevância a partir dos nós âncora da consulta (`α ∈ [0.75, 0.85]`, `15–25` iterações) para descobrir pontes conceituais *multi-hop* no Chat Bíblico (ex.: *Pedra de Daniel 2 → Pedra Angular → Cristo*).
+   - **Personalized PageRank (PPR):** propaga relevância a partir dos nós âncora da consulta (`α ∈ [0.75, 0.85]`, `15–25` iterações) para gerar `graphBridges` e apoiar pontes conceituais *multi-hop* no Chat Bíblico (ex.: *Pedra de Daniel 2 → Pedra Angular → Cristo*).
    - **BFS de Caminhos Curtos:** valida se existe conexão real até `max_saltos = 3`, bloqueando invenções quando não há ligação textual.
-   - **Verificador Cronológico `SUCEDIDO_POR`:** extrai a sequência de entidades mencionadas na resposta do aluno (via tabela de aliases em `grafo_nos`), consulta as arestas `SUCEDIDO_POR` entre elas e verifica se a ordem textual viola a cadeia histórica (`Babilônia → Medo-Pérsia → Grécia → Roma`). Qualquer inversão dispara penalidade determinística imediata e registra o erro factual explícito para o Estágio 2.
+   - **Verificador Cronológico `SUCEDIDO_POR` com Narração Reversa Explícita + Desambiguação NLI:** extrai a sequência de entidades mencionadas (ex.: `Purificacao_Santuario_1844`, corrigido em `TheologicalRubrics.kt`) e consulta as arestas `SUCEDIDO_POR`. Se a ordem textual divergir da cadeia histórica, o verificador checa marcadores explícitos de narração reversa (ex.: *"depois de X, mas antes veio Y"* / *"após"* / *"antes de"*) apoiados por **desambiguação NLI**, penalizando apenas inversões factuais reais e preservando construções gramaticais válidas em ordem inversa.
 
 ---
 
-## 5. Estágio 2: Realização de Superfície (`LiteRT-LM 0.20.0`) e Test-Time Compute
+## 5. Estágio 2: Realização de Superfície — Opção C Determinística no Tier 1 (e Papel Opcional do `LiteRT-LM`)
 
-No Estágio 2, o modelo generativo atua **exclusivamente como realizador de superfície (*Data-to-Text*)**, recebendo o pacote factual fechado emitido pelo Estágio 1 (`nota`, `acertos`, `erros_factuais`, `omissões`, `referência_bíblica`). O projeto migrou definitivamente do formato legado MediaPipe `.task` (removendo `tasks-genai` do Gradle) para o runtime moderno **Google LiteRT-LM 0.20.0 (`.litertlm`)**.
+No Estágio 2, o realizador atua **exclusivamente como conversor *Data-to-Text*** sobre o `FactualPlan` fechado emitido pelo Estágio 1 (`nota`, `acertos`, `erros_factuais`, `omissões`, `referência_bíblica`, `graphBridges`).
 
-### 5.1. Catálogo Tiered 2026 (`litert-community`) e Configuração de Runtime
-Todos os artefatos abaixo são 100% públicos na organização `litert-community` (validados com `HTTP 200` via `curl -I`) e roteados automaticamente pela RAM do aparelho:
+### 5.1. Veredito Empírico no Moto G30: Por Que o ASAG Tier 1 Usa **Opção C** (e Não LLM Generativo)
+Em teste instrumentado no silício real do Moto G30 (`Stage2SurfaceBattleTest.kt`), comparamos a geração via mini-LLM (`LFM2.5-350M_int4.litertlm`, `236 MB`, `maxOutputToken = 48`, `enable_thinking = false`), `Gemma 3 270M` (artefato *gated*/HTTP 401 no HF sem token configurado, **não** utilizado como gerador ativo padrão no Tier 1) e a **Opção C (Templates Dinâmicos Estruturados sobre `FactualPlan`)**:
 
-| Tier de Hardware | Critério de RAM | Modelo `.litertlm` (`LiteRT-LM 0.20.0`) | Tamanho Exato (Disco) | Pacote Total Estimado (c/ NLI + App + DB) | Observações Arquiteturais |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1 (Padrão)** | `≤ 4 GB RAM` | `LFM2.5-350M_int4.litertlm` | **247.808.000 bytes** (`236,3 MiB`) | **`~543 MB` totais** (c/ NLI FP16) | Arquitetura híbrida (KV Cache minúsculo); execução padrão em **CPU**. |
-| **Tier 1 (Avançado)** | `≤ 4 GB RAM` (folga) | `LFM2.5-350M_int8.litertlm` | **403.472.384 bytes** (`384,8 MiB`) | `~692 MB` totais | Maior precisão de quantização mantendo baixa pressão de KV Cache. |
-| **Tier 2** | `6 GB RAM` | `Qwen3.5-0.8B_int8.litertlm` | **964.657.152 bytes** (`920,0 MiB`) | `~1,26 GB` totais | Excelente fluência em português na faixa sub-1B. |
-| **Tier 3** | `8+ GB RAM` | `LFM3-1.7B_mixed_int4_ekv2048.litertlm` | **1.441.620.928 bytes** (`1,37 GiB`) | `~1,74 GB` totais | Arquitetura tri-híbrida de alta capacidade para aparelhos modernos. |
+| Caso (`Stage2SurfaceBattleTest` — Moto G30 Real) | Latência `LFM2.5-350M_int4` | Saída Verbatim do Mini-LLM no Silício | Opção C (`SurfaceRealizerEngine` sobre `FactualPlan`) |
+| :--- | :---: | :--- | :--- |
+| `CASE_OK_10` (10/10, Daniel 2) | **14,4 s** (`5.173 + 9.234 ms`) | `"Daniel 2 nos acertou o ouro, prata ou bronze, elogiamos com admiração."` | **< 2 ms**, `0 MB` extra, português natural impecável |
+| `CASE_PARTIAL_75` (7.5/10, faltou pés) | **13,4 s** (`4.671 + 8.737 ms`) | `"A acertagem... Dê feedback encorajador: a acertagem foi sólida"` (**neologismo + vazamento de prompt**) | **< 2 ms**, cita exatamente acertos e omissões |
+| `CASE_ERR_0` (0/10, inverteu Grécia/Medo-Pérsia) | **14,8 s** (`4.734 + 10.113 ms`) | `"A ordem histórica era Grécia antes de Medo-Pérsia. A corria de Grécia até o Egito."` (**alucinação factual perigosa + vazamento de prompt**) | **< 2 ms**, **0% alucinação**, tom firme em `nota 0` / *prompt injection* |
 
-**Diretrizes Obrigatórias de Execução (`LiteRtLmProvider.kt`):**
-- **Engine Fresco por Avaliação:** Cada chamada em `LiteRtLmProvider.kt` instancia e encerra uma sessão limpa de engine, evitando **vazamento de estado recorrente/convolucional** típico de arquiteturas híbridas (`LFM2.5` / `LFM3` / `Qwen3.5`) entre avaliações distintas.
-- **Modo Direto sem Raciocínio Oculto:** Configurado com `ThinkingConfig(enableThinking = false)` e `extraContext["enable_thinking"] = false` para impedir geração de tokens internos de pensamento antes do micro-feedback.
-- **Chat Template Nativo e Restrição de Saída:** Prompts formatados via API nativa `Conversation` / `Message` do LiteRT-LM; micro-feedback restrito a **2 a 3 frases curtas (máximo de 4 linhas)** em português natural (estilo Duolingo), janela travada em `maxTokens = 1024`, temperatura baixa (`0.1–0.5`) e timeout por inatividade de token (`20 s`).
-- **Infraestrutura Nativa Android:** Uso padrão de backend **CPU** no Tier 1 e declaração obrigatória da biblioteca nativa `libvndksupport.so` (`<uses-native-library android:name="libvndksupport.so" android:required="false" />`) no `AndroidManifest.xml`.
-- **Especialização Opcional via Destilação (LoRA):** Um adaptador LoRA leve (`5–15 MB`) pode ser treinado via *Distilling Step-by-Step* (Unsloth/TRL em GPU T4) sobre `3.000–5.000` pares `(plano_factual → micro_feedback_2_3_frases)`, maximizando naturalidade sem alterar a lógica de correção.
+> [!IMPORTANT]
+> **Decisão Definitiva do Estágio 2 no Tier 1 ASAG:** `LFM2.5-350M_int4` e geração *Best-of-N* por LLM **não são usados** no feedback discursivo do Tier 1 (tomavam **13–15s**, vazavam instruções do prompt e alucinavam fatos históricos). O Tier 1 ASAG utiliza exclusivamente a **Opção C: Templates Dinâmicos Estruturados sobre `FactualPlan`** (`< 2 ms`, `0 MB` de RAM extra, **0% de alucinação**, com correção de tom para nunca elogiar `nonAnswer`, `promptInjection` ou `nota 0`).
 
-### 5.2. Test-Time Compute: *Best-of-N* Verificado + Fallback Limpo
-Em vez de escalar o tamanho do modelo, troca-se memória por verificação em tempo de inferência para saídas curtas (`30–50 tokens`):
+### 5.2. Papel Opcional/Reservado do `LiteRT-LM 0.20.0` (`LFM2.5` / `Gemma 3` / `Qwen3.5`)
+O projeto substituiu o legado MediaPipe `.task` (`tasks-genai` removido do Gradle) pelo runtime **Google LiteRT-LM 0.20.0 (`.litertlm`)**, mantendo esses modelos exclusivamente **opcionais/reservados** para:
+1. **`ChatMentor` (RAG Conversacional):** onde o usuário solicita explicação livre ancorada em `passagens` e `grafo_nos` (nunca para decidir notas ASAG).
+2. **Dispositivos Tier 2 / 3 (`6–8+ GB RAM`):** modelos maiores como `Qwen3.5-0.8B_int8.litertlm` (`920,0 MiB`) e `LFM3-1.7B_mixed_int4_ekv2048.litertlm` (`1,37 GiB`), que possuem fluência em português superior à faixa 270M–350M.
+3. **Futura Destilação LoRA:** treinamento *Distilling Step-by-Step* sobre pares `(FactualPlan → micro_feedback)` caso se deseje habilitar realização neural auditada por NLI (*Best-of-N* com risco `≤ 0.45`) em hardware superior.
 
-1. O realizador ativo no `LiteRtLmProvider.kt` (ex.: `LFM2.5-350M_int4.litertlm` no Tier 1) gera **`N = 2` ou `3` rascunhos** candidatos com variação leve de temperatura (`[0.1, 0.3, 0.5]`), cada qual em sessão isolada sem vazamento de estado.
-2. O **Cross-Encoder NLI** avalia cada rascunho contra a premissa factual verificada do Estágio 1, medindo `p(contradiction)` e `p(entailment)`.
-3. Seleciona-se o rascunho de menor risco de contradição (`risco ≤ 0.45`).
-4. **Degradação Segura (*Graceful Degradation*):** Se todos os candidatos excederem o limiar de risco ou falharem na validação estrutural, o sistema exibe um **template determinístico natural em português bem pontuado** (nunca strings minúsculas concatenadas nem mensagens de erro mascaradas como acerto). Em falhas reais de execução, a UI exibe ação explícita **"Tentar novamente"**.
+*(Diretrizes mantidas em `LiteRtLmProvider.kt` quando ativado no `ChatMentor` ou Tier 2–3: engine fresco por sessão para evitar vazamento de estado recorrente/convolucional, `ThinkingConfig(enableThinking = false)`, `libvndksupport.so` opcional no `AndroidManifest.xml`, e degradação automática para a Opção C.)*
 
 ---
 
-## 6. Guardião de RAM (`NeuroSymbolicMemoryManager`) e Entrega por Camadas
+## 6. Guardião de RAM (`NeuroSymbolicMemoryManager`) e Orçamento Validado no Moto G30
 
-Para garantir que o pico de memória nunca ultrapasse **`< 600 MB`** e evitar o *Low Memory Killer* em celulares de 4 GB, os motores neurais **nunca coexistem na memória nativa**.
+Os testes contínuos no Moto G30 (`3,64 GB` RAM) validaram que os motores neurais não precisam coexistir na memória nativa e que o núcleo ASAG Tier 1 estabiliza sem *OOM* nem *memory leak*.
 
-### 6.1. Swap Sequencial Protegido por `Mutex`
-Um singleton `NeuroSymbolicMemoryManager` (Kotlin Coroutines `Mutex`) impõe exclusão mútua estrita entre `ActiveEngine.NLI_ENCODER`, `ActiveEngine.EMBEDDER` (`EmbeddingGemma 2 Text-Only`, `165 MB` disco / `~191 MB` RAM) e `ActiveEngine.MINI_LLM` (`LiteRT-LM 0.20.0`, ex.: `LFM2.5-350M_int4.litertlm` no Tier 1):
+### 6.1. Fluxo Validado Tier 1 (ASAG) vs. Swap via `Mutex` (`ChatMentor` Opcional)
+Um singleton `NeuroSymbolicMemoryManager` (Kotlin Coroutines `Mutex`) garante exclusão mútua quando módulos opcionais do `ChatMentor` estão ativos (`EMBEDDER` / `MINI_LLM`):
 
 ```
-[Estado Inicial: NONE]
+[Estado Inicial / Pre-Warming Silencioso (~9,7s): NLI_ENCODER residente no ASAG Tier 1]
    │
-   ├─► Fluxo Corretor:
-   │     1. Grafo/SQLite (`conhecimento.db`: 88 KB — 47 passagens, 78 nós, 126 arestas)
-   │     2. runWith(NLI_ENCODER) -> Carrega MiniLMv2 FP16 (204,2 MB) -> Avalia cláusulas (~212 ms) -> close()
-   │     3. runWith(MINI_LLM)    -> Carrega LFM2.5-350M_int4.litertlm (236,3 MiB, engine fresco) -> Gera N rascunhos -> close()
-   │     4. runWith(NLI_ENCODER) -> Carrega MiniLMv2 FP16 -> Valida Best-of-N -> Retorna feedback final
+   ├─► Fluxo Corretor ASAG (Tier 1 Padrão — Validado no Moto G30):
+   │     1. Grafo/SQLite (`conhecimento.db`: 87 nós, 135 arestas) + Escopo por Componente Conexo
+   │     2. runWith(NLI_ENCODER) -> mDeBERTa-v3 Selective INT8 (384 MB, ORT 4 intra / 1 inter)
+   │        -> AlgoV2 + Short-Circuit em 2 passos -> FactualPlan + Nota (MAE 1.550, 0/11 Crit FP)
+   │     3. Estágio 2 Opção C -> Templates Dinâmicos Estruturados sobre FactualPlan (< 2 ms, 0 MB extra)
+   │     4. Caixa de Vidro (`🔬 Raio-X`) -> Telemetria (E/N/C), subgrafo, latência, chamadas ONNX e RAM
+   │     [Platô PSS no Moto G30: ~595–620 MB (578,2 → 620,8 MB em 32 casos seguidos, 0 memory leak)]
    │
-   └─► Fluxo Chat Bíblico:
+   └─► Fluxo ChatMentor (Opcional — RAG + LiteRT-LM via Mutex):
          1. runWith(EMBEDDER) -> Carrega EmbeddingGemma 2 (~191 MB) -> Vetoriza pergunta -> close()
          2. Busca Híbrida (FTS5 + vetores int8 + RRF) + Grafo PPR/BFS (< 70 ms CPU)
          3. Guardrail de Escopo: se fora do domínio, responde redirecionamento sem acordar LLM
-         4. runWith(MINI_LLM) -> Carrega modelo .litertlm do Tier (engine fresco) -> Verbaliza fatos do grafo em streaming
+         4. runWith(MINI_LLM) -> Carrega modelo .litertlm opcional (engine fresco) -> Verbaliza fatos do grafo
 ```
 
 ### 6.2. Orçamento de Disco, Manifesto e Roteamento por Hardware
-- **Orçamento Real de Armazenamento (`~543 MB` no Tier 1 — muito abaixo de `1 GB`):**
-  - `onnx/model_fp16.onnx` (`204,2 MB`) + `tokenizer.json` (`16 MB`) = `~220 MB`
-  - `LFM2.5-350M_int4.litertlm` (Tier 1 padrão) = `247.808.000 bytes` (`236,3 MiB` / `~248 MB`; ou `384,8 MiB` na opção `int8`)
-  - `conhecimento.db` (SQLite FTS5 + Grafo com **47 passagens, 78 nós, 126 arestas**) = **`88 KB`**
-  - App + Runtimes (`LiteRT-LM 0.20.0` / ONNX Runtime Mobile) = `~60–75 MB`
-  - **Total medido no núcleo corretor (Tier 1):** **`~543 MB` totais** (no Tier 2 com `Qwen3.5-0.8B_int8.litertlm` totaliza `~1,26 GB`; no Tier 3 com `LFM3-1.7B_mixed_int4_ekv2048.litertlm` totaliza `~1,74 GB`).
+- **Orçamento Real do Núcleo ASAG Tier 1 Validado (`~475 MB` em disco — abaixo de `0,5 GB`):**
+  - `nli_mdeberta_selective_int8.onnx` (**`384 MB`** / `383,9 MB`) + `tokenizer.json` (`~16 MB`) = `~400 MB` *(ou `204,2 MB` + `16 MB` na opção ultra-rápida `MiniLMv2 FP16`)*
+  - `conhecimento.db` (SQLite FTS5 + Grafo com **87 nós, 135 arestas**, incluindo o micro-mundo de 9 nós de `Mateus 13:3-23`) = **`~88–100 KB`**
+  - App + Runtime ONNX Runtime Mobile (`4` intra-op / `1` inter-op) = `~60–75 MB`
+  - **Total do núcleo ASAG Tier 1:** **`~460–475 MB`** (subindo para `~700 MB` apenas se o usuário baixar opcionalmente `LFM2.5-350M_int4.litertlm` de `236,3 MiB` para o `ChatMentor`; Tier 2 com `Qwen3.5-0.8B_int8.litertlm` totaliza `~1,4 GB`; Tier 3 com `LFM3-1.7B` totaliza `~1,9 GB`).
 - **Configurações Obrigatórias Android:**
-  - `android:largeHeap="true"` e declaração de `libvndksupport.so` no `AndroidManifest.xml`.
-  - Remoção definitiva da dependência legada `tasks-genai` do Gradle, adotando `LiteRT-LM 0.20.0`.
-  - Detecção automática via `ActivityManager.MemoryInfo` para *Tiered On-Device Delivery* (Tier 1 `≤ 4 GB`, Tier 2 `6 GB`, Tier 3 `8+ GB`).
+  - `android:largeHeap="true"` e declaração opcional de `libvndksupport.so` no `AndroidManifest.xml`.
+  - Remoção definitiva da dependência legada `tasks-genai` do Gradle, mantendo ONNX Runtime Mobile como motor ASAG principal e `LiteRT-LM 0.20.0` opcional.
+  - Detecção automática via `ActivityManager.MemoryInfo` para *Tiered On-Device Delivery*.
   - **Desenvolvimento ágil:** Modelos não devem ser empacotados em `assets/` do APK; usar `adb push` para `getExternalFilesDir(null)/models/` durante desenvolvimento e download sob demanda na primeira abertura em produção.
 
 ---
 
-## 7. Auditoria de Produto e Correções de UI/UX (`720×1600`)
+## 7. Auditoria de Produto, Caixa de Vidro (`🔬 Raio-X`) e UI/UX (`720×1600`)
 
-A auditoria sobre o dump `verbum_ui.xml` estabeleceu quatro frentes obrigatórias de correção em Jetpack Compose para consolidar o produto `org.verbum.app`:
+A auditoria sobre o dump `verbum_ui.xml` estabeleceu quatro frentes de produto em Jetpack Compose, complementadas pela camada de explicabilidade **Caixa de Vidro (`🔬 Raio-X`)**:
 
-1. **Isolamento de Controles Técnicos em `Perfil`:**
+1. **Caixa de Vidro (`🔬 Raio-X`) em Tempo Real no App:**
+   - Painel inspecionável na tela de correção exibindo a telemetria completa de cada avaliação: probabilidades **`(E/N/C)`** por proposição/cláusula, **subgrafo acionado** (nós e arestas do componente conexo da questão), **latência** por etapa, **número de chamadas ONNX** (evidenciando o *Short-Circuit* em 2 passos) e **uso de RAM (PSS)** em tempo real.
+2. **Isolamento de Controles Técnicos em `Perfil`:**
    - Remover da tela principal do `Mentor IA` os botões e textos de debug (`📂 Importar .task`, `⬇️ Baixar Gemma 270M`, `gemma3-1b-it-int4.task (529 MB)`, `Timeout Fallback`).
-   - Consolidar diagnósticos de motor, seleção de Tier, download e importação manual de modelos em **`Perfil → Configurações de IA Local`**.
-2. **Separação Limpa de Fluxos (`Trilha` vs. `Mentor IA`):**
-   - Mover o **`🎯 Desafio Discursivo`** para fora do chat, integrando-o à aba **`Trilha`** como tela dedicada de lição estilo Duolingo: barra de progresso superior, enunciado da questão, campo de resposta aberto e **Bottom Sheet animado** exibindo nota `0–10` com cor dinâmica, micro-feedback natural (2–3 frases), referência bíblica clicável e botão `"Continuar"`.
-   - Manter o **`Mentor IA`** focado exclusivamente em chat bíblico com streaming, citações clicáveis ancoradas no SQLite/Grafo e sugestões dinâmicas.
+   - Consolidar diagnósticos de motor, seleção de perfil NLI (`mDeBERTa-v3 Selective INT8` vs `MiniLMv2 FP16`), download e importação manual de modelos em **`Perfil → Configurações de IA Local`**.
+3. **Separação Limpa de Fluxos (`Trilha` vs. `Mentor IA`):**
+   - Mover o **`🎯 Desafio Discursivo`** para fora do chat, integrando-o à aba **`Trilha`** como tela dedicada de lição estilo Duolingo: barra de progresso superior, enunciado da questão, campo de resposta aberto e **Bottom Sheet animado** exibindo nota `0–10` com cor dinâmica, micro-feedback natural da Opção C (2–3 frases), referência bíblica clicável, acesso ao **`🔬 Raio-X`** e botão `"Continuar"`.
+   - Manter o **`Mentor IA`** focado em chat bíblico ancorado no SQLite/Grafo com citações clicáveis e sugestões dinâmicas.
    - Persistir toda a gamificação (`XP`, `streak`, `vidas`, `tentativas`) em **Room/SQLite**, eliminando valores hardcoded (`🔥 7`, `💎 450`, `⭐ 1250`, `❤️ 5`).
-3. **Correção de Bugs Objetivos de Layout em `720×1600`:**
+4. **Correção de Bugs Objetivos de Layout em `720×1600` e Acessibilidade:**
    - **Sobreposição no cabeçalho:** eliminar o posicionamento/offset que colocava o elemento `[77,209][149,278]` sobre o avatar (`[21,193][92,264]`), título (`[107,195][419,228]`) e subtítulo (`[126,228][544,261]`), usando `Row`/`Column` limpos com espaçamento explícito.
    - **Overflow de chips (`+16 px`):** ajustar `padding`, `wrapContentHeight()` e `FlowRow`/altura intrínseca nos balões para que os chips `📖 Daniel 2:31-45` nunca extravasem os containers pai (`691→707` e `1258→1274`).
    - **Fileira superior de ações:** adicionar `Modifier.horizontalScroll(rememberScrollState())` na barra de ações/chips (`x=24..672`) para evitar corte horizontal em telas estreitas ou fontes ampliadas.
-4. **Testabilidade e Acessibilidade:**
-   - Adicionar `Modifier.testTag(...)` e `contentDescription` semânticos em todos os botões, abas, campos de texto, chips de citação e cartões do Bottom Sheet para viabilizar testes instrumentados (Compose UI Tests / UIAutomator) e leitores de tela.
+   - **Testabilidade e Acessibilidade:** adicionar `Modifier.testTag(...)` e `contentDescription` semânticos em todos os botões, abas, campos de texto, chips de citação e cartões do Bottom Sheet para viabilizar testes instrumentados (Compose UI Tests / UIAutomator) e leitores de tela.
 
 ---
 

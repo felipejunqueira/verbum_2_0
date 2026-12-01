@@ -321,23 +321,41 @@ class SurfaceRealizerEngine(
             }
 
             else -> {
-                if (plan.hits.isNotEmpty()) {
-                    val hitSummary = plan.hits.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
-                    sentences.add("Você mandou bem (nota $scoreStr/10) ao mencionar $hitSummary.")
+                val hitSummary = plan.hits.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
+                val hasConflicts = plan.orderViolations.isNotEmpty() || plan.contradictions.isNotEmpty()
+                val lowScoreOrMajorityConflict = plan.score < 5.0f || plan.contradictions.size >= plan.hits.size
+
+                if (hasConflicts && lowScoreOrMajorityConflict) {
+                    sentences.add("Sua resposta recebeu nota $scoreStr/10 devido a conflitos importantes com o texto$refSuffix.")
+                    if (plan.orderViolations.isNotEmpty()) {
+                        sentences.add("Atenção à ordem histórica: ${plan.orderViolations.first()}")
+                    } else if (plan.contradictions.isNotEmpty()) {
+                        val errLabel = cleanLabelForProse(plan.contradictions.first().proposition.label)
+                        sentences.add("Atenção ao conflito conceitual em: $errLabel.")
+                    }
+                    if (plan.hits.isNotEmpty() && sentences.size < MAX_SENTENCES) {
+                        sentences.add("Por outro lado, você acertou o ponto sobre $hitSummary.")
+                    }
                 } else {
-                    sentences.add("Sua resposta recebeu nota $scoreStr/10 e precisa de ajustes conceituais importantes$refSuffix.")
-                }
+                    if (plan.hits.isNotEmpty() && plan.score >= 5.0f && plan.contradictions.size < plan.hits.size) {
+                        sentences.add("Você mandou bem (nota $scoreStr/10) ao mencionar $hitSummary.")
+                    } else if (plan.hits.isNotEmpty()) {
+                        sentences.add("Sua resposta recebeu nota $scoreStr/10 — você acertou $hitSummary, mas ainda faltam pontos centrais$refSuffix.")
+                    } else {
+                        sentences.add("Sua resposta recebeu nota $scoreStr/10 e precisa de ajustes conceituais importantes$refSuffix.")
+                    }
 
-                if (plan.orderViolations.isNotEmpty()) {
-                    sentences.add("Atenção à ordem histórica: ${plan.orderViolations.first()}")
-                } else if (plan.contradictions.isNotEmpty()) {
-                    val errLabel = cleanLabelForProse(plan.contradictions.first().proposition.label)
-                    sentences.add("Atenção a um ponto em conflito com o texto sobre $errLabel.")
-                }
+                    if (plan.orderViolations.isNotEmpty()) {
+                        sentences.add("Atenção à ordem histórica: ${plan.orderViolations.first()}")
+                    } else if (plan.contradictions.isNotEmpty()) {
+                        val errLabel = cleanLabelForProse(plan.contradictions.first().proposition.label)
+                        sentences.add("Atenção a um ponto em conflito com o texto sobre $errLabel.")
+                    }
 
-                if (plan.omissions.isNotEmpty() && sentences.size < MAX_SENTENCES) {
-                    val missSummary = plan.omissions.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
-                    sentences.add("Para melhorar a nota, vale destacar também $missSummary.")
+                    if (plan.omissions.isNotEmpty() && sentences.size < MAX_SENTENCES) {
+                        val missSummary = plan.omissions.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
+                        sentences.add("Para melhorar a nota, vale destacar também $missSummary.")
+                    }
                 }
             }
         }

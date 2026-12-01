@@ -104,7 +104,8 @@ class AsagAlgoV2AndGraphIntegrityTest {
             order
         )
         assertTrue(connectiveInverted.hasTemporalConnectives)
-        assertTrue(connectiveInverted.ambiguousInversions.isNotEmpty())
+        assertFalse(connectiveInverted.isValid)
+        assertTrue(connectiveInverted.violations.isNotEmpty())
     }
 
     @Test
@@ -307,5 +308,81 @@ class AsagAlgoV2AndGraphIntegrityTest {
         val contradictionFeedback = realizer.buildNaturalMicroFeedback(contradictionPlan, "A cabeça de ouro era Roma.")
         assertFalse(contradictionFeedback.contains("Bom começo", ignoreCase = true))
         assertTrue(contradictionFeedback.contains("conflito", ignoreCase = true))
+    }
+
+    @Test
+    fun `Option C never praises score 0 or majority contradiction (ROLE_SWAP_TRAP regression)`() {
+        val realizer = SurfaceRealizerEngine()
+        val props = TheologicalRubrics.MATEUS_13_SEMEADOR.map { it.toAtomicProposition(2.5f) }
+        val roleSwapPlan = FactualPlan(
+            score = 0.0f,
+            isPassed = false,
+            status = "EM_DESENVOLVIMENTO",
+            propositionEvaluations = listOf(
+                PropositionEvaluation(props[0], PropositionVerdict.CONTRADICTION, scoreDelta = -1.25f),
+                PropositionEvaluation(props[1], PropositionVerdict.CONTRADICTION, scoreDelta = -1.25f),
+                PropositionEvaluation(props[2], PropositionVerdict.CONTRADICTION, scoreDelta = -1.25f),
+                PropositionEvaluation(props[3], PropositionVerdict.ENTAILMENT, scoreDelta = 2.5f)
+            ),
+            biblicalReference = "Mateus 13:3-23"
+        )
+
+        val fb = realizer.buildNaturalMicroFeedback(roleSwapPlan, "Na beira do caminho a semente produz fruto...")
+        assertFalse("Nota 0 com contradições não pode elogiar: $fb", fb.contains("Você mandou bem", ignoreCase = true))
+        assertTrue("Deve explicar conflitos: $fb", fb.contains("conflito", ignoreCase = true))
+    }
+
+    @Test
+    fun `Chronological check rejects Primeiro veio Roma depois Grecia and accepts valid reverse narration`() {
+        val graph = KnowledgeGraphEngine.createBuiltInCoreGraph()
+        val order = TheologicalRubrics.DANIEL_2_ESTATUA.first { it.id == "metais_imperios_sucessivos" }.chronologicalOrder
+
+        val wrongForward = graph.verifyChronologicalOrder(
+            "Primeiro veio Roma, depois Grécia, depois Medo-Pérsia e por fim Babilônia.",
+            order
+        )
+        assertFalse("Ordem historicamente errada com 'Primeiro... depois...' deve reprovar", wrongForward.isValid)
+        assertTrue("Deve registrar violação cronológica direta", wrongForward.violations.isNotEmpty())
+
+        val validReverse = graph.verifyChronologicalOrder(
+            "O reino de Deus (a pedra) destrói a estátua que termina em Roma e nos pés divididos de ferro e barro, vindo depois da Grécia, da Medo-Pérsia e começando na cabeça de ouro que é Babilônia",
+            order
+        )
+        assertTrue("Narração reversa estruturalmente correta deve ser aprovada", validReverse.isValid)
+        assertTrue(validReverse.violations.isEmpty())
+        assertTrue(validReverse.ambiguousInversions.isEmpty())
+    }
+
+    @Test
+    fun `KnowledgeGraphEngine domain scoping blocks cross-book leakage into Semeador subgraph`() {
+        val nodes = mapOf(
+            1 to GraphNode(1, "Semente", "SIMBOLO", listOf("semente", "palavra")),
+            2 to GraphNode(2, "Solo_Pedregoso", "SOLO", listOf("solo pedregoso", "pedregoso")),
+            3 to GraphNode(3, "Sol", "AGENTE", listOf("sol", "tribulacao", "perseguicao")),
+            4 to GraphNode(4, "Efeso", "IGREJA", listOf("efeso")),
+            5 to GraphNode(5, "Esmirna", "IGREJA", listOf("esmirna", "tribulacao", "perseguicao"))
+        )
+        val passages = mapOf(
+            48 to GraphPassage(48, "Mateus 13:3-23", "Parábola do Semeador"),
+            10 to GraphPassage(10, "Apocalipse 2:8-11", "Carta à Igreja de Esmirna")
+        )
+        val adjacency = mapOf(
+            1 to listOf(GraphEdge(1, 2, "CAI_EM", 1.0f, passageId = 48)),
+            3 to listOf(GraphEdge(3, 2, "QUEIMA_EM", 1.0f, passageId = 48)),
+            4 to listOf(GraphEdge(4, 5, "SUCEDIDO_POR", 1.0f, passageId = 10))
+        )
+        val graph = KnowledgeGraphEngine(nodes = nodes, adjacency = adjacency, passages = passages)
+
+        val scopeIds = graph.resolveScopeNodeIds(biblicalReference = "Mateus 13:3-23")
+        val query = graph.queryRelationalContext(
+            text = "No solo pedregoso, a semente seca com o sol na tribulação e perseguição.",
+            allowedNodeIds = scopeIds
+        )
+
+        assertTrue(query.subgraphEdges.any { it.contains("Solo_Pedregoso") })
+        assertTrue(
+            "Escopo de Mateus 13 jamais pode vazar Éfeso/Esmirna: ${query.subgraphEdges}",
+            query.subgraphEdges.none { it.contains("Efeso") || it.contains("Esmirna") }
+        )
     }
 }

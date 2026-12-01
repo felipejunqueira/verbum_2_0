@@ -174,10 +174,11 @@ class NeuroSymbolicAsagEngine(
                 .filter { it.length >= 4 }
 
             val subParts = mutableListOf<String>()
+            val hasInternalComma = cleaned.contains(',')
             for (part in punctParts) {
                 subParts.add(part)
                 val words = part.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
-                if (punctParts.size <= 1 && words.size > LONG_RUNON_WORD_THRESHOLD) {
+                if (punctParts.size <= 1 && !hasInternalComma && words.size > LONG_RUNON_WORD_THRESHOLD) {
                     val conjParts = part
                         .split(MOBILE_CONJUNCTION_SPLIT_REGEX)
                         .map { it.trim() }
@@ -204,12 +205,6 @@ class NeuroSymbolicAsagEngine(
                         if (end >= words.size) break
                         start += SLIDING_WINDOW_STRIDE
                     }
-                }
-            }
-
-            if (punctParts.size >= 2) {
-                for (i in 0 until punctParts.size - 1) {
-                    subParts.add("${punctParts[i]} ${punctParts[i + 1]}")
                 }
             }
 
@@ -375,6 +370,58 @@ class NeuroSymbolicAsagEngine(
                                 groupedScores[idx].orEmpty(),
                                 propositions[idx]
                             )
+                        }
+
+                        // Pass 3 (Tie-Breaker cirúrgico): só roda janelas de 2 frases adjacentes para
+                        // proposições que ainda ficaram na zona cinzenta neutra (0.30 <= E < threshold e C < 0.15)
+                        val sentenceParts = trimmed
+                            .split(PUNCTUATION_CLAUSE_REGEX)
+                            .map { it.trim() }
+                            .filter { it.length >= 4 }
+                        if (sentenceParts.size >= 2) {
+                            val grayIndices = pendingIndices.filter { idx ->
+                                val res = results[idx]
+                                val p = res?.probabilities
+                                p != null &&
+                                    !res.contradictingClauseHasTopicOverlap &&
+                                    p.entailment >= 0.30f &&
+                                    p.entailment < entailmentThreshold &&
+                                    p.contradiction < 0.15f
+                            }
+                            if (grayIndices.isNotEmpty()) {
+                                val adjWindows = (0 until sentenceParts.size - 1)
+                                    .map { i -> "${sentenceParts[i]} ${sentenceParts[i + 1]}" }
+                                    .distinct()
+                                val pass3Pairs = ArrayList<Pair<String, String>>(grayIndices.size * adjWindows.size)
+                                val pass3Meta = ArrayList<Pair<Int, String>>(grayIndices.size * adjWindows.size)
+                                for (idx in grayIndices) {
+                                    val prop = propositions[idx]
+                                    for (win in adjWindows) {
+                                        pass3Pairs.add(win to prop.statement)
+                                        pass3Meta.add(idx to win)
+                                    }
+                                }
+                                val pass3Batch = encoder.scoreBatch(pass3Pairs)
+                                if (pass3Batch != null) {
+                                    totalOnnxCalls += pass3Pairs.size
+                                    for (i in pass3Batch.indices) {
+                                        val (propIdx, winText) = pass3Meta[i]
+                                        groupedScores[propIdx]?.add(
+                                            ClauseNliScore(
+                                                clause = winText,
+                                                probs = pass3Batch[i],
+                                                isFullAnswer = false
+                                            )
+                                        )
+                                    }
+                                    for (idx in grayIndices) {
+                                        results[idx] = aggregateClauseProbabilities(
+                                            groupedScores[idx].orEmpty(),
+                                            propositions[idx]
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -573,7 +620,15 @@ class NeuroSymbolicAsagEngine(
             else -> "EM_DESENVOLVIMENTO"
         }
 
-        val graphQuery = knowledgeGraph.queryRelationalContext(trimmed)
+        val scopeNodeIds = knowledgeGraph.resolveScopeNodeIds(
+            biblicalReference = biblicalReference,
+            chronologicalNodeNames = propositions.flatMap { it.chronologicalOrder },
+            rubricTexts = propositions.map { it.statement }
+        )
+        val graphQuery = knowledgeGraph.queryRelationalContext(
+            text = trimmed,
+            allowedNodeIds = scopeNodeIds.takeIf { it.isNotEmpty() }
+        )
         val scoringSource = if (nliUsed) {
             "${nliEncoder?.engineName ?: "Cross-Encoder NLI"} + Grafo"
         } else {

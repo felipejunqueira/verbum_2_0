@@ -12,20 +12,20 @@ A principal virtude de engenharia do motor construído para o Verbum é o desaco
 ```mermaid
 flowchart LR
     subgraph CORE["Nucleo Agnostico ao Dominio - 100 por cento Reutilizado"]
-        MM["NeuroSymbolicMemoryManager - Mutex < 600 MB"]
+        MM["NeuroSymbolicMemoryManager - Plato ~595-620 MB PSS"]
         HYB["Motor Hibrido SQLite FTS5 + int8 128d + RRF"]
-        GRAPH["Engine de Grafos - PPR + BFS + Ordem Sequencial"]
-        NLI["ASAG Cross-Encoder NLI ONNX INT8 - id2label dinamico"]
-        SURF["Realizador Gemma 3 270M + Best-of-N + Fallbacks"]
-        UI["Casca Gamificada Compose - Trilha + Bottom Sheet + Chat"]
+        GRAPH["Grafo SQLite - Escopo Componente Conexo + SUCEDIDO_POR + Narracao Reversa"]
+        NLI["mDeBERTa-v3 Selective INT8 384 MB + AlgoV2 + Short-Circuit 2 passos"]
+        SURF["Estagio 2 Opcao C: Templates Dinamicos sobre FactualPlan < 2 ms"]
+        UI["Compose + Caixa de Vidro Raio-X: E/N/C, subgrafo, latencia, RAM"]
     end
 
     subgraph ASSETS["Ativos Trocaveis - Pacote BioBlocks"]
         DB["conhecimento_bioblocks.db - Vias Metabolicas e Textos"]
         VEC["vetores_128d.bin - Embeddings Bioquimica"]
-        DICT["Dicionario de Aliases Quimicos - IUPAC / Siglas"]
+        DICT["Normalizador de Siglas e Aliases Quimicos - IUPAC / Siglas"]
         RUB["Proposicoes Atomicas - Soma de Pesos igual a 10"]
-        LORA["Adaptador LoRA Superficie - Tom Pedagogico Bioquimica"]
+        FT["Fine-tuning de Dominio / LoRA Opcional ChatMentor e Tier 2-3"]
     end
 
     ASSETS --> CORE
@@ -33,15 +33,21 @@ flowchart LR
 
 ### Matriz de Reuso e Substituição
 
-| Camada do Sistema | Verbum (Teologia Bíblica) | BioBlocks (Bioquímica — UFABC) | Status de Portabilidade |
+| Camada do Sistema | Verbum (Teologia Bíblica — Validado Moto G30) | BioBlocks (Bioquímica — UFABC) | Status de Portabilidade |
 | :--- | :--- | :--- | :--- |
-| **Guardião de RAM (`Mutex`)** | `NeuroSymbolicMemoryManager` (`< 600 MB` pico, Tiers 1–3) | Idêntico (`< 600 MB` pico, Tiers 1–3) | **100% Reutilizado** |
+| **Guardião de RAM e Runtime** | `NeuroSymbolicMemoryManager` (`~595–620 MB` PSS em platô plano, `0` *memory leak* no Moto G30) | Idêntico (`~595–620 MB` PSS em 4 GB RAM, Tiers 1–3) | **100% Reutilizado** |
 | **Motor de Busca Híbrida** | SQLite `FTS5` (`BM25`) + `vetores_128d.bin` + RRF (`k=60`) | Idêntico sobre textos-base (Lehninger/Voet/UFABC) | **100% Reutilizado** |
-| **Engine de Grafos** | `PPR` + `BFS` + verificador `SUCEDIDO_POR` | `PPR` + `BFS` + verificador de etapas/direcionalidade | **100% Reutilizado** |
-| **Corretor ASAG NLI** | `MiniLMv2` (102 MB) / `mDeBERTa-v3` (322 MB) INT8 + `∑ w_i = 10` | Idêntico + pré-normalização de aliases químicos | **Reutilizado (+ Normalizador)** |
-| **Realizador de Superfície** | `Gemma 3 270M` + `Best-of-N` + templates limpos | `Gemma 3 270M` + LoRA Bioquímica (`5–15 MB`) + templates | **Base Reutilizada (LoRA troca)** |
-| **Base Factual (`SQLite`)** | ~31 mil versículos + grafo histórico/simbólico | Vias metabólicas, enzimas, cofatores, regulação alostérica | **Ativo Substituível** |
+| **Engine de Grafos** | Grafo SQLite (`87` nós / `135` arestas), **escopo por componente conexo**, `PPR/BFS`, `SUCEDIDO_POR` + narração reversa e desambiguação NLI | Grafo metabólico com escopo por via/questão, `PPR/BFS` e verificador de direcionalidade | **100% Reutilizado** |
+| **Corretor ASAG NLI** | **`mDeBERTa-v3 Selective MatMul-only INT8` (`384 MB`)** + *AlgoV2* + *Short-Circuit* 2 passos (`4` intra / `1` inter ORT; `MAE 1.550`, `0/11` Crit FP) *(e `MiniLMv2 FP16` `204 MB` como opção `~0,7s`)* | Mesma stack exata + pré-normalização de siglas/aliases bioquímicos + *fine-tuning* de domínio | **Reutilizado (+ Normalizador)** |
+| **Estágio 2 (Feedback ASAG)** | **Opção C: NLG Estruturado Determinístico sobre `FactualPlan`** (`< 2 ms`, `0 MB` extra, `0%` alucinação) *(LiteRT-LM / Gemma 3 / LFM2.5 opcionais apenas p/ `ChatMentor`, Tier 2–3 ou futuro LoRA)* | Idêntico: **Opção C** sobre `FactualPlan` bioquímico (`LiteRT-LM` / LoRA opcionais para `ChatMentor` ou Tier 2–3) | **100% Reutilizado** |
+| **Observabilidade (`🔬 Raio-X`)** | Caixa de Vidro em tempo real: `(E/N/C)`, subgrafo acionado, latência, chamadas ONNX e RAM | Idêntico para auditoria pedagógica docente/discente | **100% Reutilizado** |
+| **Base Factual (`SQLite`)** | ~31 mil versículos + grafo histórico/parábolas (`conhecimento.db`) | Vias metabólicas, enzimas, cofatores, regulação alostérica | **Ativo Substituível** |
 | **Interface Gamificada** | Trilha, barra de progresso, Bottom Sheet `0–10`, Chat | Idêntico (identidade visual BioBlocks) | **100% Reutilizado** |
+
+> [!CAUTION]
+> **Modelos Descartados por Colapso Empírico (Não Portar para o BioBlocks):**
+> - **Quantizações comunitárias ingênuas (`MiniLMv2 INT8` de `102 MB` e `mDeBERTa-v3` comunitário de `322 MB`):** sofreram colapso empírico de logits (`MAE 4.062` e `0,00 / 10` em paráfrases no `mDeBERTa-v3` comunitário). O BioBlocks herda exclusivamente a receita **`tools/export_mdeberta_selective_int8.py` (`384 MB`)** (que mantém `/pooler`, `/classifier` e as 12 projeções `output/dense/MatMul` em `FP32`).
+> - **LLM `sub-500M` no Estágio 2 ASAG Tier 1 (`LFM2.5-350M_int4` / `Gemma 3 270M` + *Best-of-N*):** testes no Moto G30 mostraram que `LFM2.5-350M` levou `13–15s`, vazou prompts e alucinou fatos históricos, enquanto `Gemma 3 270M` é *gated* e não opera como gerador padrão no Tier 1. Por isso, o feedback discursivo Tier 1 no BioBlocks usa a **Opção C determinística** (`< 2 ms`, `0%` alucinação), deixando `LiteRT-LM` (`LFM2.5` / `Gemma 3` / `Qwen3.5`) reservado apenas para `ChatMentor`, Tier 2–3 ou futura destilação LoRA.
 
 ---
 
@@ -95,19 +101,24 @@ INSERT INTO grafo_arestas (origem_id, destino_id, relacao, peso, passagem_id) VA
 (7, 13, 'ALIMENTA_VIA', 0.9, 102);
 ```
 
-### 2.3. Raciocínio *Multi-Hop* com PPR e Verificação de Direcionalidade
+### 2.3. Escopo de Subgrafo, Raciocínio *Multi-Hop* (PPR) e Narração Reversa
+- **Escopo de Subgrafo por Componente Conexo da Questão:** Assim como no Verbum (onde questões de Daniel, Apocalipse e Parábolas não vazam nós entre si), uma questão de *Glicólise* restringe o escopo do grafo ao componente conexo da via glicolítica, evitando interferência espúria de nós do *Ciclo de Krebs* ou *Beta-Oxidação* durante o cálculo de sobreposição e verificação sequencial.
 - **Personalized PageRank (PPR) no Chat de Bioquímica:** Quando o estudante faz uma pergunta transversal (*"O que acontece com a glicólise e o ciclo de Krebs se faltar oxigênio?"*), os nós âncora (`Oxigenio`, `Ciclo_de_Krebs`, `Glicolise_Anaerobia`) recebem teleporte inicial $\mathbf{p}$. Em `< 30 ms` na CPU, o PPR e o BFS percorrem `Oxigenio → Cadeia_Respiratoria → NADH/NAD+ → Ciclo_de_Krebs` e `Piruvato → Lactato`, recuperando exatamente a passagem `102` e bloqueando alucinações sobre síntese aeróbia de ATP.
-- **Verificador Sequencial (`SUCEDIDO_POR`):** A mesma função `verificar_ordem_cronologica_grafo` (definida no [Manual de Algoritmos](file:///home/felipe/Documents/verbum_2_0/docs/neuro_symbolic/02_MANUAL_ALGORITMOS_E_SCRIPTS_CORRIGIDO.md)) valida direcionalidade metabólica e reações irreversíveis. Se o aluno escrever que *"a PFK-1 converte frutose-1,6-bisfosfato em frutose-6-fosfato"* ou inverter a ordem de etapas irreversíveis, o grafo sinaliza a inversão `Frutose_1_6_Bisfosfato` antes de `Frutose_6_Fosfato` de maneira 100% determinística.
+- **Verificador Sequencial (`SUCEDIDO_POR`) com Narração Reversa Explícita + Desambiguação NLI:** A mesma função de verificação cronológica/sequencial valida direcionalidade metabólica e reações irreversíveis. Se o aluno escrever que *"a PFK-1 converte frutose-1,6-bisfosfato em frutose-6-fosfato"*, o grafo sinaliza a inversão `Frutose_1_6_Bisfosfato → Frutose_6_Fosfato` de maneira determinística; já se o aluno escrever em narração reversa válida (*"a frutose-1,6-bisfosfato é formada após a frutose-6-fosfato"*), os marcadores explícitos de narração reversa somados à desambiguação NLI evitam falso positivo.
 
 ---
 
-## 3. Dicionário de Aliases Químicos e Normalização Pré-NLI
+## 3. Teto em Paráfrases Zero-Overlap (`2,5/10`), Normalização de Siglas e Fine-Tuning de Domínio
 
-A adaptação técnica mais crítica na migração da Teologia para a Bioquímica é a **normalização lexical de entidades químicas e enzimáticas**. Diferentemente de nomes históricos estáveis (ex.: *Babilônia*), um mesmo metabólito ou enzima aparece em provas discursivas sob múltiplas formas equivalentes (forma ionizada vs. ácido conjugado, sigla vs. nome extenso, numeração enzimática):
+A auditoria real no Moto G30 com `mDeBERTa-v3 Selective INT8 (384 MB) + AlgoV2 + Short-Circuit` revelou tanto o salto expressivo de precisão (`MAE 1.550`, `0/11` falsos positivos críticos) quanto um limite científico honesto que orienta diretamente o desenho do BioBlocks: **o teto de `2,5 / 10` em paráfrases radicais com zero *overlap* lexical** (observado nos casos mais difíceis da bateria cega, onde respostas conceitualmente corretas, porém formuladas sem nenhum termo compartilhado com as proposições atômicas, atingiram apenas `2,5/10` dentro da média de `4,24/10` das paráfrases radicais).
+
+Em Bioquímica, esse fenômeno se intensificaria sem adaptação prévia porque um mesmo metabólito ou enzima aparece sob siglas, nomes IUPAC, formas ionizadas e ácidos conjugados distintos (`F6P` vs. `frutose-6-fosfato`, `ácido pirúvico` vs. `piruvato`, `CTE` vs. `cadeia transportadora de elétrons`, `PFK-1` vs. `fosfofrutoquinase-1`). A solução no BioBlocks combina duas camadas complementares sobre a mesma stack do Verbum:
+1. **Normalização Determinística Pré-NLI de Siglas e Aliases Bioquímicos (`normalizar_entidades_bioquimicas`):** converte siglas e sinônimos técnicos para sua forma canônica antes de acionar o `mDeBERTa-v3 Selective INT8` e o grafo, eliminando artificialmente parte substancial do *zero-overlap* lexical.
+2. ***Fine-Tuning* de Domínio no Cross-Encoder NLI:** ajuste supervisionado (ou destilação *cross-encoder* com pares `(resposta_discente, proposição_atômica)` rotulados por docentes da UFABC) para ensinar equivalências semânticas bioquímicas que modelos XNLI generalistas não capturam (ex.: *"falta de aceptor final de elétrons"* $\leftrightarrow$ *"ausência de $O_2$ paralisa a CTE"*), superando o teto de `2,5/10` em paráfrases zero-overlap.
 
 | Forma Canônica no Grafo | Aliases Mapeados (`grafo_nos.aliases`) | Risco Sem Normalização |
 | :--- | :--- | :--- |
-| `piruvato` | `piruvato\|ácido pirúvico\|acido piruvico` | Cross-Encoder pequeno pode reduzir `p(entailment)` ao comparar `"ácido pirúvico"` com `"piruvato"`. |
+| `piruvato` | `piruvato\|ácido pirúvico\|acido piruvico` | Cross-Encoder genérico pode reduzir `p(entailment)` ao comparar `"ácido pirúvico"` com `"piruvato"`. |
 | `PFK-1` | `PFK-1\|pfk1\|fosfofrutoquinase-1\|fosfofrutoquinase 1` | Falha na correspondência lexical (`FTS5`) e perda de nós âncora no PPR. |
 | `lactato` | `lactato\|ácido lático\|acido latico` | Falso negativo em respostas fisiologicamente corretas. |
 | `citrato` | `citrato\|ácido cítrico\|acido citrico` | Ambiguidade entre íon fisiológico e nome do ciclo. |
@@ -202,34 +213,34 @@ Seguindo exatamente o contrato $\sum_{i=1}^k w_i = 10$ ($k \in [3, 5]$) do motor
 ### 5.1. Por que Esta Arquitetura É Elegível ao PIPE/FAPESP
 Programas de subvenção à inovação como o **PIPE/FAPESP** reprovam propostas classificadas como *desenvolvimento rotineiro de software* — por exemplo, construir um aplicativo educacional que envia prompts a uma API comercial de LLM em nuvem. A arquitetura **Verbum/BioBlocks** sustenta mérito científico e tecnológico genuíno em três frentes:
 
-1. **Risco Tecnológico Explícito:** Como entregar avaliação discursiva formativa (ASAG) e tutoria relacional *multi-hop* com **taxa de alucinação próxima de zero** dentro de dispositivos populares (`≤ 4 GB RAM`, `< 1 GB` em disco, pico `< 600 MB`, 100% offline ou em servidor universitário de baixo custo), onde modelos generativos puros comprovadamente falham?
-2. **Propriedade Intelectual de Plataforma:** O ativo não é apenas conteúdo de Bioquímica, mas o **Motor Educacional Neuro-Simbólico Portátil** (`SQLite Híbrido + PPR/BFS + NLI INT8 Atômico + Verificador Sequencial + Realizador Best-of-N`), transferível entre verticais (Ensino Superior em Bioquímica/Saúde, Preparatórios, Educação Básica offline).
-3. **Validação Cruzada de Domínio:** Provar o mesmo código-núcleo operando simultaneamente em dois domínios estruturalmente distintos (Teologia/História no Verbum e Metabolismo/Bioquímica no BioBlocks).
+1. **Risco Tecnológico Explícito:** Como entregar avaliação discursiva formativa (ASAG) e tutoria relacional *multi-hop* com **0% de alucinação no feedback ASAG** dentro de dispositivos populares (`≤ 4 GB RAM`, `< 1 GB` em disco, platô PSS de `~595–620 MB` sem *memory leak*, 100% offline ou em servidor universitário de baixo custo), onde modelos generativos *sub-500M* comprovadamente falham (`13–15s`, vazamento de prompt e alucinação factual) e quantizações `INT8` comunitárias colapsam?
+2. **Propriedade Intelectual de Plataforma:** O ativo não é apenas conteúdo de Bioquímica, mas o **Motor Educacional Neuro-Simbólico Portátil** (`mDeBERTa-v3 Selective INT8 384 MB + AlgoV2 + Short-Circuit 2 passos + Grafo SQLite com escopo de domínio + Opção C Determinística sobre FactualPlan + Caixa de Vidro Raio-X`), transferível entre verticais (Ensino Superior em Bioquímica/Saúde, Preparatórios, Educação Básica offline).
+3. **Validação Cruzada de Domínio:** Provar o mesmo código-núcleo operando simultaneamente em dois domínios estruturalmente distintos (Teologia/História no Verbum — já validado no Moto G30 com `MAE 1.550` e `0/11` falsos positivos críticos — e Metabolismo/Bioquímica no BioBlocks).
 
 ### 5.2. Protocolo Experimental de Benchmark para PIPE Fase 1
 
 A Fase 1 (Viabilidade Técnica) deve executar um estudo comparativo controlado sobre um conjunto curado de **100 a 200 questões discursivas e respostas reais de alunos (UFABC)** em Bioquímica (cobrindo Glicólise, Ciclo de Krebs, Fosforilação Oxidativa e Cinética Enzimática), avaliando quatro sistemas:
 
-1. **Baseline Monolítico On-Device:** `Gemma 3 270M` / `LFM2.5-350M` / `Gemma 3 1B` operando diretamente via prompt sem decomposição NLI nem Grafo.
-2. **Motor Neuro-Simbólico Tier 1 (`≤ 4 GB RAM`):** `multilingual-MiniLMv2-L6-mnli-xnli-ONNX` (`102 MB`) + Grafo SQLite (`PPR/BFS/SUCEDIDO_POR`) + `Gemma 3 270M` (`Best-of-N`).
-3. **Motor Neuro-Simbólico Tier 2/3 (`6–8+ GB RAM`):** `mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-ONNX` (`322 MB`) + Grafo SQLite + `Gemma 3 270M` (`Best-of-N`).
+1. **Baseline Monolítico On-Device:** `LFM2.5-350M` / `Gemma 3` / `Gemma 3 1B` operando diretamente via prompt sem decomposição NLI nem Grafo (no Moto G30, `LFM2.5-350M_int4` já falhou como realizador em `13–15s` com alucinação factual).
+2. **Motor Neuro-Simbólico Tier 1 Ultra-Leve (`≤ 4 GB RAM`):** `MiniLMv2-L6 FP16` (`204,2 MB`) + *AlgoV2* + *Short-Circuit* + Grafo SQLite (escopo por via metabólica) + **Opção C** (`< 2 ms`). *(Quantizações comunitárias `MiniLMv2 INT8` de `102 MB` e `mDeBERTa-v3` de `322 MB` são excluídas por colapso empírico.)*
+3. **Motor Neuro-Simbólico Tier 1 Validado / Domínio BioBlocks:** **`mDeBERTa-v3 Selective MatMul-only INT8` (`384 MB`)** + *AlgoV2* + *Short-Circuit* em 2 passos + Grafo SQLite com escopo por componente conexo + **Opção C** (`FactualPlan → Templates Estruturados`), comparado antes e após **normalização de siglas/aliases bioquímicos + *fine-tuning* de domínio** (para superar o teto de `2,5/10` em paráfrases *zero-overlap*). *(No Tier 2/3, inclui também `mDeBERTa-v3 FP16` `533 MB`; `LiteRT-LM` / `Gemma 3` / `LFM2.5` permanecem opcionais apenas para `ChatMentor`, Tier 2–3 ou futura destilação LoRA.)*
 4. **Referência Humana (Padrão-Ouro):** Dupla correção independente por docentes/monitores de Bioquímica da UFABC utilizando a mesma rubrica atômica (`∑ w_i = 10`).
 
 ### 5.3. Métricas Quantitativas e Critérios de Sucesso
 
 | Métrica | Método de Medição | Meta PIPE Fase 1 |
 | :--- | :--- | :--- |
-| **Kappa de Cohen (`κ`)** | Concordância categórica por proposição atômica (`acerto`, `erro`, `omissão`) contra avaliadores humanos UFABC. | `κ ≥ 0,75` (Tier 1) e `κ ≥ 0,82` (Tier 2/3), superando amplamente o baseline monolítico sub-500M. |
-| **Correlação de Pearson (`r`)** | Correlação linear entre as notas `0–10` do motor ASAG e a média das notas humanas (complementada por MAE). | `r ≥ 0,85` (`MAE ≤ 1,0` ponto na escala `0–10`). |
-| **Pico de RAM (`MB`)** | Perfilamento real em aparelho Android de entrada (`4 GB RAM`, `720×1600`) via Android Studio Profiler e `ActivityManager.MemoryInfo`. | **Pico `< 600 MB`** com `NeuroSymbolicMemoryManager` (0 crashes OOM/LMK em 100 execuções contínuas). |
-| **Latência Ponta a Ponta** | Cronometragem por estágio: (a) FTS5 + `int8` + RRF; (b) PPR/BFS; (c) NLI INT8 por questão; (d) `Best-of-N` no `Gemma 3 270M`. | Busca + Grafo `< 70 ms`; NLI Estágio 1 `< 1,5 s`; ciclo completo com micro-feedback `≤ 6–8 s` em CPU ARM Tier 1. |
-| **Taxa de Alucinação (`%`)** | Auditoria cega de feedbacks e respostas do chat verificando afirmações que contradizem `passagens` ou `grafo_arestas`. | **Contradição factual `≤ 1%`** (garantida pelo filtro NLI `Best-of-N` + fallback determinístico limpo). |
+| **Kappa de Cohen (`κ`)** | Concordância categórica por proposição atômica (`acerto`, `erro`, `omissão`) contra avaliadores humanos UFABC. | `κ ≥ 0,75` (sem fine-tuning, c/ normalizador) e `κ ≥ 0,82` (com fine-tuning de domínio), superando o baseline monolítico. |
+| **Correlação de Pearson (`r`) & MAE** | Correlação linear e MAE (`0–10`) contra a média humana (ancorado no baseline real Moto G30 do Verbum: `MAE 1.550`, `0/11` Crit FP). | `r ≥ 0,85` (`MAE ≤ 1,2` com normalização + fine-tuning bioquímico; `0%` falsos positivos críticos). |
+| **Estabilidade de RAM (`PSS`)** | Perfilamento real em aparelho Android de entrada (`Moto G30`, `3,64–4 GB RAM`) via `dumpsys meminfo` / Profiler. | **Platô plano `~595–620 MB` PSS** com `mDeBERTa-v3 Selective INT8` (`~456 MB` no `MiniLMv2 FP16`), **0 crashes OOM/LMK e 0 memory leak** em baterias contínuas. |
+| **Latência Ponta a Ponta** | Cronometragem por estágio (telemetria **`🔬 Raio-X`**): busca/grafo, NLI ONNX (`4` intra / `1` inter, *pre-warming* `~9,7s`, *Short-Circuit* 2 passos) e **Opção C**. | Grafo `< 30 ms`; **Opção C `< 2 ms`**; NLI warm `~0,7s` (`MiniLMv2 FP16`) ou `~8,0–8,4s` (`mDeBERTa-v3 Selective INT8` no Snapdragon 662). |
+| **Taxa de Alucinação (`%`)** | Auditoria cega dos feedbacks ASAG gerados a partir do `FactualPlan` e respostas do `ChatMentor`. | **0% de alucinação factual no ASAG Tier 1** (garantido pela **Opção C** determinística sobre `FactualPlan` + escopo de subgrafo). |
 
 ---
 
 ## 6. Roteiro Prático de Execução (Verbum → BioBlocks)
 
-1. **Semana 1–2 (Prototipagem Python no Servidor Local UFABC):** Rodar o script do [Manual de Algoritmos](file:///home/felipe/Documents/verbum_2_0/docs/neuro_symbolic/02_MANUAL_ALGORITMOS_E_SCRIPTS_CORRIGIDO.md) sobre 20 questões piloto de Glicólise e Cadeia Respiratória usando `mDeBERTa-v3` (`id2label` corrigido) e `normalizar_entidades_bioquimicas`; aferir `κ` e `r` iniciais contra gabarito docente.
-2. **Semana 3–4 (Construção do Grafo Metabólico):** Extrair triplas de 3 vias metabólicas centrais para `conhecimento_bioblocks.db` + `vetores_128d.bin`, validando PPR *multi-hop* e detecção determinística de inversão substrato/produto.
-3. **Semana 5–6 (Embarque Android & Benchmark de RAM):** Subir `conhecimento_bioblocks.db` + `multilingual-MiniLMv2-L6-mnli-xnli-ONNX` (102 MB) no mesmo shell Kotlin (`NeuroSymbolicMemoryManager`) do Verbum e medir pico de RAM (`< 600 MB`), latência e estabilidade em aparelho de 4 GB.
-4. **Submissão PIPE Fase 1:** Consolidar os resultados comparativos **Verbum (Domínio A) + BioBlocks (Domínio B)** como evidência empírica de plataforma Deep Tech portátil, auditável e livre de dependência contínua de nuvem proprietária.
+1. **Semana 1–2 (Prototipagem Python + Fine-Tuning de Domínio):** Rodar o pipeline `mDeBERTa-v3` (`id2label` e `tokenizer.json` dinâmicos + `normalizar_entidades_bioquimicas`) sobre questões piloto de Glicólise e Cadeia Respiratória, medindo o ganho de `κ` e `MAE` sobre o teto `2,5/10` de paráfrases *zero-overlap* antes e após o *fine-tuning* bioquímico, seguido de exportação via `tools/export_mdeberta_selective_int8.py` (`384 MB`).
+2. **Semana 3–4 (Construção do Grafo Metabólico com Escopo):** Extrair triplas de 3 vias metabólicas centrais para `conhecimento_bioblocks.db` + `vetores_128d.bin`, validando escopo de subgrafo por componente conexo, PPR *multi-hop* e detecção determinística de inversão substrato/produto (com suporte a narração reversa explícita + desambiguação NLI).
+3. **Semana 5–6 (Embarque Android & Benchmark de RAM no Moto G30):** Subir `conhecimento_bioblocks.db` + **`mDeBERTa-v3 Selective INT8 (384 MB)`** (mais `MiniLMv2 FP16` `204 MB` como perfil ultra-rápido opcional) no mesmo shell Kotlin do Verbum (**AlgoV2 + Short-Circuit + Opção C + `🔬 Raio-X`**) e validar platô de RAM (`~595–620 MB` PSS), latência warm e 0 *memory leak* em dispositivo Tier 1 (`3,64–4 GB` RAM).
+4. **Submissão PIPE Fase 1:** Consolidar os resultados comparativos **Verbum (Domínio A) + BioBlocks (Domínio B)** como evidência empírica de plataforma Deep Tech portátil, auditável (`🔬 Raio-X`) e livre de dependência contínua de nuvem proprietária.

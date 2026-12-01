@@ -214,7 +214,8 @@ class KnowledgeGraphEngine(
             )
         }
 
-        if (hasConnectives && isExplicitValidReverseNarration(norm, positions)) {
+        val forceDirectViolation = hasConnectives && isExplicitForwardWrongOrder(norm, positions)
+        if (hasConnectives && !forceDirectViolation && isExplicitValidReverseNarration(norm, positions)) {
             return OrderCheckResult(
                 isValid = true,
                 violations = emptyList(),
@@ -236,7 +237,7 @@ class KnowledgeGraphEngine(
                     val defaultMessage =
                         "Ordem invertida: '$laterPretty' foi citado antes de '$earlierPretty' " +
                             "(na profecia, '$earlierPretty' precede '$laterPretty')."
-                    if (hasConnectives) {
+                    if (hasConnectives && !forceDirectViolation) {
                         ambiguousInversions.add(
                             ChronologicalInversionCandidate(
                                 expectedFirstNode = earlierExpected.nodeName,
@@ -262,6 +263,35 @@ class KnowledgeGraphEngine(
         )
     }
 
+    private fun isExplicitForwardWrongOrder(
+        norm: String,
+        positions: List<EntityOccurrence>
+    ): Boolean {
+        val byPos = positions.sortedBy { it.firstPos }
+        if (byPos.size < 2) return false
+        val firstMentioned = byPos.first()
+        val lastMentioned = byPos.last()
+        val hasAnyInversion = positions.indices.any { i ->
+            (i + 1 until positions.size).any { j -> positions[i].firstPos > positions[j].firstPos }
+        }
+        if (!hasAnyInversion) return false
+
+        // Ex.: "Primeiro veio Roma, depois Grécia, depois Medo-Pérsia e por fim Babilônia"
+        val startCue = Regex("\\b(primeiro|primeira|comecou|comecando|inicio)\\b").find(norm)
+        if (startCue != null && firstMentioned.expectedIdx > lastMentioned.expectedIdx) {
+            val distToFirst = kotlin.math.abs(startCue.range.first - firstMentioned.firstPos)
+            val distToLast = kotlin.math.abs(startCue.range.first - lastMentioned.firstPos)
+            if (distToFirst < distToLast) return true
+        }
+        val endCue = Regex("\\b(por fim|por ultimo|ultimo|ultima|termina|terminando|final)\\b").find(norm)
+        if (endCue != null && firstMentioned.expectedIdx > lastMentioned.expectedIdx) {
+            val distToFirst = kotlin.math.abs(endCue.range.first - firstMentioned.firstPos)
+            val distToLast = kotlin.math.abs(endCue.range.first - lastMentioned.firstPos)
+            if (distToLast < distToFirst) return true
+        }
+        return false
+    }
+
     private fun isExplicitValidReverseNarration(
         norm: String,
         positions: List<EntityOccurrence>
@@ -270,16 +300,25 @@ class KnowledgeGraphEngine(
         val strictlyDescending = byPos.zipWithNext().all { (a, b) -> a.expectedIdx > b.expectedIdx }
         if (!strictlyDescending) return false
         if (Regex("\\bantes\\b").containsMatchIn(norm)) return false
-        val hasBackwardCue = Regex("\\b(termina|terminando|final|depois|apos|comecando|comecou)\\b").containsMatchIn(norm)
-        if (!hasBackwardCue) return false
-        val startCueMatch = Regex("\\b(comecando|comecou)\\b").find(norm)
-        if (startCueMatch != null) {
-            val cuePos = startCueMatch.range.first
-            val distToLatest = kotlin.math.abs(cuePos - byPos.first().firstPos)
-            val distToEarliest = kotlin.math.abs(cuePos - byPos.last().firstPos)
-            if (distToLatest < distToEarliest) return false
-        }
-        return true
+
+        val latestPos = byPos.first().firstPos
+        val earliestPos = byPos.last().firstPos
+
+        // Rejeita se "primeiro/começou" estiver ancorado na entidade mais recente ou "por fim/termina" na mais antiga
+        val startCue = Regex("\\b(primeiro|primeira|comecando|comecou|inicio)\\b").find(norm)
+        val startAnchoredAtEarliest = startCue != null &&
+            kotlin.math.abs(startCue.range.first - earliestPos) < kotlin.math.abs(startCue.range.first - latestPos)
+        if (startCue != null && !startAnchoredAtEarliest) return false
+
+        val endCue = Regex("\\b(termina|terminando|no final|por ultimo|por fim)\\b").find(norm)
+        val endAnchoredAtLatest = endCue != null &&
+            kotlin.math.abs(endCue.range.first - latestPos) < kotlin.math.abs(endCue.range.first - earliestPos)
+        if (endCue != null && !endAnchoredAtLatest) return false
+
+        // Não aceita "depois"/"apos" isolados: exige âncora estrutural reversa explícita
+        val explicitBackwardPhrase = Regex("\\b(vindo depois|de tras para frente|em ordem inversa)\\b")
+            .containsMatchIn(norm)
+        return startAnchoredAtEarliest || endAnchoredAtLatest || explicitBackwardPhrase
     }
 
     private fun prettifyEntityName(raw: String): String = when (raw.lowercase()) {
@@ -294,22 +333,111 @@ class KnowledgeGraphEngine(
     }
 
     /**
-     * Consulta relacional completa (Âncoras -> PPR -> Pontes BFS -> Referências Bíblicas -> Subgrafo).
+     * Resolve o conjunto de IDs de nós pertencentes ao domínio da questão atual (por referência
+     * bíblica das passagens, cadeia cronológica ou componente conexo das âncoras da rubrica),
+     * impedindo vazamento de arestas de outros livros/temas no subgrafo do Raio-X.
      */
-    fun queryRelationalContext(text: String, topK: Int = 5): GraphQueryResult {
-        val anchors = findAnchorNodes(text)
+    fun resolveScopeNodeIds(
+        biblicalReference: String = "",
+        chronologicalNodeNames: Collection<String> = emptyList(),
+        rubricTexts: Collection<String> = emptyList()
+    ): Set<Int> {
+        val scoped = LinkedHashSet<Int>()
+
+        // 1) Escopo exato por referência bíblica (ex.: "Mateus 13:3-23" -> apenas nós ligados a Mateus 13)
+        if (biblicalReference.isNotBlank() && passages.isNotEmpty()) {
+            val bookChapters = extractBookChapterKeys(biblicalReference)
+            if (bookChapters.isNotEmpty()) {
+                val matchedPassageIds = passages.values
+                    .filter { p ->
+                        val pKeys = extractBookChapterKeys(p.reference)
+                        pKeys.any { it in bookChapters }
+                    }
+                    .map { it.id }
+                    .toSet()
+                if (matchedPassageIds.isNotEmpty()) {
+                    for (edges in adjacency.values) {
+                        for (edge in edges) {
+                            if (edge.passageId != null && edge.passageId in matchedPassageIds) {
+                                scoped.add(edge.fromId)
+                                scoped.add(edge.toId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2) Nós explícitos de ordem cronológica da rubrica
+        for (nodeName in chronologicalNodeNames) {
+            val node = nodes.values.firstOrNull { it.name.equals(nodeName, ignoreCase = true) }
+            if (node != null) scoped.add(node.id)
+        }
+
+        // 3) Fallback (grafo em memória sem passagens): componente conexo dos nós da rubrica
+        if (scoped.isEmpty() && rubricTexts.isNotEmpty()) {
+            val seeds = findAnchorNodes(rubricTexts.joinToString(" ")).map { it.id }.toSet()
+            if (seeds.isNotEmpty()) {
+                val undirected = HashMap<Int, MutableSet<Int>>()
+                for (edges in adjacency.values) {
+                    for (e in edges) {
+                        undirected.getOrPut(e.fromId) { LinkedHashSet() }.add(e.toId)
+                        undirected.getOrPut(e.toId) { LinkedHashSet() }.add(e.fromId)
+                    }
+                }
+                // Prioriza componentes menores/isolados (ex.: Semeador) sem puxar o grafo global inteiro
+                val queue = ArrayDeque<Int>(seeds)
+                scoped.addAll(seeds)
+                while (queue.isNotEmpty() && scoped.size < 25) {
+                    val cur = queue.removeFirst()
+                    for (nbr in undirected[cur].orEmpty()) {
+                        if (scoped.add(nbr)) queue.addLast(nbr)
+                    }
+                }
+            }
+        }
+        return scoped
+    }
+
+    private fun extractBookChapterKeys(reference: String): Set<String> {
+        val norm = AsagTextUtils.normalizeText(reference)
+        // Captura padrões como "mateus 13", "daniel 2", "apocalipse 21", "1 corintios 15", "genesis 6"
+        return Regex("\\b((?:[1-3]\\s+)?[a-z]{3,})\\s+(\\d{1,3})\\b")
+            .findAll(norm)
+            .map { "${it.groupValues[1].trim()} ${it.groupValues[2]}" }
+            .toSet()
+    }
+
+    /**
+     * Consulta relacional completa (Âncoras -> PPR -> Pontes BFS -> Referências Bíblicas -> Subgrafo).
+     * Quando [allowedNodeIds] é informado, restringe âncoras, pontes e arestas ao domínio da questão.
+     */
+    fun queryRelationalContext(
+        text: String,
+        topK: Int = 5,
+        allowedNodeIds: Set<Int>? = null
+    ): GraphQueryResult {
+        val rawAnchors = findAnchorNodes(text)
+        val anchors = if (!allowedNodeIds.isNullOrEmpty()) {
+            rawAnchors.filter { it.id in allowedNodeIds }
+        } else {
+            rawAnchors
+        }
         if (anchors.isEmpty()) {
             return GraphQueryResult(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         }
         val scores = personalizedPageRank(anchors.map { it.id })
         val topRanked = scores.entries
+            .filter { (id, _) -> allowedNodeIds.isNullOrEmpty() || id in allowedNodeIds }
             .take(topK)
             .mapNotNull { (id, score) -> nodes[id]?.let { it to score } }
 
         val bridges = mutableListOf<String>()
         val refSet = LinkedHashSet<String>()
         for (anchor in anchors.take(3)) {
-            val edges = adjacency[anchor.id].orEmpty().take(3)
+            val edges = adjacency[anchor.id].orEmpty()
+                .filter { allowedNodeIds.isNullOrEmpty() || it.toId in allowedNodeIds }
+                .take(3)
             for (edge in edges) {
                 val target = nodes[edge.toId] ?: continue
                 val rel = edge.relation.lowercase().replace("_", " ")
@@ -320,7 +448,8 @@ class KnowledgeGraphEngine(
 
         if (anchors.size >= 2) {
             val path = findShortestPath(anchors[0].id, anchors[1].id, maxHops = 3)
-            if (path.size >= 2) {
+            val pathInScope = allowedNodeIds.isNullOrEmpty() || path.all { it in allowedNodeIds }
+            if (path.size >= 2 && pathInScope) {
                 val formatted = path.mapNotNull { nodes[it]?.name?.replace("_", " ") }.joinToString(" → ")
                 if (formatted.isNotBlank()) bridges.add(0, "Ponte no grafo: $formatted")
             }
@@ -331,6 +460,9 @@ class KnowledgeGraphEngine(
         val candidateEdges = mutableListOf<ScoredSubgraphEdge>()
         for (edges in adjacency.values) {
             for (edge in edges) {
+                if (!allowedNodeIds.isNullOrEmpty() && (edge.fromId !in allowedNodeIds || edge.toId !in allowedNodeIds)) {
+                    continue
+                }
                 val fromMatched = edge.fromId in anchorIdSet
                 val toMatched = edge.toId in anchorIdSet
                 if (!fromMatched && !toMatched) continue

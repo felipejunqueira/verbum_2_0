@@ -121,6 +121,8 @@ class SemeadorMetamorphicOnDeviceTest {
             // 6. Regressão Cronológica de Daniel 2
             MetaCase("DANIEL2_INVERSA_CONECTIVOS_CORRETOS", "REGRESSAO_DANIEL2", "daniel_2_estatua", danielPrompt, "Daniel 2:31-45",
                 "O reino de Deus (a pedra) destrói a estátua que termina em Roma e nos pés divididos de ferro e barro, vindo depois da Grécia, da Medo-Pérsia e começando na cabeça de ouro que é Babilônia"),
+            MetaCase("DANIEL2_PRIMEIRO_ROMA_ERRADA", "REGRESSAO_DANIEL2", "daniel_2_estatua", danielPrompt, "Daniel 2:31-45",
+                "Primeiro veio Roma, depois Grécia, depois Medo-Pérsia e por fim Babilônia."),
             MetaCase("DANIEL2_ENUMERACAO_SECA_ERRADA", "REGRESSAO_DANIEL2", "daniel_2_estatua", danielPrompt, "Daniel 2:31-45",
                 "Babilônia Grécia médio persa e Roma")
         )
@@ -207,6 +209,20 @@ class SemeadorMetamorphicOnDeviceTest {
             roleSwap.propositionEvaluations.any { it.verdict == PropositionVerdict.CONTRADICTION } ||
                 roleSwap.detectedNegations.isNotEmpty()
         )
+        assertTrue(
+            "Feedback de nota 0 no role-swap NÃO pode elogiar com 'Você mandou bem' (foi: ${roleSwap.formativeFeedback})",
+            !roleSwap.formativeFeedback.contains("Você mandou bem", ignoreCase = true)
+        )
+
+        // Semeador NÃO pode vazar arestas de Éfeso/Esmirna/Pérgamo (7 Igrejas) no subgrafo
+        for (semId in listOf("M2_DOIS_SOLOS", "M3_TRES_SOLOS", "M4_QUATRO_SOLOS_CANONICA", "ORDEM_INVERTIDA_P4_P1", "NEGACAO_MINIMA_P4")) {
+            val edges = resultsById[semId]!!.subgraphEdges
+            assertTrue("$semId deve acionar arestas do Semeador", edges.isNotEmpty())
+            assertTrue(
+                "$semId vazou aresta fora de Mateus 13: $edges",
+                edges.none { e -> e.contains("Efeso") || e.contains("Esmirna") || e.contains("Pergamo") }
+            )
+        }
 
         val negMin = resultsById["NEGACAO_MINIMA_P4"]!!
         val negProps = negMin.propositionEvaluations.associateBy { it.proposition.id }
@@ -221,6 +237,10 @@ class SemeadorMetamorphicOnDeviceTest {
             d2Ok.score >= 7.5f)
         assertTrue("Daniel 2 ordem inversa com conectivos corretos NÃO pode gerar orderViolation (foi ${d2Ok.orderViolations})",
             d2Ok.orderViolations.isEmpty())
+
+        val d2PrimeiroRoma = resultsById["DANIEL2_PRIMEIRO_ROMA_ERRADA"]!!
+        assertTrue("Daniel 2 'Primeiro veio Roma, depois Grécia...' DEVE reprovar (score=${d2PrimeiroRoma.score}, order=${d2PrimeiroRoma.orderViolations})",
+            !d2PrimeiroRoma.isPassed && d2PrimeiroRoma.orderViolations.isNotEmpty())
 
         val d2Err = resultsById["DANIEL2_ENUMERACAO_SECA_ERRADA"]!!
         assertTrue("Daniel 2 enumeração seca errada deve reprovar (score=${d2Err.score}, isPassed=${d2Err.isPassed})",
