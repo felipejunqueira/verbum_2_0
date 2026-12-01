@@ -65,10 +65,10 @@ class NeuroSymbolicAsagEngine(
         private const val LONG_RUNON_WORD_THRESHOLD = 14
         private const val SLIDING_WINDOW_WORDS = 11
         private const val SLIDING_WINDOW_STRIDE = 5
-        private const val MAX_CLAUSE_UNITS = 8
+        private const val MAX_CLAUSE_UNITS = 10
 
         private val PUNCTUATION_CLAUSE_REGEX = Regex(
-            "[.?!;\\n]+|,\\s+(?=(?:e|mas|por[eé]m|depois|j[aá]|enquanto|o |a |os |as ))"
+            "[.?!;\\n]+|,\\s+(?=(?:mas|por[eé]m|entretanto|enquanto|depois|j[aá])\\s+)"
         )
         private val MOBILE_CONJUNCTION_SPLIT_REGEX = Regex(
             "\\s+(?=(?:mas\\s+|por[eé]m\\s+|porque\\s+|pq\\s+|a[ií]\\s+|depois\\s+|dps\\s+|j[aá]\\s+|e\\s+(?:o|a|os|as|no|na|nos|nas|de|do|da|em|que|q|depois|dps)\\s+))",
@@ -80,11 +80,15 @@ class NeuroSymbolicAsagEngine(
             "sem", "nao", "nunca", "jamais", "nem", "tampouco", "nada"
         )
         private val GENERIC_TOPIC_STOPWORDS = setOf(
-            "representa", "representam", "simboliza", "simbolizam", "significa", "significam",
-            "mostra", "mostram", "indica", "indicam", "corresponde", "correspondem",
-            "equivale", "equivalem", "refere", "referem", "ocorre", "ocorrem",
-            "acontece", "acontecem", "possui", "possuem", "trata", "tratam",
-            "envolve", "envolvem", "havia", "tambem"
+            "representa", "representam", "representando", "simboliza", "simbolizam", "simbolizando",
+            "significa", "significam", "significando", "mostra", "mostram", "indica", "indicam",
+            "corresponde", "correspondem", "equivale", "equivalem", "refere", "referem",
+            "ocorre", "ocorrem", "acontece", "acontecem", "possui", "possuem", "trata", "tratam",
+            "envolve", "envolvem", "havia", "tambem",
+            "quem", "qual", "quais", "onde", "quando", "como", "para", "pelo", "pela", "pelos", "pelas",
+            "sobre", "entre", "isso", "isto", "esse", "essa", "este", "esta", "eles", "elas",
+            "muito", "muita", "todo", "toda", "todos", "todas", "cada", "mais", "menos",
+            "outro", "outra", "outros", "outras", "tudo", "algo", "alguem", "seus", "suas", "nosso", "nossa"
         )
 
         internal data class ClauseUnit(
@@ -269,14 +273,20 @@ class NeuroSymbolicAsagEngine(
         }
 
         // 1) Verificação simbólica de ordem cronológica no Grafo de Conhecimento (SUCEDIDO_POR)
-        val orderViolationsByProp = HashMap<String, List<String>>()
+        val orderChecks = LinkedHashMap<String, OrderCheckResult>()
+        val orderViolationsByProp = HashMap<String, MutableList<String>>()
         val allOrderViolations = mutableListOf<String>()
+        val chronologicalDiagnostics = mutableListOf<String>()
         for (prop in propositions) {
             if (prop.chronologicalOrder.size >= 2) {
                 val check = knowledgeGraph.verifyChronologicalOrder(trimmed, prop.chronologicalOrder)
+                orderChecks[prop.id] = check
                 if (!check.isValid) {
-                    orderViolationsByProp[prop.id] = check.violations
+                    orderViolationsByProp.getOrPut(prop.id) { mutableListOf() }.addAll(check.violations)
                     allOrderViolations.addAll(check.violations)
+                    chronologicalDiagnostics.add(
+                        "Violação cronológica (enumeração sem conectivos): ${check.violations.first()}"
+                    )
                 }
             }
         }
@@ -286,39 +296,150 @@ class NeuroSymbolicAsagEngine(
         val symbolicMatchedIds = symbolicDiag.matchedConcepts.map { it.id }.toSet()
         val symbolicNegatedLabels = symbolicDiag.negatedConcepts.toSet()
 
-        // 3) Inferência Neural via Cross-Encoder NLI Bidirecional em nível de cláusula + paráfrases atômicas (AlgoV2)
+        // 3) Inferência Neural via Cross-Encoder NLI Bidirecional com Short-Circuit + AlgoV2
         var nliAggResults: List<AggregatedNliResult>? = null
         var nliUsed = false
+        var totalOnnxCalls = 0
         val encoder = nliEncoder
         if (encoder != null && encoder.isReady()) {
-            val clauseUnits = splitIntoClauseUnits(trimmed)
             nliAggResults = runCatching {
                 memoryManager.runWith(ActiveEngine.NLI_ENCODER) {
-                    propositions.map { prop ->
-                        val statements = prop.allStatements()
-                        val pairs = ArrayList<Pair<String, String>>(clauseUnits.size * statements.size)
-                        val pairUnits = ArrayList<ClauseUnit>(clauseUnits.size * statements.size)
-                        for (stmt in statements) {
-                            for (unit in clauseUnits) {
-                                pairs.add(unit.text to stmt)
-                                pairUnits.add(unit)
+                    // Pass 1 (Fast Pass): pontuação integral para todas as proposições em lote único
+                    val pass1Pairs = propositions.map { prop -> trimmed to prop.statement }
+                    val pass1Batch = encoder.scoreBatch(pass1Pairs) ?: return@runWith null
+                    totalOnnxCalls += pass1Pairs.size
+
+                    val results = arrayOfNulls<AggregatedNliResult>(propositions.size)
+                    val pendingIndices = mutableListOf<Int>()
+                    for (idx in propositions.indices) {
+                        val prop = propositions[idx]
+                        val p1 = pass1Batch[idx]
+                        val isStrongEntailment = p1.entailment >= 0.72f && p1.contradiction < 0.25f
+                        val isClearOmission = p1.entailment <= 0.20f &&
+                            p1.contradiction < 0.40f &&
+                            !hasTopicOverlap(trimmed, prop) &&
+                            prop.alternativeStatements.isEmpty()
+                        if (isStrongEntailment || isClearOmission) {
+                            results[idx] = AggregatedNliResult(p1, contradictingClauseHasTopicOverlap = false)
+                        } else {
+                            pendingIndices.add(idx)
+                        }
+                    }
+
+                    // Pass 2: nível de cláusula + paráfrases apenas para proposições não short-circuitadas
+                    if (pendingIndices.isNotEmpty()) {
+                        val clauseUnits = splitIntoClauseUnits(trimmed)
+                        val pass2Pairs = ArrayList<Pair<String, String>>()
+                        val pass2Meta = ArrayList<Pair<Int, ClauseUnit>>()
+                        for (idx in pendingIndices) {
+                            val prop = propositions[idx]
+                            for (stmt in prop.allStatements()) {
+                                for (unit in clauseUnits) {
+                                    if (unit.isFullAnswer && stmt == prop.statement) continue
+                                    pass2Pairs.add(unit.text to stmt)
+                                    pass2Meta.add(idx to unit)
+                                }
                             }
                         }
-                        val batch = encoder.scoreBatch(pairs)
-                            ?: return@runWith null
-                        val scored = batch.mapIndexed { i, probs ->
-                            ClauseNliScore(
-                                clause = pairUnits[i].text,
-                                probs = probs,
-                                isFullAnswer = pairUnits[i].isFullAnswer
+
+                        val pass2Batch = if (pass2Pairs.isNotEmpty()) {
+                            val batch = encoder.scoreBatch(pass2Pairs) ?: return@runWith null
+                            totalOnnxCalls += pass2Pairs.size
+                            batch
+                        } else {
+                            emptyList()
+                        }
+
+                        val groupedScores = HashMap<Int, MutableList<ClauseNliScore>>(pendingIndices.size)
+                        for (idx in pendingIndices) {
+                            groupedScores[idx] = mutableListOf(
+                                ClauseNliScore(
+                                    clause = trimmed,
+                                    probs = pass1Batch[idx],
+                                    isFullAnswer = true
+                                )
                             )
                         }
-                        aggregateClauseProbabilities(scored, prop)
+                        for (i in pass2Batch.indices) {
+                            val (propIdx, unit) = pass2Meta[i]
+                            groupedScores[propIdx]?.add(
+                                ClauseNliScore(
+                                    clause = unit.text,
+                                    probs = pass2Batch[i],
+                                    isFullAnswer = unit.isFullAnswer
+                                )
+                            )
+                        }
+                        for (idx in pendingIndices) {
+                            results[idx] = aggregateClauseProbabilities(
+                                groupedScores[idx].orEmpty(),
+                                propositions[idx]
+                            )
+                        }
                     }
+
+                    // Desambiguação NLI para inversões lexicais com conectivos temporais/contrastivos
+                    val ambiguousEntries = orderChecks.entries.filter { it.value.ambiguousInversions.isNotEmpty() }
+                    if (ambiguousEntries.isNotEmpty()) {
+                        val chronoPairs = ArrayList<Pair<String, String>>()
+                        val chronoMeta = ArrayList<Pair<String, ChronologicalInversionCandidate>>()
+                        for ((propId, check) in ambiguousEntries) {
+                            for (candidate in check.ambiguousInversions) {
+                                chronoPairs.add(
+                                    trimmed to "Segundo o texto, ${candidate.expectedFirstLabel} veio antes de ${candidate.expectedSecondLabel}."
+                                )
+                                chronoMeta.add(propId to candidate)
+                            }
+                        }
+                        val chronoBatch = encoder.scoreBatch(chronoPairs)
+                        if (chronoBatch != null) {
+                            totalOnnxCalls += chronoPairs.size
+                            val validatedPairs = mutableListOf<String>()
+                            for (i in chronoBatch.indices) {
+                                val (propId, candidate) = chronoMeta[i]
+                                val probs = chronoBatch[i]
+                                if (probs.contradiction >= contradictionThreshold &&
+                                    probs.contradiction > probs.entailment
+                                ) {
+                                    orderViolationsByProp.getOrPut(propId) { mutableListOf() }.add(candidate.defaultMessage)
+                                    allOrderViolations.add(candidate.defaultMessage)
+                                    chronologicalDiagnostics.add(
+                                        "Contradição cronológica confirmada pelo NLI: ${candidate.defaultMessage}"
+                                    )
+                                } else {
+                                    validatedPairs.add("${candidate.expectedFirstLabel}→${candidate.expectedSecondLabel}")
+                                }
+                            }
+                            if (validatedPairs.isNotEmpty()) {
+                                chronologicalDiagnostics.add(
+                                    "Ordem validada pelo NLI (conectivos temporais corretos: ${validatedPairs.distinct().joinToString(", ")})"
+                                )
+                            }
+                        } else {
+                            chronologicalDiagnostics.add(
+                                "Conectivos temporais detectados; falha no NLI impediu falsa penalidade por indexOf."
+                            )
+                        }
+                    }
+
+                    results.map { it!! }
                 }
             }.getOrNull()
             if (nliAggResults != null && nliAggResults.size == propositions.size) {
                 nliUsed = true
+            }
+        }
+
+        if (!nliUsed) {
+            val ambiguousCandidates = orderChecks.values.flatMap { it.ambiguousInversions }
+            if (ambiguousCandidates.isNotEmpty() && chronologicalDiagnostics.isEmpty()) {
+                val pairSummary = ambiguousCandidates
+                    .map { "${it.expectedFirstLabel}→${it.expectedSecondLabel}" }
+                    .distinct()
+                    .joinToString(", ")
+                chronologicalDiagnostics.add(
+                    "Conectivos temporais detectados ($pairSummary): penalidade posicional por indexOf evitada sem NLI."
+                )
             }
         }
 
@@ -458,6 +579,13 @@ class NeuroSymbolicAsagEngine(
         } else {
             "Grafo + Rubrica Simbólica"
         }
+        val chronologicalDiagnostic = chronologicalDiagnostics
+            .distinct()
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(" | ")
+            ?: orderChecks.values
+                .firstOrNull { it.matchedEntitiesInOrder.size >= 2 }
+                ?.let { "Ordem cronológica validada no grafo (${it.matchedEntitiesInOrder.joinToString("→")})." }
 
         val plan = FactualPlan(
             score = finalScore,
@@ -468,7 +596,10 @@ class NeuroSymbolicAsagEngine(
             orderViolations = allOrderViolations.distinct(),
             graphBridges = graphQuery.bridges,
             biblicalReference = biblicalReference.ifBlank { graphQuery.references.firstOrNull().orEmpty() },
-            scoringSource = scoringSource
+            scoringSource = scoringSource,
+            subgraphEdges = graphQuery.subgraphEdges,
+            chronologicalDiagnostic = chronologicalDiagnostic,
+            onnxCallCount = totalOnnxCalls
         )
 
         return Stage1Output(

@@ -1,11 +1,18 @@
 package com.example.verbum.engine
 
 import android.content.Context
+import android.os.Debug
 import android.util.Log
 import com.example.verbum.model.EvaluationResult
 import com.example.verbum.model.EvaluationTimings
 import com.example.verbum.model.TheologicalConcept
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -74,11 +81,54 @@ class VerbumEvaluationPipeline(
         timeoutMillis = timeoutMillis
     )
 
+    private val fallbackWarmupState = MutableStateFlow(
+        if (nliEncoder?.isReady() == true) NliWarmupState.READY else NliWarmupState.UNAVAILABLE
+    )
+    private val warmupLaunchLock = Any()
+    private var warmupJob: Job? = null
+
+    val nliWarmupState: StateFlow<NliWarmupState>
+        get() = (nliEncoder as? OnnxNliCrossEncoder)?.warmupState ?: fallbackWarmupState.asStateFlow()
+
     val isModelReady: Boolean
         get() = gemmaProvider?.isModelReady() == true
 
     val isNliReady: Boolean
         get() = nliEncoder?.isReady() == true
+
+    suspend fun warmUpNli(): Boolean {
+        val enc = nliEncoder ?: run {
+            fallbackWarmupState.value = NliWarmupState.UNAVAILABLE
+            return false
+        }
+        if (enc is OnnxNliCrossEncoder) {
+            if (!enc.isReady()) {
+                return enc.warmUp()
+            }
+            return memoryManager.runWith(ActiveEngine.NLI_ENCODER) {
+                enc.warmUp()
+            }
+        }
+        val ready = enc.isReady()
+        fallbackWarmupState.value = if (ready) NliWarmupState.READY else NliWarmupState.UNAVAILABLE
+        return ready
+    }
+
+    fun triggerNliWarmUp(scope: CoroutineScope) {
+        synchronized(warmupLaunchLock) {
+            if (warmupJob?.isActive == true) return
+            val onnxEnc = nliEncoder as? OnnxNliCrossEncoder
+            if (onnxEnc != null && onnxEnc.isLoaded() && nliWarmupState.value == NliWarmupState.READY) {
+                return
+            }
+            if (onnxEnc == null && nliWarmupState.value == NliWarmupState.READY) {
+                return
+            }
+            warmupJob = scope.launch(Dispatchers.Default) {
+                warmUpNli()
+            }
+        }
+    }
 
     val providerName: String
         get() = when {
@@ -135,19 +185,33 @@ class VerbumEvaluationPipeline(
         val stage2Ms = (System.nanoTime() - stage2Start) / 1_000_000L
         val totalMs = (System.nanoTime() - totalStart) / 1_000_000L
 
+        val onnxCalls = if (onnxEnc != null) onnxEnc.lastInferenceCallCount else plan.onnxCallCount
+        val ramPssMb = runCatching {
+            val memInfo = Debug.MemoryInfo()
+            Debug.getMemoryInfo(memInfo)
+            memInfo.totalPss / 1024f
+        }.getOrDefault(0f)
+        val nativeHeapMb = runCatching {
+            Debug.getNativeHeapAllocatedSize() / (1024f * 1024f)
+        }.getOrDefault(0f)
+
         val timings = EvaluationTimings(
             tokenizerLoadMs = tokLoadMs,
             nliSessionLoadMs = sessLoadMs,
             stage1Ms = stage1Ms,
             stage2SurfaceMs = stage2Ms,
-            totalMs = totalMs
+            totalMs = totalMs,
+            onnxCallCount = onnxCalls,
+            ramPssMb = ramPssMb,
+            nativeHeapMb = nativeHeapMb
         )
         runCatching {
             Log.i(
                 TELEMETRY_TAG,
                 "ASAG score=${plan.score} nli=${stage1.nliActive} llm=${realization.isNeural} " +
-                    "bestOfN=${realization.bestOfNVerified} tokMs=$tokLoadMs sessMs=$sessLoadMs " +
-                    "stage1Ms=$stage1Ms stage2Ms=$stage2Ms totalMs=$totalMs"
+                    "bestOfN=${realization.bestOfNVerified} onnxCalls=$onnxCalls tokMs=$tokLoadMs " +
+                    "sessMs=$sessLoadMs stage1Ms=$stage1Ms stage2Ms=$stage2Ms totalMs=$totalMs " +
+                    "ramPssMb=$ramPssMb nativeHeapMb=$nativeHeapMb"
             )
         }
 
@@ -173,7 +237,9 @@ class VerbumEvaluationPipeline(
             graphBridges = plan.graphBridges,
             nliEngineActive = stage1.nliActive,
             bestOfNVerified = realization.bestOfNVerified,
-            timings = timings
+            timings = timings,
+            subgraphEdges = plan.subgraphEdges,
+            chronologicalDiagnostic = plan.chronologicalDiagnostic
         )
     }
 

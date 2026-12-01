@@ -6,6 +6,7 @@ import com.example.verbum.VerbumApp
 import com.example.verbum.data.CurriculumRepository
 import com.example.verbum.data.UserProgressRepository
 import com.example.verbum.engine.HybridAiEngine
+import com.example.verbum.engine.NliWarmupState
 import com.example.verbum.model.DiscursiveQuestion
 import com.example.verbum.model.EvaluationResult
 import com.example.verbum.model.Lesson
@@ -29,7 +30,9 @@ data class QuizUiState(
     val isCurrentAnswerCorrect: Boolean = false,
     val isLessonCompleted: Boolean = false,
     val xpEarned: Int = 0,
-    val gemsEarned: Int = 0
+    val gemsEarned: Int = 0,
+    val isXRayMode: Boolean = false,
+    val nliWarmupState: NliWarmupState = NliWarmupState.IDLE
 ) {
     val currentQuestion: Question?
         get() = lesson?.questions?.getOrNull(currentQuestionIndex)
@@ -52,7 +55,16 @@ class QuizViewModel(
     val uiState: StateFlow<QuizUiState> = _uiState.asStateFlow()
 
     init {
+        observeNliWarmup()
         loadLesson()
+    }
+
+    private fun observeNliWarmup() {
+        viewModelScope.launch {
+            aiEngine.nliWarmupState.collect { warmupState ->
+                _uiState.update { it.copy(nliWarmupState = warmupState) }
+            }
+        }
     }
 
     private fun loadLesson() {
@@ -62,6 +74,26 @@ class QuizViewModel(
             it.copy(
                 lesson = lesson,
                 hearts = currentProgress.hearts
+            )
+        }
+        if (lesson?.questions?.any { it is DiscursiveQuestion } == true) {
+            aiEngine.triggerNliWarmUp(viewModelScope)
+        }
+    }
+
+    fun toggleXRayMode() {
+        _uiState.update { it.copy(isXRayMode = !it.isXRayMode) }
+    }
+
+    fun retryCurrentQuestion() {
+        _uiState.update {
+            it.copy(
+                selectedMultipleChoiceOption = null,
+                discursiveAnswerText = "",
+                isEvaluating = false,
+                evaluationResult = null,
+                isAnswerSubmitted = false,
+                isCurrentAnswerCorrect = false
             )
         }
     }

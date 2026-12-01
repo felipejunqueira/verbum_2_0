@@ -5,11 +5,26 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import com.example.verbum.model.NliProbabilities
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.lang.ref.SoftReference
 import java.nio.LongBuffer
 import java.util.Locale
 import kotlin.math.exp
+
+/**
+ * Estado de aquecimento (pre-warming) da sessão ONNX do Cross-Encoder NLI.
+ */
+enum class NliWarmupState {
+    IDLE,
+    LOADING,
+    READY,
+    UNAVAILABLE
+}
 
 /**
  * Mapeamento dinâmico de índices do cabeçalho NLI lido de `config.json`.
@@ -151,6 +166,9 @@ class OnnxNliCrossEncoder(
     val recommendedEntailmentThreshold: Float
         get() = loadedProfile.recommendedEntailmentThreshold
 
+    private val _warmupState = MutableStateFlow(NliWarmupState.IDLE)
+    val warmupState: StateFlow<NliWarmupState> = _warmupState.asStateFlow()
+
     @Volatile
     var lastTokenizerLoadMs: Long = 0L
         private set
@@ -159,9 +177,14 @@ class OnnxNliCrossEncoder(
     var lastSessionLoadMs: Long = 0L
         private set
 
+    @Volatile
+    var lastInferenceCallCount: Int = 0
+        private set
+
     fun resetBatchMetrics() {
         lastTokenizerLoadMs = 0L
         lastSessionLoadMs = 0L
+        lastInferenceCallCount = 0
     }
 
     private fun resolveBundle(): ModelFileManager.NliBundlePaths? {
@@ -175,11 +198,35 @@ class OnnxNliCrossEncoder(
 
     override fun isReady(): Boolean = resolveBundle() != null
 
+    fun isLoaded(): Boolean = synchronized(lock) {
+        val bundle = resolveBundle() ?: return false
+        val cachedTok = tokenizerRef?.get()?.takeIf { loadedTokenizerPath == bundle.tokenizerPath }
+        ortSession != null && cachedTok != null && loadedModelPath == bundle.modelPath
+    }
+
+    suspend fun warmUp(): Boolean {
+        if (isLoaded()) {
+            _warmupState.value = NliWarmupState.READY
+            return true
+        }
+        if (!isReady()) {
+            _warmupState.value = NliWarmupState.UNAVAILABLE
+            return false
+        }
+        _warmupState.value = NliWarmupState.LOADING
+        val loaded = withContext(Dispatchers.Default) {
+            ensureLoaded()
+        }
+        _warmupState.value = if (loaded) NliWarmupState.READY else NliWarmupState.UNAVAILABLE
+        return loaded
+    }
+
     private fun ensureLoaded(): Boolean {
         val bundle = resolveBundle() ?: return false
         synchronized(lock) {
             val cachedTok = tokenizerRef?.get()?.takeIf { loadedTokenizerPath == bundle.tokenizerPath }
             if (ortSession != null && cachedTok != null && loadedModelPath == bundle.modelPath) {
+                _warmupState.value = NliWarmupState.READY
                 return true
             }
             closeSessionInternal()
@@ -197,8 +244,9 @@ class OnnxNliCrossEncoder(
                 val env = OrtEnvironment.getEnvironment()
                 val opts = OrtSession.SessionOptions().apply {
                     setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                    val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+                    val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
                     setIntraOpNumThreads(threads)
+                    setInterOpNumThreads(1)
                 }
                 val session = env.createSession(bundle.modelPath, opts)
                 lastSessionLoadMs += (System.nanoTime() - sessStart) / 1_000_000L
@@ -220,7 +268,13 @@ class OnnxNliCrossEncoder(
                 acceptsInputIds = inputNames.contains("input_ids")
                 acceptsAttentionMask = inputNames.contains("attention_mask")
                 acceptsTokenTypeIds = inputNames.contains("token_type_ids")
-                tok.vocabSize > 0
+                val success = tok.vocabSize > 0
+                if (success) {
+                    _warmupState.value = NliWarmupState.READY
+                } else {
+                    closeSessionInternal()
+                }
+                success
             }.getOrElse {
                 closeSessionInternal()
                 false
@@ -258,6 +312,7 @@ class OnnxNliCrossEncoder(
                     inputs["token_type_ids"] = typeTensor
                 }
 
+                lastInferenceCallCount++
                 session.run(inputs).use { results ->
                     val rawValue = results[0].value
                     val logits = extractLogits(rawValue) ?: return null
@@ -276,6 +331,9 @@ class OnnxNliCrossEncoder(
     override fun close() {
         synchronized(lock) {
             closeSessionInternal()
+            if (_warmupState.value == NliWarmupState.READY) {
+                _warmupState.value = if (isReady()) NliWarmupState.IDLE else NliWarmupState.UNAVAILABLE
+            }
         }
     }
 

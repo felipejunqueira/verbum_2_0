@@ -3,6 +3,8 @@ package com.example.verbum.engine
 import android.content.Context
 import com.example.verbum.model.EvaluationResult
 import com.example.verbum.model.TheologicalConcept
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Motor de IA Local Neuro-Simbólico do Verbum (implementa [BibleAiProvider]).
@@ -17,6 +19,13 @@ class HybridAiEngine(
 ) : BibleAiProvider {
 
     override val providerId: String = "local_neuro_symbolic"
+
+    val nliWarmupState: StateFlow<NliWarmupState>
+        get() = pipeline.nliWarmupState
+
+    suspend fun warmUpNli(): Boolean = pipeline.warmUpNli()
+
+    fun triggerNliWarmUp(scope: CoroutineScope) = pipeline.triggerNliWarmUp(scope)
 
     constructor(
         context: Context,

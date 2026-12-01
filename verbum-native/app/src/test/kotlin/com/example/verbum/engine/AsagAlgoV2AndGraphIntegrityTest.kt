@@ -92,12 +92,19 @@ class AsagAlgoV2AndGraphIntegrityTest {
         )
         assertTrue(valid.isValid)
 
-        val inverted = graph.verifyChronologicalOrder(
+        val dryInverted = graph.verifyChronologicalOrder(
+            "Purificação do santuário em 1844, cruz de Cristo em 31 d.C. e decreto de Artaxerxes em 457 a.C.",
+            order
+        )
+        assertFalse(dryInverted.isValid)
+        assertTrue(dryInverted.violations.isNotEmpty())
+
+        val connectiveInverted = graph.verifyChronologicalOrder(
             "A purificação do santuário começou em 1844, antes da cruz de Cristo em 31 d.C. e do decreto de Artaxerxes em 457 a.C.",
             order
         )
-        assertFalse(inverted.isValid)
-        assertTrue(inverted.violations.isNotEmpty())
+        assertTrue(connectiveInverted.hasTemporalConnectives)
+        assertTrue(connectiveInverted.ambiguousInversions.isNotEmpty())
     }
 
     @Test

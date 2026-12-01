@@ -268,6 +268,11 @@ PASSAGENS: list[tuple[str, str]] = [
         "Apocalipse 1:7",
         "Eis que vem com as nuvens, e todo o olho o verá, até os mesmos que o traspassaram; e todas as tribos da terra se lamentarão sobre ele.",
     ),
+    # Mateus 13:3-23 - Parábola do Semeador (48)
+    (
+        "Mateus 13:3-23",
+        "Eis que o semeador saiu a semear. Uma parte da semente caiu à beira do caminho, e vieram as aves e a comeram; ouve a palavra e não a entende, e vem o maligno e arrebata o que foi semeado. Outra caiu em solo pedregoso, onde não havia muita terra; e, não tendo raiz, secou quando veio o sol, representando quem desiste na tribulação ou perseguição. Outra caiu entre espinhos, e os espinhos cresceram e a sufocaram; são os cuidados do mundo e o engano das riquezas que sufocam a palavra, tornando-a infrutífera. Mas a que caiu em boa terra é o que ouve e compreende a palavra, e dá fruto, produzindo a cem, a sessenta e a trinta por um.",
+    ),
 ]
 
 # Mapeamento auxiliar de referência -> 1-based id
@@ -365,6 +370,16 @@ NOS: list[tuple[str, str, str]] = [
     ("Selo_de_Deus", "SIMBOLO", "selo de deus|selo do deus vivo|sinal de santificacao|ezequiel 20 12|nome titulo jurisdicao"),
     # Estado dos Mortos (80)
     ("Estado_dos_Mortos", "DOUTRINA", "estado dos mortos|sono da morte|sono inconsciente|eclesiastes 9 5|ressurreicao"),
+    # Mateus 13:3-23 - Parábola do Semeador (81-89)
+    ("Semente", "SIMBOLO", "semente|palavra|palavra de deus|mensagem do reino|evangelho"),
+    ("Beira_do_Caminho", "SOLO", "beira do caminho|caminho|coração sem entendimento|coracao sem entendimento|não entende|nao entende"),
+    ("Aves", "AGENTE", "aves|pássaros|passaros|maligno|inimigo|diabo"),
+    ("Solo_Pedregoso", "SOLO", "solo pedregoso|pedregoso|pedregais|pedras|fé superficial|fe superficial"),
+    ("Raiz", "CONCEITO", "raiz|raízes|raizes|profundidade|firmeza"),
+    ("Sol", "AGENTE", "sol|calor|tribulação|tribulacao|perseguição|perseguicao|provação|provacao"),
+    ("Espinhos", "SOLO", "espinhos|espinheiros|preocupações|preocupacoes|cuidados do mundo|riquezas|engano das riquezas"),
+    ("Boa_Terra", "SOLO", "boa terra|terra boa|solo fértil|solo fertil|terra fértil|terra fertil|ouve e compreende"),
+    ("Fruto", "CONCEITO", "fruto|frutos|colheita|perseverança|perseveranca|produz fruto|cem por um"),
 ]
 
 # Arestas dirigidas: (origem_nome, destino_nome, relacao, peso, referencia_passagem_ou_None)
@@ -523,6 +538,17 @@ ARESTAS: list[tuple[str, str, str, float, str | None]] = [
     ("Segunda_Vinda", "Estado_dos_Mortos", "RESULTA_EM", 0.9, "1 Tessalonicenses 4:16-17"),
     ("Jesus_Cristo", "Segunda_Vinda", "CONECTADO_A", 1.0, "Apocalipse 1:7"),
     ("Estado_dos_Mortos", "Milenio", "CONECTADO_A", 0.9, "Apocalipse 20:1-6"),
+
+    # --- Mateus 13:3-23: Parábola do Semeador (9 arestas) ---
+    ("Semente", "Beira_do_Caminho", "CAI_EM", 1.0, "Mateus 13:3-23"),
+    ("Aves", "Beira_do_Caminho", "ROUBA_EM", 1.0, "Mateus 13:3-23"),
+    ("Semente", "Solo_Pedregoso", "CAI_EM", 1.0, "Mateus 13:3-23"),
+    ("Solo_Pedregoso", "Raiz", "CARECE_DE", 1.0, "Mateus 13:3-23"),
+    ("Sol", "Solo_Pedregoso", "QUEIMA_EM", 1.0, "Mateus 13:3-23"),
+    ("Semente", "Espinhos", "CAI_EM", 1.0, "Mateus 13:3-23"),
+    ("Espinhos", "Semente", "SUFOCA_EM", 1.0, "Mateus 13:3-23"),
+    ("Semente", "Boa_Terra", "CAI_EM", 1.0, "Mateus 13:3-23"),
+    ("Boa_Terra", "Fruto", "PRODUZ", 1.0, "Mateus 13:3-23"),
 ]
 
 
@@ -595,6 +621,7 @@ def run_self_tests(db_path: Path = DB_PATH) -> dict:
             "sabado setimo dia",
             "laodiceia morno colirio",
             "noe arca diluvio",
+            "semeador semente espinhos boa terra fruto",
         ]
         fts_results = {}
         for q in fts_queries:
@@ -691,6 +718,9 @@ def run_self_tests(db_path: Path = DB_PATH) -> dict:
         path_sabado = bfs_path("Quarto_Mandamento", "Selo_de_Deus")
         assert len(path_sabado) >= 2, f"BFS Sábado -> Selo falhou: {path_sabado}"
 
+        path_semeador = bfs_path("Semente", "Fruto")
+        assert path_semeador == ["Semente", "Boa_Terra", "Fruto"], f"BFS Semeador falhou: {path_semeador}"
+
         return {
             "db_path": str(db_path),
             "size_bytes": size_bytes,
@@ -707,6 +737,7 @@ def run_self_tests(db_path: Path = DB_PATH) -> dict:
                 "dn8_9_cadeia_2300 (4 saltos)": path_2300_cron,
                 "ap_efeso_to_laodiceia (6 saltos)": path_igrejas,
                 "ex20_mandamento_to_selo (1 salto)": path_sabado,
+                "mt13_semente_to_fruto (2 saltos)": path_semeador,
             },
         }
     finally:

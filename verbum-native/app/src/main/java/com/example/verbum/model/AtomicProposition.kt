@@ -68,7 +68,10 @@ data class FactualPlan(
     val orderViolations: List<String> = emptyList(),
     val graphBridges: List<String> = emptyList(),
     val biblicalReference: String = "",
-    val scoringSource: String = "Rubrica Simbólica + Grafo"
+    val scoringSource: String = "Rubrica Simbólica + Grafo",
+    val subgraphEdges: List<String> = emptyList(),
+    val chronologicalDiagnostic: String? = null,
+    val onnxCallCount: Int = 0
 ) {
     val hits: List<PropositionEvaluation>
         get() = propositionEvaluations.filter { it.verdict == PropositionVerdict.ENTAILMENT }

@@ -36,13 +36,29 @@ data class GraphPassage(
 )
 
 /**
+ * Candidato a inversão cronológica detectado por posição lexical (`indexOf`),
+ * pendente de desambiguação pelo Cross-Encoder NLI quando há conectivos temporais/contrastivos.
+ */
+data class ChronologicalInversionCandidate(
+    val expectedFirstNode: String,
+    val expectedSecondNode: String,
+    val expectedFirstLabel: String,
+    val expectedSecondLabel: String,
+    val defaultMessage: String
+)
+
+/**
  * Resultado da checagem de ordem cronológica/sequencial no grafo (arestas SUCEDIDO_POR).
  */
 data class OrderCheckResult(
     val isValid: Boolean,
     val violations: List<String> = emptyList(),
-    val matchedEntitiesInOrder: List<String> = emptyList()
+    val matchedEntitiesInOrder: List<String> = emptyList(),
+    val ambiguousInversions: List<ChronologicalInversionCandidate> = emptyList(),
+    val hasTemporalConnectives: Boolean = false
 )
+
+typealias ChronologicalCheckResult = OrderCheckResult
 
 /**
  * Resultado de navegação relacional (HippoRAG-lite: Âncoras + Personalized PageRank + BFS).
@@ -51,7 +67,8 @@ data class GraphQueryResult(
     val anchorNodes: List<GraphNode>,
     val topRankedNodes: List<Pair<GraphNode, Float>>,
     val bridges: List<String>,
-    val references: List<String>
+    val references: List<String>,
+    val subgraphEdges: List<String> = emptyList()
 )
 
 /**
@@ -145,9 +162,19 @@ class KnowledgeGraphEngine(
         return emptyList()
     }
 
+    fun hasTemporalOrContrastiveConnectives(normalizedText: String): Boolean =
+        Companion.hasTemporalOrContrastiveConnectives(normalizedText)
+
+    private data class EntityOccurrence(
+        val expectedIdx: Int,
+        val nodeName: String,
+        val firstPos: Int
+    )
+
     /**
      * Verifica ordem cronológica/sequencial (arestas SUCEDIDO_POR) na resposta do aluno.
-     * Detecta inversões como "Babilônia Grécia médio persa e Roma" de forma determinística.
+     * Detecta inversões em enumerações secas (ex.: "Babilônia Grécia médio persa e Roma")
+     * e delega inversões em frases com conectivos temporais/contrastivos para o NLI.
      */
     fun verifyChronologicalOrder(
         studentAnswer: String,
@@ -157,7 +184,8 @@ class KnowledgeGraphEngine(
         val norm = AsagTextUtils.normalizeText(studentAnswer)
         if (norm.isBlank()) return OrderCheckResult(isValid = true)
 
-        val positions = mutableListOf<Triple<Int, String, Int>>() // (expectedIdx, displayName, charPos)
+        val hasConnectives = hasTemporalOrContrastiveConnectives(norm)
+        val positions = mutableListOf<EntityOccurrence>()
         for ((idx, nodeName) in orderedNodeNames.withIndex()) {
             val node = nodes.values.firstOrNull { it.name.equals(nodeName, ignoreCase = true) }
             val aliases = if (node != null) {
@@ -174,26 +202,53 @@ class KnowledgeGraphEngine(
                 }
                 .minOrNull()
             if (firstPos != null) {
-                positions.add(Triple(idx, nodeName.replace("_", " "), firstPos))
+                positions.add(EntityOccurrence(idx, nodeName, firstPos))
             }
         }
 
         if (positions.size < 2) {
-            return OrderCheckResult(isValid = true, matchedEntitiesInOrder = positions.map { it.second })
+            return OrderCheckResult(
+                isValid = true,
+                matchedEntitiesInOrder = positions.map { prettifyEntityName(it.nodeName) },
+                hasTemporalConnectives = hasConnectives
+            )
+        }
+
+        if (hasConnectives && isExplicitValidReverseNarration(norm, positions)) {
+            return OrderCheckResult(
+                isValid = true,
+                violations = emptyList(),
+                matchedEntitiesInOrder = positions.sortedBy { it.firstPos }.map { prettifyEntityName(it.nodeName) },
+                ambiguousInversions = emptyList(),
+                hasTemporalConnectives = true
+            )
         }
 
         val violations = mutableListOf<String>()
+        val ambiguousInversions = mutableListOf<ChronologicalInversionCandidate>()
         for (i in 0 until positions.size) {
             for (j in i + 1 until positions.size) {
                 val earlierExpected = positions[i]
                 val laterExpected = positions[j]
-                if (earlierExpected.third > laterExpected.third) {
-                    val earlierPretty = prettifyEntityName(earlierExpected.second)
-                    val laterPretty = prettifyEntityName(laterExpected.second)
-                    violations.add(
+                if (earlierExpected.firstPos > laterExpected.firstPos) {
+                    val earlierPretty = prettifyEntityName(earlierExpected.nodeName)
+                    val laterPretty = prettifyEntityName(laterExpected.nodeName)
+                    val defaultMessage =
                         "Ordem invertida: '$laterPretty' foi citado antes de '$earlierPretty' " +
                             "(na profecia, '$earlierPretty' precede '$laterPretty')."
-                    )
+                    if (hasConnectives) {
+                        ambiguousInversions.add(
+                            ChronologicalInversionCandidate(
+                                expectedFirstNode = earlierExpected.nodeName,
+                                expectedSecondNode = laterExpected.nodeName,
+                                expectedFirstLabel = earlierPretty,
+                                expectedSecondLabel = laterPretty,
+                                defaultMessage = defaultMessage
+                            )
+                        )
+                    } else {
+                        violations.add(defaultMessage)
+                    }
                 }
             }
         }
@@ -201,8 +256,30 @@ class KnowledgeGraphEngine(
         return OrderCheckResult(
             isValid = violations.isEmpty(),
             violations = violations,
-            matchedEntitiesInOrder = positions.sortedBy { it.third }.map { prettifyEntityName(it.second) }
+            matchedEntitiesInOrder = positions.sortedBy { it.firstPos }.map { prettifyEntityName(it.nodeName) },
+            ambiguousInversions = ambiguousInversions,
+            hasTemporalConnectives = hasConnectives
         )
+    }
+
+    private fun isExplicitValidReverseNarration(
+        norm: String,
+        positions: List<EntityOccurrence>
+    ): Boolean {
+        val byPos = positions.sortedBy { it.firstPos }
+        val strictlyDescending = byPos.zipWithNext().all { (a, b) -> a.expectedIdx > b.expectedIdx }
+        if (!strictlyDescending) return false
+        if (Regex("\\bantes\\b").containsMatchIn(norm)) return false
+        val hasBackwardCue = Regex("\\b(termina|terminando|final|depois|apos|comecando|comecou)\\b").containsMatchIn(norm)
+        if (!hasBackwardCue) return false
+        val startCueMatch = Regex("\\b(comecando|comecou)\\b").find(norm)
+        if (startCueMatch != null) {
+            val cuePos = startCueMatch.range.first
+            val distToLatest = kotlin.math.abs(cuePos - byPos.first().firstPos)
+            val distToEarliest = kotlin.math.abs(cuePos - byPos.last().firstPos)
+            if (distToLatest < distToEarliest) return false
+        }
+        return true
     }
 
     private fun prettifyEntityName(raw: String): String = when (raw.lowercase()) {
@@ -210,16 +287,19 @@ class KnowledgeGraphEngine(
         "medo persia", "medo_persia" -> "Medo-Pérsia"
         "grecia" -> "Grécia"
         "roma" -> "Roma"
-        else -> raw
+        "decreto_457ac", "decreto 457ac" -> "Decreto de 457 a.C."
+        "cruz_31dc", "cruz 31dc" -> "Cruz (31 d.C.)"
+        "purificacao_santuario_1844", "purificacao santuario 1844" -> "Purificação do Santuário (1844)"
+        else -> raw.replace("_", " ")
     }
 
     /**
-     * Consulta relacional completa (Âncoras -> PPR -> Pontes BFS -> Referências Bíblicas).
+     * Consulta relacional completa (Âncoras -> PPR -> Pontes BFS -> Referências Bíblicas -> Subgrafo).
      */
     fun queryRelationalContext(text: String, topK: Int = 5): GraphQueryResult {
         val anchors = findAnchorNodes(text)
         if (anchors.isEmpty()) {
-            return GraphQueryResult(emptyList(), emptyList(), emptyList(), emptyList())
+            return GraphQueryResult(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         }
         val scores = personalizedPageRank(anchors.map { it.id })
         val topRanked = scores.entries
@@ -246,11 +326,38 @@ class KnowledgeGraphEngine(
             }
         }
 
+        val anchorIdSet = anchors.map { it.id }.toSet()
+        data class ScoredSubgraphEdge(val label: String, val priority: Int, val weight: Float)
+        val candidateEdges = mutableListOf<ScoredSubgraphEdge>()
+        for (edges in adjacency.values) {
+            for (edge in edges) {
+                val fromMatched = edge.fromId in anchorIdSet
+                val toMatched = edge.toId in anchorIdSet
+                if (!fromMatched && !toMatched) continue
+                val fromNode = nodes[edge.fromId] ?: continue
+                val toNode = nodes[edge.toId] ?: continue
+                val priority = if (fromMatched && toMatched) 2 else 1
+                candidateEdges.add(
+                    ScoredSubgraphEdge(
+                        label = "${fromNode.name} -[${edge.relation}]-> ${toNode.name}",
+                        priority = priority,
+                        weight = edge.weight
+                    )
+                )
+            }
+        }
+        val subgraphEdges = candidateEdges
+            .sortedWith(compareByDescending<ScoredSubgraphEdge> { it.priority }.thenByDescending { it.weight })
+            .map { it.label }
+            .distinct()
+            .take(10)
+
         return GraphQueryResult(
             anchorNodes = anchors,
             topRankedNodes = topRanked,
             bridges = bridges.distinct().take(4),
-            references = refSet.toList()
+            references = refSet.toList(),
+            subgraphEdges = subgraphEdges
         )
     }
 
@@ -284,14 +391,23 @@ class KnowledgeGraphEngine(
     companion object {
         private const val ASSET_DB_NAME = "conhecimento.db"
 
+        private val TEMPORAL_OR_CONTRASTIVE_CONNECTIVES_REGEX = Regex(
+            "\\b(?:depois|apos|sucedeu|antes|precede|diferente|nao|comecando|termina|terminando|vindo|seguido|seguida|a\\s+partir|por\\s+fim)\\b"
+        )
+
+        fun hasTemporalOrContrastiveConnectives(normalizedText: String): Boolean {
+            if (normalizedText.isBlank()) return false
+            val norm = AsagTextUtils.normalizeText(normalizedText)
+            return TEMPORAL_OR_CONTRASTIVE_CONNECTIVES_REGEX.containsMatchIn(norm)
+        }
+
         fun fromContext(context: Context): KnowledgeGraphEngine {
             return runCatching {
                 val dbDir = File(context.filesDir, "db").apply { if (!exists()) mkdirs() }
                 val targetDb = File(dbDir, ASSET_DB_NAME)
-                if (!targetDb.exists() || targetDb.length() == 0L) {
-                    context.assets.open(ASSET_DB_NAME).use { input ->
-                        FileOutputStream(targetDb).use { output -> input.copyTo(output) }
-                    }
+                val assetBytes = context.assets.open(ASSET_DB_NAME).use { it.readBytes() }
+                if (!targetDb.exists() || targetDb.length() != assetBytes.size.toLong()) {
+                    FileOutputStream(targetDb).use { output -> output.write(assetBytes) }
                 }
                 loadFromSqlite(targetDb)
             }.getOrElse {
@@ -353,7 +469,17 @@ class KnowledgeGraphEngine(
                 GraphNode(9, "Cruz_31dC", "MARCO", listOf("31 dc", "cruz", "crucificacao", "morte de cristo", "70 semanas")),
                 GraphNode(10, "Purificacao_Santuario_1844", "MARCO", listOf("1844", "juizo investigativo", "purificacao do santuario", "2300 tardes e manhas")),
                 GraphNode(11, "Sabado", "MANDAMENTO", listOf("sabado", "sábado", "setimo dia", "quarto mandamento", "memorial da criacao")),
-                GraphNode(12, "Diluvio", "EVENTO", listOf("diluvio", "dilúvio", "arca", "noe", "noé", "arco-iris", "arco iris"))
+                GraphNode(12, "Diluvio", "EVENTO", listOf("diluvio", "dilúvio", "arca", "noe", "noé", "arco-iris", "arco iris")),
+                // Parábola do Semeador (9 nós)
+                GraphNode(13, "Semente", "SIMBOLO", listOf("semente", "palavra de deus", "palavra do reino", "semeador", "parabola do semeador")),
+                GraphNode(14, "Beira_do_Caminho", "TERRENO", listOf("beira do caminho", "caminho", "coracao endurecido")),
+                GraphNode(15, "Aves", "AGENTE", listOf("aves", "passaros", "maligno", "diabo", "satanas")),
+                GraphNode(16, "Solo_Pedregoso", "TERRENO", listOf("solo pedregoso", "pedregais", "pedras", "terreno pedregoso", "superficial")),
+                GraphNode(17, "Raiz", "ATRIBUTO", listOf("raiz", "raizes", "profundidade", "firmeza")),
+                GraphNode(18, "Sol", "AGENTE", listOf("sol", "calor", "tribulacao", "perseguicao", "angustia")),
+                GraphNode(19, "Espinhos", "TERRENO", listOf("espinhos", "espinheiro", "cuidados do mundo", "riquezas", "preocupacoes")),
+                GraphNode(20, "Boa_Terra", "TERRENO", listOf("boa terra", "solo fertil", "terra boa", "bom solo")),
+                GraphNode(21, "Fruto", "RESULTADO", listOf("fruto", "frutos", "frutifica", "frutificar", "colheita", "cem por um", "perseveranca"))
             )
             val edgeList = listOf(
                 GraphEdge(1, 2, "SUCEDIDO_POR", 1.0f),
@@ -363,7 +489,17 @@ class KnowledgeGraphEngine(
                 GraphEdge(5, 7, "SUCEDIDO_POR", 1.0f),
                 GraphEdge(6, 7, "SIMBOLIZA", 1.0f),
                 GraphEdge(8, 9, "SUCEDIDO_POR", 1.0f),
-                GraphEdge(9, 10, "SUCEDIDO_POR", 1.0f)
+                GraphEdge(9, 10, "SUCEDIDO_POR", 1.0f),
+                // Parábola do Semeador (9 arestas direcionadas)
+                GraphEdge(13, 14, "CAI_EM", 1.0f),
+                GraphEdge(13, 16, "CAI_EM", 1.0f),
+                GraphEdge(13, 19, "CAI_EM", 1.0f),
+                GraphEdge(13, 20, "CAI_EM", 1.0f),
+                GraphEdge(15, 14, "ROUBA_EM", 1.0f),
+                GraphEdge(16, 17, "CARECE_DE", 1.0f),
+                GraphEdge(18, 16, "QUEIMA_EM", 1.0f),
+                GraphEdge(19, 13, "SUFOCA_EM", 1.0f),
+                GraphEdge(20, 21, "PRODUZ", 1.0f)
             )
             return KnowledgeGraphEngine(
                 nodes = nodeList.associateBy { it.id },

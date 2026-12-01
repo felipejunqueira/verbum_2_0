@@ -20,7 +20,10 @@ data class EvaluationTimings(
     val nliSessionLoadMs: Long = 0L,
     val stage1Ms: Long = 0L,
     val stage2SurfaceMs: Long = 0L,
-    val totalMs: Long = 0L
+    val totalMs: Long = 0L,
+    val onnxCallCount: Int = 0,
+    val ramPssMb: Float = 0f,
+    val nativeHeapMb: Float = 0f
 )
 
 data class EvaluationResult(
@@ -37,7 +40,9 @@ data class EvaluationResult(
     val graphBridges: List<String> = emptyList(),
     val nliEngineActive: Boolean = false,
     val bestOfNVerified: Boolean = false,
-    val timings: EvaluationTimings? = null
+    val timings: EvaluationTimings? = null,
+    val subgraphEdges: List<String> = emptyList(),
+    val chronologicalDiagnostic: String? = null
 ) {
     val totalConceptsCount: Int
         get() = matchedConcepts.size + missingConcepts.size

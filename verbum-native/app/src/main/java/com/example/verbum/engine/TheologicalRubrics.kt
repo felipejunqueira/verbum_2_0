@@ -14,6 +14,7 @@ object TheologicalRubrics {
         kw: List<String>,
         syn: List<String> = emptyList(),
         neg: List<String> = emptyList(),
+        weight: Float = 1.0f,
         atomic: String = desc,
         order: List<String> = emptyList(),
         altAtomic: List<String> = emptyList()
@@ -24,6 +25,7 @@ object TheologicalRubrics {
         keywords = kw,
         synonyms = syn,
         negations = neg,
+        weight = weight,
         atomicStatement = atomic,
         chronologicalOrder = order,
         alternativeStatements = altAtomic
@@ -309,7 +311,47 @@ object TheologicalRubrics {
         )
     )
 
+    val MATEUS_13_SEMEADOR = listOf(
+        c(
+            id = "semeador_beira_caminho",
+            label = "Beira do Caminho: Aves Roubam a Semente",
+            desc = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende.",
+            kw = listOf("beira do caminho", "aves", "roubam", "semente"),
+            syn = listOf("maligno", "palavra", "nao entende"),
+            weight = 2.5f,
+            atomic = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende."
+        ),
+        c(
+            id = "semeador_solo_pedregoso",
+            label = "Solo Pedregoso: Sem Raiz na Tribulação",
+            desc = "No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação.",
+            kw = listOf("solo pedregoso", "raiz", "sol", "tribulacao"),
+            syn = listOf("planta", "seca", "desiste"),
+            weight = 2.5f,
+            atomic = "No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação."
+        ),
+        c(
+            id = "semeador_espinhos",
+            label = "Espinhos: Preocupações e Riquezas Sufocam",
+            desc = "Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto.",
+            kw = listOf("espinhos", "preocupacoes", "riquezas", "sufocam"),
+            syn = listOf("engano das riquezas", "palavra", "fruto"),
+            weight = 2.5f,
+            atomic = "Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto."
+        ),
+        c(
+            id = "semeador_boa_terra",
+            label = "Boa Terra: Ouve, Compreende e Produz Fruto",
+            desc = "Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto.",
+            kw = listOf("boa terra", "ouve", "compreende", "fruto"),
+            syn = listOf("palavra", "persevera", "produz"),
+            weight = 2.5f,
+            atomic = "Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto."
+        )
+    )
+
     fun getRubric(id: String): List<TheologicalConcept> = when (id) {
+        "mateus_13_semeador" -> MATEUS_13_SEMEADOR
         "daniel_2_estatua" -> DANIEL_2_ESTATUA
         "daniel_3_fornalha" -> DANIEL_3_FORNALHA
         "daniel_8_2300_dias" -> DANIEL_8_9_2300_DIAS

@@ -50,7 +50,16 @@ class CurriculumRepository {
     }
 
     fun buildDiscursiveLabLesson(completedLessonIds: Set<String>): Lesson {
-        val allDiscursive = buildRawCurriculum()
+        val semeadorQuestion = DiscursiveQuestion(
+            id = "mt13_semeador",
+            prompt = "Explique a Parábola do Semeador e o significado de cada um dos quatro solos segundo Jesus (beira do caminho, solo pedregoso, espinhos e boa terra).",
+            biblicalReference = "Mateus 13:3-23",
+            theologicalContext = "Jesus compara a Palavra do Reino à semente lançada em quatro tipos de solo: beira do caminho (aves/maligno roubam de quem não entende), solo pedregoso (sem raiz, seca com o sol na tribulação), espinhos (preocupações da vida e engano das riquezas sufocam a Palavra) e boa terra (quem ouve, compreende, persevera e produz muito fruto).",
+            referenceRubricId = "mateus_13_semeador",
+            rubricConcepts = TheologicalRubrics.MATEUS_13_SEMEADOR,
+            sampleAnswer = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende. No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto."
+        )
+        val allDiscursive = listOf(semeadorQuestion) + buildRawCurriculum()
             .flatMap { it.lessons }
             .flatMap { it.questions }
             .filterIsInstance<DiscursiveQuestion>()
@@ -60,7 +69,7 @@ class CurriculumRepository {
             order = 0,
             title = "Laboratório Discursivo",
             subtitle = "Correção Neuro-Simbólica (Cross-Encoder NLI + Grafo)",
-            biblicalReference = "Daniel, Gênesis, Êxodo e Apocalipse",
+            biblicalReference = "Mateus 13, Daniel, Gênesis, Êxodo e Apocalipse",
             iconEmoji = "🧠",
             status = if (completedLessonIds.contains(DISCURSIVE_LAB_LESSON_ID)) LessonStatus.COMPLETED else LessonStatus.AVAILABLE,
             stars = if (completedLessonIds.contains(DISCURSIVE_LAB_LESSON_ID)) 3 else 0,
