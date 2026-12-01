@@ -143,10 +143,15 @@ object ModelFileManager {
     @JvmField
     val DEFAULT_MODEL_NAME: String = LiteRtModelSpec.LFM25_350M_INT4.fileName
 
-    // Cross-Encoder NLI FP16 (ONNX Runtime Mobile — MiniLMv2-L6 204 MB, fidelidade FP32 sem colapso de quantização)
+    // Cross-Encoder NLI (ONNX Runtime Mobile — MiniLMv2-L6 FP16 204 MB e mDeBERTa-v3 Selective INT8 384 MB / FP16 533 MB)
     const val NLI_MODEL_FILE_NAME: String = "nli_minilm_fp16.onnx"
     const val NLI_TOKENIZER_FILE_NAME: String = "nli_tokenizer.json"
     const val NLI_CONFIG_FILE_NAME: String = "nli_config.json"
+
+    const val NLI_MDEBERTA_SELECTIVE_INT8_FILE_NAME: String = "nli_mdeberta_selective_int8.onnx"
+    const val NLI_MDEBERTA_FP16_FILE_NAME: String = "nli_mdeberta_fp16.onnx"
+    const val NLI_MDEBERTA_TOKENIZER_FILE_NAME: String = "mdeberta_tokenizer.json"
+    const val NLI_MDEBERTA_CONFIG_FILE_NAME: String = "mdeberta_config.json"
 
     const val NLI_MINILM_MODEL_URL: String =
         "https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/resolve/main/onnx/model_fp16.onnx"
@@ -155,13 +160,56 @@ object ModelFileManager {
     const val NLI_MINILM_CONFIG_URL: String =
         "https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/resolve/main/config.json"
 
+    enum class NliModelSpec(
+        val id: String,
+        val displayName: String,
+        val fileName: String,
+        val architecture: String,
+        val sizeLabel: String,
+        val recommendedEntailmentThreshold: Float
+    ) {
+        MINILM_V2_FP16(
+            id = "minilm_v2_fp16",
+            displayName = "MiniLMv2-L6 (FP16)",
+            fileName = NLI_MODEL_FILE_NAME,
+            architecture = NliModelProfile.ARCH_MINILM,
+            sizeLabel = "204 MB",
+            recommendedEntailmentThreshold = NliModelProfile.DEFAULT_MINILM_ENTAILMENT_THRESHOLD
+        ),
+        MDEBERTA_V3_SELECTIVE_INT8(
+            id = "mdeberta_v3_selective_int8",
+            displayName = "mDeBERTa-v3 (Selective INT8)",
+            fileName = NLI_MDEBERTA_SELECTIVE_INT8_FILE_NAME,
+            architecture = NliModelProfile.ARCH_MDEBERTA,
+            sizeLabel = "384 MB",
+            recommendedEntailmentThreshold = NliModelProfile.DEFAULT_MDEBERTA_INT8_ENTAILMENT_THRESHOLD
+        ),
+        MDEBERTA_V3_FP16(
+            id = "mdeberta_v3_fp16",
+            displayName = "mDeBERTa-v3 (Clean FP16)",
+            fileName = NLI_MDEBERTA_FP16_FILE_NAME,
+            architecture = NliModelProfile.ARCH_MDEBERTA,
+            sizeLabel = "533 MB",
+            recommendedEntailmentThreshold = NliModelProfile.DEFAULT_MDEBERTA_FP16_ENTAILMENT_THRESHOLD
+        );
+
+        companion object {
+            fun fromFileName(fileName: String): NliModelSpec? =
+                entries.firstOrNull { it.fileName.equals(fileName, ignoreCase = true) }
+        }
+    }
+
     val SUPPORTED_NLI_MODEL_NAMES: List<String> = listOf(
+        NLI_MDEBERTA_SELECTIVE_INT8_FILE_NAME,
+        "model_selective_matmul_int8.onnx",
+        NLI_MDEBERTA_FP16_FILE_NAME,
+        "model_fp16_clean.onnx",
+        "mdeberta_nli_int8.onnx",
         NLI_MODEL_FILE_NAME,
         "model_fp16.onnx",
         "nli_minilm_int8.onnx",
         "model_int8.onnx",
-        "model_quantized.onnx",
-        "mdeberta_nli_int8.onnx"
+        "model_quantized.onnx"
     )
 
     data class NliBundlePaths(
@@ -176,19 +224,30 @@ object ModelFileManager {
         val modelPath = findModelInDirectories(dirs, SUPPORTED_NLI_MODEL_NAMES, allowWildcard = false)
             ?: findOnnxWildcard(dirs)
             ?: return null
-        val modelDir = File(modelPath).parentFile
-        val tokenizerCandidates = listOfNotNull(
-            modelDir?.let { File(it, NLI_TOKENIZER_FILE_NAME) },
-            modelDir?.let { File(it, "tokenizer.json") }
-        ) + dirs.flatMap { listOf(File(it, NLI_TOKENIZER_FILE_NAME), File(it, "tokenizer.json")) }
+        val modelFile = File(modelPath)
+        val modelDir = modelFile.parentFile
+        val isMdebertaModel = modelFile.name.lowercase(Locale.US).let {
+            it.contains("deberta") || it.contains("selective_matmul") || it.contains("fp16_clean")
+        }
+
+        val tokenizerNames = if (isMdebertaModel) {
+            listOf(NLI_MDEBERTA_TOKENIZER_FILE_NAME, NLI_TOKENIZER_FILE_NAME, "tokenizer.json")
+        } else {
+            listOf(NLI_TOKENIZER_FILE_NAME, "tokenizer.json")
+        }
+        val tokenizerCandidates = tokenizerNames.mapNotNull { name -> modelDir?.let { File(it, name) } } +
+            dirs.flatMap { dir -> tokenizerNames.map { name -> File(dir, name) } }
 
         val tokenizerFile = tokenizerCandidates.firstOrNull { it.exists() && it.isFile && it.length() > 1024L }
             ?: return null
 
-        val configCandidates = listOfNotNull(
-            modelDir?.let { File(it, NLI_CONFIG_FILE_NAME) },
-            modelDir?.let { File(it, "config.json") }
-        ) + dirs.flatMap { listOf(File(it, NLI_CONFIG_FILE_NAME), File(it, "config.json")) }
+        val configNames = if (isMdebertaModel) {
+            listOf(NLI_MDEBERTA_CONFIG_FILE_NAME, NLI_CONFIG_FILE_NAME, "config.json")
+        } else {
+            listOf(NLI_CONFIG_FILE_NAME, "config.json")
+        }
+        val configCandidates = configNames.mapNotNull { name -> modelDir?.let { File(it, name) } } +
+            dirs.flatMap { dir -> configNames.map { name -> File(dir, name) } }
         val configPath = configCandidates.firstOrNull { it.exists() && it.isFile && it.length() > 16L }?.absolutePath
 
         return NliBundlePaths(

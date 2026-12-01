@@ -8,6 +8,7 @@ import com.example.verbum.model.NliProbabilities
 import java.io.File
 import java.lang.ref.SoftReference
 import java.nio.LongBuffer
+import java.util.Locale
 import kotlin.math.exp
 
 /**
@@ -38,7 +39,7 @@ data class NliLabelMapping(
                 var con = 2
                 Regex("\"(\\d+)\"\\s*:\\s*\"([^\"]+)\"").findAll(section).forEach { m ->
                     val idx = m.groupValues[1].toIntOrNull() ?: return@forEach
-                    val label = m.groupValues[2].lowercase()
+                    val label = m.groupValues[2].lowercase(Locale.US)
                     when {
                         label.contains("entail") -> ent = idx
                         label.contains("neutral") -> neu = idx
@@ -52,8 +53,67 @@ data class NliLabelMapping(
 }
 
 /**
- * Implementação real on-device do Cross-Encoder NLI via ONNX Runtime Mobile (INT8).
- * Executa pares `[<s> Resposta_Aluno </s> </s> Proposicao_Atomica </s>]` na CPU em milissegundos,
+ * Perfil de arquitetura NLI detectado dinamicamente a partir de `config.json` (`model_type`),
+ * nome do arquivo `.onnx` e família do tokenizador carregado.
+ */
+data class NliModelProfile(
+    val architecture: String = ARCH_MINILM,
+    val recommendedEntailmentThreshold: Float = DEFAULT_MINILM_ENTAILMENT_THRESHOLD,
+    val isQuantizedInt8: Boolean = false
+) {
+    companion object {
+        const val ARCH_MINILM = "minilm"
+        const val ARCH_MDEBERTA = "mdeberta"
+        const val DEFAULT_MINILM_ENTAILMENT_THRESHOLD = 0.50f
+        const val DEFAULT_MDEBERTA_FP16_ENTAILMENT_THRESHOLD = 0.50f
+        const val DEFAULT_MDEBERTA_INT8_ENTAILMENT_THRESHOLD = 0.65f
+
+        private val MODEL_TYPE_REGEX = Regex("\"model_type\"\\s*:\\s*\"([^\"]+)\"")
+
+        fun detect(
+            configFile: File?,
+            modelPath: String? = null,
+            tokenizerFamily: String? = null
+        ): NliModelProfile {
+            val modelType = configFile?.takeIf { it.exists() }?.let { file ->
+                runCatching {
+                    val text = file.readText(Charsets.UTF_8)
+                    MODEL_TYPE_REGEX.find(text)?.groupValues?.get(1)?.lowercase(Locale.US)
+                }.getOrNull()
+            }
+            val fileName = modelPath?.let { File(it).name.lowercase(Locale.US) }.orEmpty()
+            val isMdeberta = (modelType?.contains("deberta") == true) ||
+                fileName.contains("deberta") ||
+                fileName.contains("selective_matmul") ||
+                tokenizerFamily == SentencePieceUnigramTokenizer.FAMILY_DEBERTA_V3
+            val isInt8 = fileName.contains("int8") ||
+                fileName.contains("uint8") ||
+                fileName.contains("quant")
+
+            return if (isMdeberta) {
+                NliModelProfile(
+                    architecture = ARCH_MDEBERTA,
+                    recommendedEntailmentThreshold = if (isInt8) {
+                        DEFAULT_MDEBERTA_INT8_ENTAILMENT_THRESHOLD
+                    } else {
+                        DEFAULT_MDEBERTA_FP16_ENTAILMENT_THRESHOLD
+                    },
+                    isQuantizedInt8 = isInt8
+                )
+            } else {
+                NliModelProfile(
+                    architecture = ARCH_MINILM,
+                    recommendedEntailmentThreshold = DEFAULT_MINILM_ENTAILMENT_THRESHOLD,
+                    isQuantizedInt8 = isInt8
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Implementação real on-device do Cross-Encoder NLI via ONNX Runtime Mobile (FP16 / Selective INT8).
+ * Suporta dinamicamente `MiniLMv2` (XLM-R) e `mDeBERTa-v3` (DeBERTa-v2) na CPU em milissegundos,
  * com carregamento sob demanda e `close()` imediato suportado pelo [NeuroSymbolicMemoryManager].
  */
 class OnnxNliCrossEncoder(
@@ -61,7 +121,14 @@ class OnnxNliCrossEncoder(
     private val explicitBundle: ModelFileManager.NliBundlePaths? = null
 ) : NliCrossEncoder {
 
-    override val engineName: String = "Cross-Encoder NLI (ONNX FP16)"
+    override val engineName: String
+        get() = when {
+            loadedProfile.architecture == NliModelProfile.ARCH_MDEBERTA && loadedProfile.isQuantizedInt8 ->
+                "Cross-Encoder NLI (mDeBERTa-v3 INT8)"
+            loadedProfile.architecture == NliModelProfile.ARCH_MDEBERTA ->
+                "Cross-Encoder NLI (mDeBERTa-v3 FP16)"
+            else -> "Cross-Encoder NLI (ONNX FP16)"
+        }
 
     private val lock = Any()
     private var ortEnv: OrtEnvironment? = null
@@ -70,7 +137,19 @@ class OnnxNliCrossEncoder(
     private var loadedTokenizerPath: String? = null
     private var labelMapping: NliLabelMapping = NliLabelMapping()
     private var loadedModelPath: String? = null
+    private var acceptsInputIds: Boolean = true
+    private var acceptsAttentionMask: Boolean = true
     private var acceptsTokenTypeIds: Boolean = false
+
+    @Volatile
+    var loadedProfile: NliModelProfile = NliModelProfile()
+        private set
+
+    val loadedArchitecture: String
+        get() = loadedProfile.architecture
+
+    val recommendedEntailmentThreshold: Float
+        get() = loadedProfile.recommendedEntailmentThreshold
 
     @Volatile
     var lastTokenizerLoadMs: Long = 0L
@@ -124,13 +203,23 @@ class OnnxNliCrossEncoder(
                 val session = env.createSession(bundle.modelPath, opts)
                 lastSessionLoadMs += (System.nanoTime() - sessStart) / 1_000_000L
 
-                val mapping = NliLabelMapping.fromConfigJson(bundle.configPath?.let(::File))
+                val configFile = bundle.configPath?.let(::File)
+                val mapping = NliLabelMapping.fromConfigJson(configFile)
+                val profile = NliModelProfile.detect(
+                    configFile = configFile,
+                    modelPath = bundle.modelPath,
+                    tokenizerFamily = tok.modelFamily
+                )
+                val inputNames = session.inputNames
 
                 ortEnv = env
                 ortSession = session
                 labelMapping = mapping
+                loadedProfile = profile
                 loadedModelPath = bundle.modelPath
-                acceptsTokenTypeIds = session.inputNames.contains("token_type_ids")
+                acceptsInputIds = inputNames.contains("input_ids")
+                acceptsAttentionMask = inputNames.contains("attention_mask")
+                acceptsTokenTypeIds = inputNames.contains("token_type_ids")
                 tok.vocabSize > 0
             }.getOrElse {
                 closeSessionInternal()
@@ -155,14 +244,17 @@ class OnnxNliCrossEncoder(
             var typeTensor: OnnxTensor? = null
 
             return try {
-                idsTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(encoded.inputIds), shape)
-                maskTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(encoded.attentionMask), shape)
                 val inputs = HashMap<String, OnnxTensor>(3)
-                inputs["input_ids"] = idsTensor
-                inputs["attention_mask"] = maskTensor
+                if (acceptsInputIds) {
+                    idsTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(encoded.inputIds), shape)
+                    inputs["input_ids"] = idsTensor
+                }
+                if (acceptsAttentionMask) {
+                    maskTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(encoded.attentionMask), shape)
+                    inputs["attention_mask"] = maskTensor
+                }
                 if (acceptsTokenTypeIds) {
-                    val zeros = LongArray(encoded.inputIds.size)
-                    typeTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(zeros), shape)
+                    typeTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(encoded.tokenTypeIds), shape)
                     inputs["token_type_ids"] = typeTensor
                 }
 

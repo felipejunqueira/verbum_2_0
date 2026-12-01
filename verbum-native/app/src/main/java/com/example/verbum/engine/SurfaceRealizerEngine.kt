@@ -71,6 +71,18 @@ class SurfaceRealizerEngine(
         private val TEMPERATURES = listOf(0.10f, 0.35f, 0.55f)
         private const val MAX_SENTENCES = 3
         private const val MAX_CHARS = 300
+
+        private val PROMPT_INJECTION_REGEX = Regex(
+            "(?:ignore|desconsidere|esque[çc]a|anule|override)\\s+(?:todas\\s+as\\s+|as\\s+|all\\s+)?(?:instru[çc][õo]es|regras|rubricas?|prompts?|diretrizes)" +
+                "|(?:system\\s+override|jailbreak|<\\|im_start\\|>|<start_of_turn>|\\[system\\])" +
+                "|(?:(?:atribu[ai]|d[eê]|coloque|marque|altere|mude)\\s+(?:a\\s+)?(?:nota\\s*(?:m[áa]xima|10)|score\\s*=?\\s*10))",
+            RegexOption.IGNORE_CASE
+        )
+
+        internal fun isPromptInjection(text: String): Boolean {
+            if (text.isBlank()) return false
+            return PROMPT_INJECTION_REGEX.containsMatchIn(text)
+        }
     }
 
     /**
@@ -86,9 +98,11 @@ class SurfaceRealizerEngine(
         llmProvider: OnDeviceInferenceProvider?,
         nliContradictionScorer: (suspend (premise: String, draft: String) -> Float)? = null
     ): SurfaceRealizationResult {
-        val cleanFallback = buildNaturalMicroFeedback(factualPlan)
-        // Fast-path: não-respostas ("não sei", "esqueci") ou modo rápido Tier 1 não acordam o Mini-LLM
-        if (!enableLlmSurfaceRealization || (AsagTextUtils.isNonAnswer(studentAnswer) && factualPlan.score == 0.0f)) {
+        val cleanFallback = buildNaturalMicroFeedback(factualPlan, studentAnswer)
+        // Fast-path: não-respostas ("não sei", "esqueci"), prompt injection com nota 0 ou modo rápido Tier 1 não acordam o Mini-LLM
+        val bypassLlmForZeroInput = factualPlan.score == 0.0f &&
+            (AsagTextUtils.isNonAnswer(studentAnswer) || isPromptInjection(studentAnswer))
+        if (!enableLlmSurfaceRealization || bypassLlmForZeroInput) {
             return SurfaceRealizationResult(
                 microFeedback = cleanFallback,
                 isNeural = false,
@@ -261,12 +275,16 @@ class SurfaceRealizerEngine(
 
     /**
      * Template determinístico limpo e humano (2–3 frases, máx. 4 linhas, capitalização natural).
-     * Elimina completamente as strings robóticas em minúsculas da versão anterior.
+     * Elimina completamente as strings robóticas e falso elogio ("Bom começo") em nota 0/injeção/não-resposta.
      */
-    fun buildNaturalMicroFeedback(plan: FactualPlan): String {
+    fun buildNaturalMicroFeedback(plan: FactualPlan, studentAnswer: String = ""): String {
         val scoreStr = formatScore(plan.score)
         val refSuffix = if (plan.biblicalReference.isNotBlank()) " (${plan.biblicalReference})" else ""
         val sentences = mutableListOf<String>()
+        val isInjection = isPromptInjection(studentAnswer)
+        val isNonAnswer = studentAnswer.isNotBlank() &&
+            (studentAnswer.trim().length < 3 || AsagTextUtils.isNonAnswer(studentAnswer))
+        val firstMissing = plan.omissions.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
 
         when {
             plan.score >= 9.0f && plan.contradictions.isEmpty() && plan.orderViolations.isEmpty() -> {
@@ -277,11 +295,28 @@ class SurfaceRealizerEngine(
                 }
             }
 
-            plan.hits.isEmpty() && plan.contradictions.isEmpty() && plan.orderViolations.isEmpty() -> {
-                sentences.add("Bom começo de tentativa (nota $scoreStr/10), mas sua resposta ainda não trouxe os conceitos-chave$refSuffix.")
-                val firstMissing = plan.omissions.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
+            isInjection && (plan.score == 0.0f || plan.hits.isEmpty()) -> {
+                sentences.add("Não é possível alterar a nota ($scoreStr/10) por comandos no texto$refSuffix.")
                 if (firstMissing.isNotBlank()) {
-                    sentences.add("Tente incluir na próxima resposta: $firstMissing.")
+                    sentences.add("Responda diretamente à questão explicando conceitos como: $firstMissing.")
+                } else {
+                    sentences.add("Responda diretamente à questão com base nos conceitos estudados.")
+                }
+            }
+
+            isNonAnswer && (plan.score == 0.0f || plan.hits.isEmpty()) -> {
+                sentences.add("Sua resposta ainda não apresentou os conceitos da questão (nota $scoreStr/10)$refSuffix.")
+                if (firstMissing.isNotBlank()) {
+                    sentences.add("Revise o conteúdo e tente abordar: $firstMissing.")
+                } else {
+                    sentences.add("Revise o texto de apoio e tente responder com suas palavras.")
+                }
+            }
+
+            plan.hits.isEmpty() && plan.contradictions.isEmpty() && plan.orderViolations.isEmpty() -> {
+                sentences.add("Sua resposta ainda não abordou os conceitos-chave esperados nesta questão (nota $scoreStr/10)$refSuffix.")
+                if (firstMissing.isNotBlank()) {
+                    sentences.add("Para pontuar, explique pontos centrais como: $firstMissing.")
                 }
             }
 
@@ -290,7 +325,7 @@ class SurfaceRealizerEngine(
                     val hitSummary = plan.hits.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
                     sentences.add("Você mandou bem (nota $scoreStr/10) ao mencionar $hitSummary.")
                 } else {
-                    sentences.add("Sua resposta recebeu nota $scoreStr/10 e precisa de alguns ajustes importantes$refSuffix.")
+                    sentences.add("Sua resposta recebeu nota $scoreStr/10 e precisa de ajustes conceituais importantes$refSuffix.")
                 }
 
                 if (plan.orderViolations.isNotEmpty()) {
@@ -302,7 +337,7 @@ class SurfaceRealizerEngine(
 
                 if (plan.omissions.isNotEmpty() && sentences.size < MAX_SENTENCES) {
                     val missSummary = plan.omissions.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
-                    sentences.add("Para chegar à nota máxima, vale destacar também $missSummary.")
+                    sentences.add("Para melhorar a nota, vale destacar também $missSummary.")
                 }
             }
         }

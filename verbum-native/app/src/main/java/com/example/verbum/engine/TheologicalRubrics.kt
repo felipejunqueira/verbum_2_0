@@ -106,7 +106,7 @@ object TheologicalRubrics {
             listOf("457", "artaxerxes", "decreto", "restauracao", "jerusalem"),
             listOf("457 a.c", "inicio da profecia", "decreto para restaurar"),
             atomic = "A profecia das 2300 tardes e manhãs começou com o decreto de Artaxerxes em 457 a.C. para restaurar Jerusalém.",
-            order = listOf("Decreto_457aC", "Cruz_31dC", "Purificacao_1844")
+            order = listOf("Decreto_457aC", "Cruz_31dC", "Purificacao_Santuario_1844")
         ),
         c(
             "principio_dia_ano", "Princípio Profético Dia-Ano (Ez 4:6, Nm 14:34)",

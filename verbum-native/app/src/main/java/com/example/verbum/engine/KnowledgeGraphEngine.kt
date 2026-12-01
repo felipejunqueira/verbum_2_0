@@ -351,7 +351,7 @@ class KnowledgeGraphEngine(
                 GraphNode(7, "Reino_Eterno_Deus", "CONCEITO", listOf("reino de deus", "reino eterno", "reino de cristo", "segunda vinda")),
                 GraphNode(8, "Decreto_457aC", "MARCO", listOf("457", "457 ac", "artaxerxes", "decreto de 457")),
                 GraphNode(9, "Cruz_31dC", "MARCO", listOf("31 dc", "cruz", "crucificacao", "morte de cristo", "70 semanas")),
-                GraphNode(10, "Purificacao_1844", "MARCO", listOf("1844", "juizo investigativo", "purificacao do santuario", "2300 tardes e manhas")),
+                GraphNode(10, "Purificacao_Santuario_1844", "MARCO", listOf("1844", "juizo investigativo", "purificacao do santuario", "2300 tardes e manhas")),
                 GraphNode(11, "Sabado", "MANDAMENTO", listOf("sabado", "sábado", "setimo dia", "quarto mandamento", "memorial da criacao")),
                 GraphNode(12, "Diluvio", "EVENTO", listOf("diluvio", "dilúvio", "arca", "noe", "noé", "arco-iris", "arco iris"))
             )
