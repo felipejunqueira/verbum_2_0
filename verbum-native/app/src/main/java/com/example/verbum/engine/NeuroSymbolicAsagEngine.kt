@@ -62,10 +62,10 @@ class NeuroSymbolicAsagEngine(
         const val DEFAULT_CONTRADICTION_THRESHOLD = 0.72f
         const val DEFAULT_CONTRADICTION_VETO = 0.50f
         const val DEFAULT_CONTRADICTION_PENALTY = 0.50f
-        private const val LONG_RUNON_WORD_THRESHOLD = 12
+        private const val LONG_RUNON_WORD_THRESHOLD = 14
         private const val SLIDING_WINDOW_WORDS = 11
         private const val SLIDING_WINDOW_STRIDE = 5
-        private const val MAX_CLAUSE_UNITS = 12
+        private const val MAX_CLAUSE_UNITS = 8
 
         private val PUNCTUATION_CLAUSE_REGEX = Regex(
             "[.?!;\\n]+|,\\s+(?=(?:e|mas|por[eé]m|depois|j[aá]|enquanto|o |a |os |as ))"
@@ -173,7 +173,7 @@ class NeuroSymbolicAsagEngine(
             for (part in punctParts) {
                 subParts.add(part)
                 val words = part.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
-                if (words.size > LONG_RUNON_WORD_THRESHOLD) {
+                if (punctParts.size <= 1 && words.size > LONG_RUNON_WORD_THRESHOLD) {
                     val conjParts = part
                         .split(MOBILE_CONJUNCTION_SPLIT_REGEX)
                         .map { it.trim() }

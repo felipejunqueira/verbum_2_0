@@ -155,7 +155,8 @@ class VerbumEvaluationPipeline(
             nliActive = stage1.nliActive,
             isNeuralFeedback = realization.isNeural,
             bestOfNVerified = realization.bestOfNVerified,
-            llmName = gemmaProvider?.providerName
+            llmName = gemmaProvider?.providerName,
+            scoringSource = plan.scoringSource
         )
 
         return EvaluationResult(
@@ -203,14 +204,15 @@ class VerbumEvaluationPipeline(
         nliActive: Boolean,
         isNeuralFeedback: Boolean,
         bestOfNVerified: Boolean,
-        llmName: String?
+        llmName: String?,
+        scoringSource: String = ""
     ): String = when {
         nliActive && isNeuralFeedback && bestOfNVerified ->
             "Cross-Encoder NLI + Grafo + Best-of-N Verificado"
         nliActive && isNeuralFeedback ->
             "Cross-Encoder NLI + Grafo + ${llmName ?: "Mini-LLM"}"
         nliActive ->
-            "Cross-Encoder NLI (ONNX FP16) + Grafo"
+            scoringSource.ifBlank { "Cross-Encoder NLI + Grafo" }
         isNeuralFeedback ->
             llmName ?: "Grafo + Mini-LLM On-Device"
         else ->

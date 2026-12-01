@@ -408,9 +408,9 @@ object ModelFileManager {
         modelNames: List<String> = SUPPORTED_MODEL_NAMES,
         allowWildcard: Boolean = true
     ): String? {
-        for (dir in directories) {
-            if (!dir.exists() || !dir.isDirectory) continue
-            for (name in modelNames) {
+        for (name in modelNames) {
+            for (dir in directories) {
+                if (!dir.exists() || !dir.isDirectory) continue
                 val candidate = File(dir, name)
                 if (candidate.exists() && candidate.isFile && candidate.canRead() && candidate.length() > 0) {
                     return candidate.absolutePath

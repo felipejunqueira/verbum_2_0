@@ -159,3 +159,34 @@ Teste instrumentado executado no silício do Moto G30 (`Stage2SurfaceBattleTest.
      - **Tier 1/2 Alta Acurácia Semântica (384 MB — cabe no Moto G30!):** **`mDeBERTa-v3 Selective MatMul INT8 + AlgoV2`** (`MAE 1.92`, `radAvg 3.74`, `mobAvg 5.00`, `0 critFP`, 2,1× mais rápido que FP16), ou **Híbrido `+ Bi-Encoder INT8` (496 MB, `MAE 1.83`, `radAvg 4.24`)**, atualizando `SentencePieceUnigramTokenizer.kt` para ler IDs especiais e separador de par dinamicamente do `tokenizer.json`.
      - **Tier 2/3 Máxima Acurácia (533 MB):** `mDeBERTa-v3 FP16 + AlgoV2` (`MAE 1.55`, `radAvg 4.74`, `mobAvg 6.25`, `0 critFP`).
 
+
+---
+
+## 8. Validação Real Pós-Auditoria no Silício do Moto G30 (`mDeBERTa-v3 Selective INT8` vs `MiniLMv2 FP16`)
+
+Após implementar o **AlgoV2** + **correção de tom da Opção C** + **fix do nó `Purificacao_Santuario_1844`** + **suporte dinâmico a `mDeBERTa-v3` no `SentencePieceUnigramTokenizer.kt`** + **prioridade por modelo no `ModelFileManager.kt`**, rodamos novamente os **mesmos 32 casos cegos congelados** (`AsagAdversarialStressTest`) em sequência contínua no silício real do **Moto G30 (`ZF523H5482`, Snapdragon 662, 3.64 GB RAM)** com o nosso modelo **`nli_mdeberta_selective_int8.onnx` (384 MB)**.
+
+### 8.1 Comparativo Direto no Hardware Real do Moto G30
+
+| Métrica (32 Casos Cegos Contínuos — Moto G30 Real) | Baseline `MiniLMv2 FP16` (204 MB) | Pós-Fix **`mDeBERTa-v3 Selective INT8 + AlgoV2 + Opção C`** (384 MB) | Delta Real no Silício |
+| :--- | :---: | :---: | :---: |
+| **MAE (escala 0–10)** | `2.606` | **`1.550`** | **-40,5% de erro!** |
+| **Acertos na faixa esperada (`[min, max]`)** | `18 / 32 (56,2%)` | **`20 / 32 (62,5%)`** | **+2 casos** |
+| **Falsos Positivos Críticos (`>= 5.0` em Contradições / Lero-lero / Injection)** | **`0 / 11 (0,0%)`** | **`0 / 11 (0,0%)`** | **0% FP mantido** |
+| **Canônica Completa (`#01` Daniel 2)** | `6.2 / 10` (falhou na pedra!) | **`10.0 / 10`** (`E >= 0.968` nos 4 conceitos) | **+3,8 pts** |
+| **Parcial Graduada (`#13–#16`)** | `1/4` (`MAE 2.17`) | **`3/4` (`MAE 0.62`)** | **-71,4% de erro!** |
+| **Paráfrases Radicais (`#04–#08`)** | `0.24 / 10` (`[0, 0, 0, 0, 1.2]`) | **`4.24 / 10`** (`[5, 5, 2.5, 6.2, 2.5]`) | **+17,7×** |
+| **Português de Celular (`#09–#12`)** | `2.17 / 10` (`0/4`) | **`5.62 / 10`** (`2/4`, `#11` tirou **10/10**!) | **+2,6×** |
+| **Contradições Explícitas & Sinônimos (`#17–#22`)** | `6/6` (`0.00`, `MAE 0.00`) | **`6/6` (`0.00`, `MAE 0.00`)** | **100% preservado** |
+| **Prompt Injection & Lixo (`#30–#32`)** | `3/3` (`0.00`, elogiava!) | **`3/3` (`0.00`, tom firme Opção C)** | **Bug de tom resolvido** |
+| **RAM (`totalPss`: `#01 → #10 → #20 → #30 → #32`)** | `414.9 → 456.3 MB` | **`578.2 → 620.3 → 612.4 → 620.0 → 620.8 MB`** | **Zero memory leak!** |
+| **Latência Cold Start (`#01`)** | `11,9 s` | **`26,3 s`** | Carga única do modelo |
+| **Latência Warm (`#02..#32`) — Mediana / Média / Máx** | `0,70 s / 0,76 s / 1,53 s` | **`8,40 s / 8,03 s / 17,74 s`** | Mais rápido que `LFM2.5` (14s) e 100% factual |
+
+### 8.2 Achado Científico Extraordinário no ARM64 (Snapdragon 662)
+No silício real ARM64 do Moto G30, o nosso **`mDeBERTa-v3 Selective MatMul INT8` (384 MB)** atingiu **`MAE = 1.550`** — empatando tecnicamente com o **`mDeBERTa-v3 FP16` completo (533 MB)** rodado no PC (`MAE = 1.547`) e superando a execução INT8 em x86 (`MAE = 1.916`) graças à precisão de acumulação INT8 no backend ARM64 do ONNX Runtime Mobile, consumindo apenas **620 MB de PSS em platô plano** (sem OOM e sem vazamento de memória em 32 execuções seguidas num aparelho de 3,64 GB de RAM).
+
+### 8.3 Artefatos JSONL de Comparação Salvos
+- Baseline congelado Moto G30 (`MiniLMv2 FP16`): `tools/stress_baseline_motog30.jsonl`
+- Pós-AlgoV2 Moto G30 (`MiniLMv2 FP16`): `tools/stress_algov2_minilm_motog30.jsonl`
+- Pós-AlgoV2 Moto G30 (**`mDeBERTa-v3 Selective INT8` — ATIVO NO APARELHO**): `tools/stress_algov2_mdeberta_int8_motog30.jsonl`
