@@ -496,30 +496,94 @@ class KnowledgeGraphEngine(
     }
 
     /**
-     * Busca lexical FTS5 BM25 sobre `passagens_fts` quando `conhecimento.db` está disponível no Android.
+     * Busca lexical BM25 sobre `passagens_fts` (SQLite FTS5 quando suportado pelo aparelho)
+     * com fallback transparente para busca lexical BM25 em memória sobre `passages`
+     * quando o SQLite do Android não compila FTS5 (ex.: Android 11) ou em grafos em memória.
      */
     fun searchPassagesFts(query: String, limit: Int = 5): List<GraphPassage> {
-        val file = dbFile ?: return emptyList()
-        if (!file.exists()) return emptyList()
-        val safeTerms = AsagTextUtils.tokenize(query).filter { it.length >= 3 }.take(6)
+        if (limit <= 0) return emptyList()
+        val safeTerms = AsagTextUtils.tokenize(query)
+            .filter { it.length >= 3 }
+            .distinct()
+            .take(6)
         if (safeTerms.isEmpty()) return emptyList()
-        val ftsQuery = safeTerms.joinToString(" OR ")
-        return runCatching {
-            val results = mutableListOf<GraphPassage>()
-            SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-                db.rawQuery(
-                    "SELECT p.id, p.referencia, p.texto FROM passagens_fts f " +
-                        "JOIN passagens p ON p.id = f.rowid " +
-                        "WHERE passagens_fts MATCH ? ORDER BY bm25(passagens_fts) LIMIT ?",
-                    arrayOf(ftsQuery, limit.toString())
-                ).use { cursor ->
-                    while (cursor.moveToNext()) {
-                        results.add(GraphPassage(cursor.getInt(0), cursor.getString(1), cursor.getString(2)))
+
+        val file = dbFile
+        if (file != null && file.exists()) {
+            val ftsQuery = safeTerms.joinToString(" OR ")
+            val sqliteResults = runCatching {
+                val results = mutableListOf<GraphPassage>()
+                SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                    db.rawQuery(
+                        "SELECT p.id, p.referencia, p.texto FROM passagens_fts f " +
+                            "JOIN passagens p ON p.id = f.rowid " +
+                            "WHERE passagens_fts MATCH ? ORDER BY bm25(passagens_fts) LIMIT ?",
+                        arrayOf(ftsQuery, limit.toString())
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            results.add(GraphPassage(cursor.getInt(0), cursor.getString(1), cursor.getString(2)))
+                        }
                     }
                 }
+                results
+            }.getOrNull()
+            if (!sqliteResults.isNullOrEmpty()) {
+                return sqliteResults
             }
-            results
-        }.getOrElse { emptyList() }
+        }
+
+        return searchPassagesInMemory(safeTerms, limit)
+    }
+
+    private fun searchPassagesInMemory(safeTerms: List<String>, limit: Int): List<GraphPassage> {
+        if (passages.isEmpty() || safeTerms.isEmpty() || limit <= 0) return emptyList()
+
+        val corpus = passages.values.map { passage ->
+            val refTokens = AsagTextUtils.tokenize(passage.reference)
+            val textTokens = AsagTextUtils.tokenize(passage.text)
+            val tf = HashMap<String, Int>()
+            for (t in refTokens) tf[t] = (tf[t] ?: 0) + 2 // leve bônus para correspondência na referência
+            for (t in textTokens) tf[t] = (tf[t] ?: 0) + 1
+            Triple(passage, tf, (refTokens.size * 2 + textTokens.size).coerceAtLeast(1))
+        }
+
+        val totalDocs = corpus.size.toDouble()
+        val avgDocLen = corpus.sumOf { it.third }.toDouble() / totalDocs
+        val k1 = 1.2
+        val b = 0.75
+
+        val docFreq = safeTerms.associateWith { term ->
+            corpus.count { (_, tf, _) -> (tf[term] ?: 0) > 0 }
+        }
+
+        data class ScoredPassage(val passage: GraphPassage, val matchedTerms: Int, val score: Double)
+
+        val scored = ArrayList<ScoredPassage>()
+        for ((passage, tf, docLen) in corpus) {
+            var matchedTerms = 0
+            var bm25 = 0.0
+            for (term in safeTerms) {
+                val freq = tf[term] ?: 0
+                if (freq <= 0) continue
+                matchedTerms++
+                val df = docFreq[term] ?: 0
+                val idf = kotlin.math.ln(1.0 + (totalDocs - df + 0.5) / (df + 0.5))
+                val denom = freq + k1 * (1.0 - b + b * (docLen / avgDocLen))
+                bm25 += idf * ((freq * (k1 + 1.0)) / denom)
+            }
+            if (matchedTerms > 0) {
+                scored.add(ScoredPassage(passage, matchedTerms, bm25))
+            }
+        }
+
+        return scored
+            .sortedWith(
+                compareByDescending<ScoredPassage> { it.matchedTerms }
+                    .thenByDescending { it.score }
+                    .thenBy { it.passage.id }
+            )
+            .take(limit)
+            .map { it.passage }
     }
 
     companion object {

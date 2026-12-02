@@ -460,4 +460,24 @@ class AsagAlgoV2AndGraphIntegrityTest {
             query.subgraphEdges.none { it.contains("Efeso") || it.contains("Esmirna") }
         )
     }
+
+    @Test
+    fun `searchPassagesFts falls back seamlessly to accent-normalized in-memory BM25 without SQLite FTS5`() {
+        val fallbackGraph = SemeadorDomainPack.createFallbackGraph()
+
+        val hits = fallbackGraph.searchPassagesFts("semeador semente", limit = 10)
+        assertEquals(1, hits.size)
+        assertEquals("Mateus 13:3-23", hits.single().reference)
+
+        val accentedHits = fallbackGraph.searchPassagesFts("infrutifera tribulacao", limit = 5)
+        assertEquals(1, accentedHits.size)
+        assertEquals("Mateus 13:3-23", accentedHits.single().reference)
+
+        val refHits = fallbackGraph.searchPassagesFts("Mateus", limit = 5)
+        assertEquals(1, refHits.size)
+        assertEquals("Mateus 13:3-23", refHits.single().reference)
+
+        val offDomainHits = fallbackGraph.searchPassagesFts("babilonia nabucodonosor esmirna", limit = 5)
+        assertTrue("Consultas fora do domínio Semeador devem retornar lista vazia", offDomainHits.isEmpty())
+    }
 }
