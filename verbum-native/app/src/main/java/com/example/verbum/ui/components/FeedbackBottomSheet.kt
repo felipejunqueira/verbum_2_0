@@ -131,10 +131,11 @@ fun FeedbackBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (evaluationResult != null) {
-                    DiscursiveEvaluationBody(result = evaluationResult, primaryColor = style.primaryColor)
-                    if (isXRayMode) {
-                        XRayNeuroSymbolicCard(result = evaluationResult)
-                    }
+                    DiscursiveEvaluationBody(
+                        result = evaluationResult,
+                        primaryColor = style.primaryColor,
+                        isXRayMode = isXRayMode
+                    )
                 } else {
                     if (!isCorrect && correctAnswerText != null) {
                         Text("Resposta correta:", color = style.primaryColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -210,7 +211,11 @@ private fun resolveVisualStyle(isCorrect: Boolean, result: EvaluationResult?): S
 }
 
 @Composable
-private fun DiscursiveEvaluationBody(result: EvaluationResult, primaryColor: Color) {
+private fun DiscursiveEvaluationBody(
+    result: EvaluationResult,
+    primaryColor: Color,
+    isXRayMode: Boolean = false
+) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -244,6 +249,10 @@ private fun DiscursiveEvaluationBody(result: EvaluationResult, primaryColor: Col
         )
     }
 
+    if (isXRayMode) {
+        XRayNeuroSymbolicCard(result = result)
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.88f), RoundedCornerShape(14.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -275,9 +284,16 @@ private fun DiscursiveEvaluationBody(result: EvaluationResult, primaryColor: Col
             issues.forEach { Text("• $it", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DuoRedDark) }
         }
 
-        if (result.missingConcepts.isNotEmpty()) {
+        val contradictedIds = result.propositionEvaluations
+            .filter { it.verdict == PropositionVerdict.CONTRADICTION }
+            .map { it.proposition.id }
+            .toSet()
+        val pureMissing = result.missingConcepts.filterNot { concept ->
+            concept.id in contradictedIds || concept.label in result.detectedNegations
+        }
+        if (pureMissing.isNotEmpty()) {
             Text("💡 Faltou abordar", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFB57000))
-            result.missingConcepts.forEach { Text("• ${it.label}", fontSize = 12.sp, color = Color(0xFF7A4B00)) }
+            pureMissing.forEach { Text("• ${it.label}", fontSize = 12.sp, color = Color(0xFF7A4B00)) }
         }
 
         if (result.graphBridges.isNotEmpty()) {

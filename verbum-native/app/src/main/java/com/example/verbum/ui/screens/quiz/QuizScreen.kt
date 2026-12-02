@@ -131,7 +131,7 @@ fun QuizScreen(
                         fontWeight = FontWeight.Black,
                         fontSize = 20.sp,
                         lineHeight = 26.sp,
-                        color = Color(0xFF2C2C2C)
+                        color = MaterialTheme.colorScheme.onBackground
                     )
 
                     when (currentQuestion) {
@@ -274,9 +274,9 @@ private fun NliWarmupStatusPill(warmupState: NliWarmupState) {
         )
         NliWarmupState.READY -> WarmupPillStyle(
             label = "🟢 NLI Pronto (Offline)",
-            bgColor = DuoGreenLight.copy(alpha = 0.55f),
-            borderColor = DuoGreen.copy(alpha = 0.45f),
-            textColor = DuoGreenDark
+            bgColor = Color(0xFFDCFCE7),
+            borderColor = DuoGreen,
+            textColor = Color(0xFF14532D)
         )
         NliWarmupState.UNAVAILABLE -> WarmupPillStyle(
             label = "⚪ Modo Simbólico (Offline)",

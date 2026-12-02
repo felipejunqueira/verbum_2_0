@@ -510,7 +510,7 @@ class NeuroSymbolicAsagEngine(
                 probs.entailment >= entailmentThreshold &&
                 probs.entailment > probs.contradiction &&
                 probs.contradiction < DEFAULT_CONTRADICTION_VETO
-            val effectiveSymbolicNeg = explicitRubricNeg || (w3SymbolicNeg && !propHasCanonicalNeg && !nliStrongEntailment)
+            val effectiveSymbolicNeg = explicitRubricNeg || (!nliUsed && w3SymbolicNeg && !propHasCanonicalNeg && !nliStrongEntailment)
 
             val evaluation = when {
                 propOrderErrors.isNotEmpty() -> {
