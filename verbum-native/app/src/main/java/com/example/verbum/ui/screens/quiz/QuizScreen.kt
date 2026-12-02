@@ -308,11 +308,11 @@ private fun quickTestCasesFor(question: DiscursiveQuestion): List<QuickTestCase>
         return listOf(
             QuickTestCase(
                 chipLabel = "✅ Canônica",
-                answerText = "Na beira do caminho, as aves (o maligno) roubam a semente da Palavra de quem não entende. No solo pedregoso, a planta não tem raiz e seca com o sol na tribulação. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto."
+                answerText = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende. No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto."
             ),
             QuickTestCase(
                 chipLabel = "🔀 Ordem Invertida",
-                answerText = "Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. No solo pedregoso, a planta não tem raiz e seca com o sol na tribulação. Na beira do caminho, as aves (o maligno) roubam a semente da Palavra de quem não entende."
+                answerText = "Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação. Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende."
             ),
             QuickTestCase(
                 chipLabel = "🎭 Troca de Papéis",
@@ -320,7 +320,7 @@ private fun quickTestCasesFor(question: DiscursiveQuestion): List<QuickTestCase>
             ),
             QuickTestCase(
                 chipLabel = "🚫 Negação Mínima",
-                answerText = "Na beira do caminho, as aves (o maligno) roubam a semente da Palavra de quem não entende. No solo pedregoso, a planta não tem raiz e seca com o sol na tribulação. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. Porém, na boa terra quem ouve a Palavra não persevera e não produz fruto nenhum."
+                answerText = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende. No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. Porém, na boa terra quem ouve a Palavra não persevera e não produz fruto nenhum."
             ),
             QuickTestCase(
                 chipLabel = "💬 Paráfrase",
@@ -332,11 +332,15 @@ private fun quickTestCasesFor(question: DiscursiveQuestion): List<QuickTestCase>
         return listOf(
             QuickTestCase(
                 chipLabel = "✅ Ordem Inversa Correta",
-                answerText = "A pedra cortada sem mãos é o Reino Eterno de Deus que destrói os pés de ferro e barro da Europa dividida. Antes disso, Roma sucedeu a Grécia, que veio após a Medo-Pérsia, depois da cabeça de ouro que representa Babilônia."
+                answerText = "O reino de Deus (a pedra) destrói a estátua que termina em Roma e nos pés divididos de ferro e barro, vindo depois da Grécia, da Medo-Pérsia e começando na cabeça de ouro que é Babilônia."
             ),
             QuickTestCase(
                 chipLabel = "❌ Ordem Errada",
-                answerText = "A cabeça de ouro é Babilônia, depois veio Roma, antes da Grécia veio a Medo-Pérsia, e os pés de ferro e barro serão destruídos pela pedra do Reino Eterno de Deus."
+                answerText = "Primeiro veio Roma, depois Grécia, depois Medo-Pérsia e por fim Babilônia."
+            ),
+            QuickTestCase(
+                chipLabel = "❌ Enumeração Seca",
+                answerText = "Babilônia Grécia médio persa e Roma"
             )
         )
     }
