@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.verbum.VerbumApp
 import com.example.verbum.data.ChatMentorRepository
 import com.example.verbum.data.UserProgressRepository
+import com.example.verbum.domain.ActiveDomainPack
 import com.example.verbum.engine.DeviceMemoryProfile
 import com.example.verbum.engine.HybridAiEngine
 import com.example.verbum.engine.LiteRtModelSpec
@@ -37,6 +38,9 @@ class PerfilViewModel(
 
     val graphEdgeCount: Int
         get() = aiEngine.pipeline.knowledgeGraph.edgeCount
+
+    val activeDomainName: String
+        get() = ActiveDomainPack.current.displayName
 
     fun getBadges(): List<Badge> = progressRepository.getBadges()
 

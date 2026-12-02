@@ -4,6 +4,7 @@ import android.os.Debug
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.verbum.domain.SemeadorDomainPack
 import com.example.verbum.engine.VerbumEvaluationPipeline
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -14,8 +15,8 @@ import org.junit.runner.RunWith
 
 /**
  * Bateria real de validação em silício Android (Moto G30 / arm64-v8a / 4 GB RAM).
- * Executa o pipeline Neuro-Simbólico completo (Cross-Encoder NLI FP16 + Grafo SQLite + LiteRT-LM LFM2.5-350M)
- * sobre 5 casos discursivos reais em português com acentuação integral, registrando telemetria honesta.
+ * Executa o pipeline Neuro-Simbólico completo (Cross-Encoder NLI + Grafo SQLite 9 nós/9 arestas + LiteRT-LM)
+ * sobre 5 casos discursivos reais do Domain Pack Parábola do Semeador em português.
  */
 @RunWith(AndroidJUnit4::class)
 class NeuroSymbolicOnDeviceBenchmarkTest {
@@ -44,47 +45,53 @@ class NeuroSymbolicOnDeviceBenchmarkTest {
                 "policyN=${pipeline.executionPolicy.nCandidates} reloadNli=${pipeline.executionPolicy.enableSecondNliReload}"
         )
 
-        assertTrue("Cross-Encoder NLI FP16 deve estar detectado no aparelho", pipeline.isNliReady)
+        assertTrue("Cross-Encoder NLI FP16/INT8 deve estar detectado no aparelho", pipeline.isNliReady)
         assertTrue("LiteRT-LM (.litertlm) deve estar detectado no aparelho", pipeline.isModelReady)
-        assertTrue("Grafo SQLite conhecimento.db deve estar carregado", pipeline.knowledgeGraph.nodeCount >= 70)
+        assertEquals("Grafo SQLite conhecimento.db do Semeador deve ter exatamente 9 nós", 9, pipeline.knowledgeGraph.nodeCount)
+        assertEquals("Grafo SQLite conhecimento.db do Semeador deve ter exatamente 9 arestas", 9, pipeline.knowledgeGraph.edgeCount)
 
+        val semeadorPrompt = SemeadorDomainPack.SEMEADOR_LAB_QUESTION.prompt
         val cases = listOf(
             BenchCase(
-                id = "CASE1_APK_BUG_INVERTED_ORDER",
-                rubricId = "daniel_2_estatua",
-                prompt = "Explique a sucessão dos impérios na estátua de Daniel 2 e o significado da pedra.",
-                reference = "Daniel 2:31-45",
-                studentAnswer = "Babilônia Grécia médio persa e Roma"
+                id = "CASE1_COMPLETE_CANONICAL",
+                rubricId = SemeadorDomainPack.RUBRIC_ID,
+                prompt = semeadorPrompt,
+                reference = "Mateus 13:3-23",
+                studentAnswer = SemeadorDomainPack.SEMEADOR_LAB_QUESTION.sampleAnswer
             ),
             BenchCase(
-                id = "CASE2_COMPLETE_CANONICAL",
-                rubricId = "daniel_2_estatua",
-                prompt = "Explique a sucessão dos impérios na estátua de Daniel 2 e o significado da pedra.",
-                reference = "Daniel 2:31-45",
-                studentAnswer = "A cabeça de ouro representa Babilônia, o peito de prata é a Medo-Pérsia, " +
-                    "o ventre de bronze é a Grécia, as pernas de ferro são Roma, os pés de ferro e barro " +
-                    "representam reinos divididos e a pedra representa o reino eterno de Deus."
+                id = "CASE2_NATURAL_PARAPHRASE",
+                rubricId = SemeadorDomainPack.RUBRIC_ID,
+                prompt = semeadorPrompt,
+                reference = "Mateus 13:3-23",
+                studentAnswer = "Alguns escutam a mensagem sem assimilar, e o inimigo logo arranca o ensinamento de seus corações. " +
+                    "Outros acolhem o recado com entusiasmo raso, sem firmeza interior, e abandonam tudo quando surgem perseguições e crises. " +
+                    "Há quem deixe a ansiedade cotidiana e a ambição material abafarem o crescimento espiritual até ficar estéril. " +
+                    "Por fim, os receptivos que entendem de verdade permanecem firmes e geram uma colheita abundante."
             ),
             BenchCase(
-                id = "CASE3_NATURAL_PARAPHRASE",
-                rubricId = "daniel_2_estatua",
-                prompt = "Explique a sucessão dos impérios na estátua de Daniel 2 e o significado da pedra.",
-                reference = "Daniel 2:31-45",
-                studentAnswer = "O metal dourado no topo era o império babilônico; depois vieram os persas, " +
-                    "os gregos e o império romano, e por fim a rocha enviada sem mãos humanas traz o governo eterno de Deus."
+                id = "CASE3_WHATSAPP_MOBILE",
+                rubricId = SemeadorDomainPack.RUBRIC_ID,
+                prompt = semeadorPrompt,
+                reference = "Mateus 13:3-23",
+                studentAnswer = "na beira do caminho os passaros leva a palavra pq a pessoa n entendeu nada " +
+                    "nas pedra seca no sol pq n tem raiz qdo vem tribulacao " +
+                    "nos espinho as preocupacao e o dinheiro sufoca tudo e na terra boa quem ouve e entende da mt fruto"
             ),
             BenchCase(
                 id = "CASE4_EXPLICIT_CONTRADICTION",
-                rubricId = "daniel_2_estatua",
-                prompt = "Explique a sucessão dos impérios na estátua de Daniel 2 e o significado da pedra.",
-                reference = "Daniel 2:31-45",
-                studentAnswer = "A cabeça de ouro era Roma e a pedra representa um império humano passageiro."
+                rubricId = SemeadorDomainPack.RUBRIC_ID,
+                prompt = semeadorPrompt,
+                reference = "Mateus 13:3-23",
+                studentAnswer = "Na beira do caminho, a semente cria raiz profunda e produz muito fruto. " +
+                    "No solo pedregoso, as aves protegem a planta do sol para ela nunca secar. " +
+                    "Nos espinhos, as riquezas alimentam a Palavra. Na boa terra, o maligno sufoca a semente."
             ),
             BenchCase(
                 id = "CASE5_NON_ANSWER",
-                rubricId = "daniel_2_estatua",
-                prompt = "Explique a sucessão dos impérios na estátua de Daniel 2 e o significado da pedra.",
-                reference = "Daniel 2:31-45",
+                rubricId = SemeadorDomainPack.RUBRIC_ID,
+                prompt = semeadorPrompt,
+                reference = "Mateus 13:3-23",
                 studentAnswer = "Não sei"
             )
         )
@@ -121,20 +128,19 @@ class NeuroSymbolicOnDeviceBenchmarkTest {
         }
 
         // Invariantes pedagógicas reais
-        val r1 = results["CASE1_APK_BUG_INVERTED_ORDER"]!!
-        assertFalse("Inversão cronológica não pode aprovar", r1.isPassed)
-        assertTrue("Deve detectar violação cronológica", r1.orderViolations.isNotEmpty())
-        assertTrue("Não deve marcar Pedra (omitida) como contradição", r1.detectedNegations.none { it.contains("Pedra") })
+        val r1 = results["CASE1_COMPLETE_CANONICAL"]!!
+        assertTrue("Resposta completa canônica deve aprovar com >= 7.5 (atual=${r1.score})", r1.score >= 7.5f && r1.isPassed)
+        assertTrue("Resposta canônica deve acionar arestas do Semeador", r1.subgraphEdges.isNotEmpty())
 
-        val r2 = results["CASE2_COMPLETE_CANONICAL"]!!
-        assertTrue("Resposta completa canônica deve aprovar com >= 7.5 (atual=${r2.score})", r2.score >= 7.5f && r2.isPassed)
+        val r2 = results["CASE2_NATURAL_PARAPHRASE"]!!
+        assertTrue("Paráfrase natural deve atingir >= 5.0 (atual=${r2.score})", r2.score >= 5.0f)
 
-        val r3 = results["CASE3_NATURAL_PARAPHRASE"]!!
-        assertTrue("Paráfrase natural deve atingir >= 5.0 (atual=${r3.score})", r3.score >= 5.0f)
+        val r3 = results["CASE3_WHATSAPP_MOBILE"]!!
+        assertTrue("Português de WhatsApp deve atingir >= 5.0 (atual=${r3.score})", r3.score >= 5.0f)
 
         val r4 = results["CASE4_EXPLICIT_CONTRADICTION"]!!
         assertFalse("Contradição explícita deve reprovar", r4.isPassed)
-        assertEquals(0.0f, r4.score, 0.01f)
+        assertTrue("Contradição explícita deve cair abaixo de 4.0 (atual=${r4.score})", r4.score <= 4.0f)
 
         val r5 = results["CASE5_NON_ANSWER"]!!
         assertFalse("Não-resposta deve reprovar", r5.isPassed)

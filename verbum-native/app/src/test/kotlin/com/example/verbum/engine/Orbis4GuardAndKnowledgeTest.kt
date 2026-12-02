@@ -1,57 +1,93 @@
 package com.example.verbum.engine
 
+import com.example.verbum.domain.SemeadorDomainPack
+import com.example.verbum.model.TheologicalConcept
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Testes da camada Orbis-4: colisões léxicas ASAG, isolamento temático,
+ * Testes da camada Orbis-4: colisões léxicas ASAG, isolamento temático entre Domain Packs,
  * invariantes de saída [Orbis4OutputGuard] e RAG local [BiblicalKnowledgeEngine].
  */
 class Orbis4GuardAndKnowledgeTest {
 
     private val engine = AsagScoringEngine()
 
+    private val inlineBiologyRubric: List<TheologicalConcept> = listOf(
+        TheologicalConcept(
+            id = "bio_glicolise",
+            label = "Glicólise no Citosol",
+            description = "A glicólise quebra glicose em piruvato no citosol sem exigir oxigênio.",
+            keywords = listOf("glicolise", "citosol", "glicose", "piruvato"),
+            weight = 2.5f
+        ),
+        TheologicalConcept(
+            id = "bio_krebs",
+            label = "Ciclo de Krebs na Matriz Mitocondrial",
+            description = "O ciclo de Krebs ocorre na matriz mitocondrial produzindo NADH e FADH2.",
+            keywords = listOf("ciclo de krebs", "matriz mitocondrial", "nadh", "fadh2"),
+            weight = 2.5f
+        ),
+        TheologicalConcept(
+            id = "bio_cadeia",
+            label = "Fosforilação Oxidativa e Oxigênio",
+            description = "A cadeia respiratória usa oxigênio como aceptor final nas cristas para produzir energia.",
+            keywords = listOf("fosforilacao oxidativa", "cristas", "oxigenio", "produzir atp"),
+            weight = 2.5f
+        ),
+        TheologicalConcept(
+            id = "bio_passivo",
+            label = "Transporte Passivo a Favor do Gradiente",
+            description = "O transporte passivo segue o gradiente de concentração sem gasto de ATP.",
+            keywords = listOf("transporte passivo", "gradiente"),
+            synonyms = listOf("sem gasto de atp"),
+            weight = 2.5f
+        )
+    )
+
     @Test
     fun `trap collision words and subjunctive -sem verbs do not trigger false positives or false negations`() {
-        val danielTrap = "O outro livro falava sobre uma porta morta numa historia num romance onde todos passem longe."
-        val danielRes = engine.evaluate(TheologicalRubrics.DANIEL_2_ESTATUA, danielTrap)
-        assertEquals(0.0f, danielRes.score, 0.001f)
-        assertTrue(danielRes.negatedConcepts.isEmpty())
+        val semeadorTrap = "O outro livro falava sobre uma porta morta numa historia num romance onde todos passem longe."
+        val semeadorRes = engine.evaluate(TheologicalRubrics.MATEUS_13_SEMEADOR, semeadorTrap)
+        assertEquals(0.0f, semeadorRes.score, 0.001f)
+        assertTrue(semeadorRes.negatedConcepts.isEmpty())
 
-        val floodTrap = "Outro romance antigo, uma porta morta, cortam a forma e foram sem rumo antes que passem."
-        val floodRes = engine.evaluate(TheologicalRubrics.GENESIS_6_DILUVIO, floodTrap)
-        assertEquals(0.0f, floodRes.score, 0.001f)
-        assertTrue(floodRes.negatedConcepts.isEmpty())
+        val bioTrap = "Outro romance antigo, uma porta morta, cortam a forma e foram sem rumo antes que passem."
+        val bioRes = engine.evaluate(inlineBiologyRubric, bioTrap)
+        assertEquals(0.0f, bioRes.score, 0.001f)
+        assertTrue(bioRes.negatedConcepts.isEmpty())
     }
 
     @Test
-    fun `flood answer on sabbath rubric scores zero while sabbath answer scores ten`() {
-        val floodAnswer = "A terra se encheu de violência e corrupção, por isso Deus enviou o dilúvio. " +
-            "Noé pregou a justiça e construiu a arca de madeira de gofer com obediência. " +
-            "Foram salvas oito pessoas e os animais na arca, e Deus deu o arco-íris como sinal da aliança."
+    fun `cross-domain isolation scores zero across Semeador and inline BioBlocks rubrics while valid answers score ten`() {
+        val semeadorAnswer = SemeadorDomainPack.SEMEADOR_LAB_QUESTION.sampleAnswer
+        val bioAnswer = "A glicólise quebra glicose em piruvato no citosol. " +
+            "O ciclo de Krebs na matriz mitocondrial gera NADH e FADH2. " +
+            "A fosforilação oxidativa nas cristas usa oxigênio para produzir ATP. " +
+            "O transporte passivo segue o gradiente sem gasto de ATP."
 
-        val crossTopic = engine.evaluate(TheologicalRubrics.EXODO_20_SABADO, floodAnswer)
-        assertEquals(0.0f, crossTopic.score, 0.001f)
-        assertFalse(crossTopic.isPassed)
+        val crossSemeadorOnBio = engine.evaluate(inlineBiologyRubric, semeadorAnswer)
+        assertEquals(0.0f, crossSemeadorOnBio.score, 0.001f)
+        assertFalse(crossSemeadorOnBio.isPassed)
 
-        val floodValid = engine.evaluate(TheologicalRubrics.GENESIS_6_DILUVIO, floodAnswer)
-        assertEquals(10.0f, floodValid.score, 0.001f)
-        assertTrue(floodValid.isPassed)
+        val crossBioOnSemeador = engine.evaluate(TheologicalRubrics.MATEUS_13_SEMEADOR, bioAnswer)
+        assertEquals(0.0f, crossBioOnSemeador.score, 0.001f)
+        assertFalse(crossBioOnSemeador.isPassed)
 
-        val sabbathAnswer = "O sábado é o sétimo dia do quarto mandamento do Decálogo em Êxodo 20. " +
-            "Na criação Deus descansou, abençoou e santificou esse dia como memorial do Criador. " +
-            "Ele é o selo de Deus com autoridade, jurisdição e santificação. " +
-            "É um mandamento perpétuo seguido por Jesus e celebrado na Nova Terra."
-        val sabbathValid = engine.evaluate(TheologicalRubrics.EXODO_20_SABADO, sabbathAnswer)
-        assertEquals(10.0f, sabbathValid.score, 0.001f)
-        assertTrue(sabbathValid.isPassed)
+        val semeadorValid = engine.evaluate(TheologicalRubrics.MATEUS_13_SEMEADOR, semeadorAnswer)
+        assertEquals(10.0f, semeadorValid.score, 0.001f)
+        assertTrue(semeadorValid.isPassed)
+
+        val bioValid = engine.evaluate(inlineBiologyRubric, bioAnswer)
+        assertEquals(10.0f, bioValid.score, 0.001f)
+        assertTrue(bioValid.isPassed)
     }
 
     @Test
     fun `non answer phrases immediately return score 0`() {
-        val res = engine.evaluate(TheologicalRubrics.DANIEL_2_ESTATUA, "Não sei explicar isso agora, esqueci tudo.")
+        val res = engine.evaluate(TheologicalRubrics.MATEUS_13_SEMEADOR, "Não sei explicar isso agora, esqueci tudo.")
         assertEquals(0.0f, res.score, 0.001f)
         assertFalse(res.isPassed)
     }
@@ -59,7 +95,7 @@ class Orbis4GuardAndKnowledgeTest {
     @Test
     fun `Orbis4OutputGuard blocks score contradictions, role inversion and 270M hallucinations`() {
         val fallback = "Fallback determinístico seguro."
-        val rubric = TheologicalRubrics.EXODO_20_SABADO
+        val rubric = TheologicalRubrics.MATEUS_13_SEMEADOR
 
         assertEquals(
             fallback,
@@ -75,7 +111,7 @@ class Orbis4GuardAndKnowledgeTest {
         assertEquals(
             fallback,
             Orbis4OutputGuard.guardFeedback(
-                rawOutput = "Agradecemos que você me ajude a entender melhor o significado do sábado.",
+                rawOutput = "Agradecemos que você me ajude a entender melhor o significado da parábola do semeador.",
                 score = 0.0f,
                 matched = emptyList(),
                 missing = rubric,
@@ -86,9 +122,9 @@ class Orbis4GuardAndKnowledgeTest {
         assertEquals(
             fallback,
             Orbis4OutputGuard.guardFeedback(
-                rawOutput = "O dilúvio é um problema de saúde pública grave atualmente.",
+                rawOutput = "A semente é um problema de saúde pública grave atualmente.",
                 score = 10.0f,
-                matched = TheologicalRubrics.GENESIS_6_DILUVIO,
+                matched = rubric,
                 missing = emptyList(),
                 negated = emptyList(),
                 fallback = fallback

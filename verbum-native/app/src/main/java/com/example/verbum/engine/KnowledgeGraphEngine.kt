@@ -2,8 +2,10 @@ package com.example.verbum.engine
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import com.example.verbum.domain.ActiveDomainPack
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 
 /**
  * Nó do Grafo de Conhecimento (agnóstico de domínio: Bíblia no Verbum ou Metabólitos/Enzimas no BioBlocks).
@@ -521,7 +523,8 @@ class KnowledgeGraphEngine(
     }
 
     companion object {
-        private const val ASSET_DB_NAME = "conhecimento.db"
+        private const val DEFAULT_ASSET_DB_NAME = "conhecimento.db"
+        private const val HEX_CHARS = "0123456789abcdef"
 
         private val TEMPORAL_OR_CONTRASTIVE_CONNECTIVES_REGEX = Regex(
             "\\b(?:depois|apos|sucedeu|antes|precede|diferente|nao|comecando|termina|terminando|vindo|seguido|seguida|a\\s+partir|por\\s+fim)\\b"
@@ -533,17 +536,75 @@ class KnowledgeGraphEngine(
             return TEMPORAL_OR_CONTRASTIVE_CONNECTIVES_REGEX.containsMatchIn(norm)
         }
 
-        fun fromContext(context: Context): KnowledgeGraphEngine {
+        /**
+         * Carrega o banco SQLite do pacote ativo (`ActiveDomainPack.current.databaseAssetName`).
+         * Compara tamanho e SHA-256 contra sidecar `.sha256` para sobrescrever automaticamente
+         * qualquer cópia em cache em `filesDir/db/` quando o APK atualizar o domínio ou o grafo.
+         */
+        @JvmOverloads
+        fun fromContext(
+            context: Context,
+            assetName: String = ActiveDomainPack.current.databaseAssetName.ifBlank { DEFAULT_ASSET_DB_NAME }
+        ): KnowledgeGraphEngine {
             return runCatching {
                 val dbDir = File(context.filesDir, "db").apply { if (!exists()) mkdirs() }
-                val targetDb = File(dbDir, ASSET_DB_NAME)
-                val assetBytes = context.assets.open(ASSET_DB_NAME).use { it.readBytes() }
-                if (!targetDb.exists() || targetDb.length() != assetBytes.size.toLong()) {
-                    FileOutputStream(targetDb).use { output -> output.write(assetBytes) }
-                }
+                val targetDb = File(dbDir, assetName).also { parent -> parent.parentFile?.mkdirs() }
+                val assetBytes = context.assets.open(assetName).use { it.readBytes() }
+                ensureSyncedDatabaseFile(targetDb, assetBytes)
                 loadFromSqlite(targetDb)
             }.getOrElse {
-                createBuiltInCoreGraph()
+                ActiveDomainPack.current.createFallbackGraph()
+            }
+        }
+
+        private fun ensureSyncedDatabaseFile(targetDb: File, assetBytes: ByteArray) {
+            val parentDir = targetDb.parentFile ?: return
+            val shaFile = File(parentDir, "${targetDb.name}.sha256")
+            val assetSha256 = sha256Hex(assetBytes)
+            val cachedSha256 = if (shaFile.exists()) {
+                runCatching { shaFile.readText().trim() }.getOrNull()
+            } else {
+                null
+            }
+
+            val needsRefresh = !targetDb.exists() ||
+                targetDb.length() != assetBytes.size.toLong() ||
+                cachedSha256 != assetSha256
+
+            if (!needsRefresh) return
+
+            listOf("-wal", "-shm", "-journal").forEach { suffix ->
+                File(parentDir, "${targetDb.name}$suffix").takeIf { it.exists() }?.delete()
+            }
+
+            val tempDb = File(parentDir, "${targetDb.name}.tmp")
+            FileOutputStream(tempDb, false).use { output ->
+                output.write(assetBytes)
+                output.flush()
+                runCatching { output.fd.sync() }
+            }
+            if (targetDb.exists()) {
+                targetDb.delete()
+            }
+            if (!tempDb.renameTo(targetDb)) {
+                FileOutputStream(targetDb, false).use { output ->
+                    output.write(assetBytes)
+                    output.flush()
+                    runCatching { output.fd.sync() }
+                }
+                tempDb.delete()
+            }
+            shaFile.writeText(assetSha256)
+        }
+
+        private fun sha256Hex(bytes: ByteArray): String {
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            return buildString(digest.size * 2) {
+                for (b in digest) {
+                    val v = b.toInt() and 0xFF
+                    append(HEX_CHARS[v ushr 4])
+                    append(HEX_CHARS[v and 0x0F])
+                }
             }
         }
 

@@ -3,6 +3,7 @@ package com.example.verbum.engine
 import android.content.Context
 import android.os.Debug
 import android.util.Log
+import com.example.verbum.domain.ActiveDomainPack
 import com.example.verbum.model.EvaluationResult
 import com.example.verbum.model.EvaluationTimings
 import com.example.verbum.model.TheologicalConcept
@@ -28,7 +29,7 @@ class VerbumEvaluationPipeline(
     val asagEngine: AsagScoringEngine = AsagScoringEngine(),
     val gemmaProvider: OnDeviceInferenceProvider? = null,
     val nliEncoder: NliCrossEncoder? = null,
-    val knowledgeGraph: KnowledgeGraphEngine = KnowledgeGraphEngine.createBuiltInCoreGraph(),
+    val knowledgeGraph: KnowledgeGraphEngine = ActiveDomainPack.current.createFallbackGraph(),
     val memoryManager: NeuroSymbolicMemoryManager = NeuroSymbolicMemoryManager(
         onUnload = { engine ->
             when (engine) {

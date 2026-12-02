@@ -176,10 +176,15 @@ class AsagScoringEngine(
         val validTerms = (concept.keywords + concept.synonyms)
             .map { normalizeText(it) }
             .filter { it.isNotBlank() }
+        val canonicalSequences = extractCanonicalTokenSequences(concept)
 
         var matched = false
         for (sentence in sentences) {
-            val (termHit, termNegated, reason) = evaluateSentenceForConcept(sentence, validTerms)
+            val (termHit, termNegated, reason) = evaluateSentenceForConcept(
+                sentence = sentence,
+                validTerms = validTerms,
+                canonicalSequences = canonicalSequences
+            )
             if (termNegated) {
                 return ConceptOutcome(isMatched = false, isNegated = true, reason = reason)
             }
@@ -190,7 +195,8 @@ class AsagScoringEngine(
 
     private fun evaluateSentenceForConcept(
         sentence: SentenceData,
-        validTerms: List<String>
+        validTerms: List<String>,
+        canonicalSequences: List<List<String>>
     ): Triple<Boolean, Boolean, String> {
         var matched = false
         for (term in validTerms) {
@@ -202,7 +208,9 @@ class AsagScoringEngine(
                 for (i in sentence.tokens.indices) {
                     val token = sentence.tokens[i]
                     if (isWordMatch(token, targetWord)) {
-                        if (checkNegationWindow(sentence.tokens, i, i + 1)) {
+                        if (checkNegationWindow(sentence.tokens, i, i + 1) &&
+                            !isCanonicalNegationSpan(sentence.tokens, i, i + 1, canonicalSequences)
+                        ) {
                             return Triple(true, true, "Partícula de negação antes de '$token'")
                         }
                         matched = true
@@ -214,7 +222,9 @@ class AsagScoringEngine(
                     for (i in 0..(sentence.tokens.size - m)) {
                         val slice = sentence.tokens.subList(i, i + m)
                         if (isPhraseMatch(slice, termTokens)) {
-                            if (checkNegationWindow(sentence.tokens, i, i + m)) {
+                            if (checkNegationWindow(sentence.tokens, i, i + m) &&
+                                !isCanonicalNegationSpan(sentence.tokens, i, i + m, canonicalSequences)
+                            ) {
                                 return Triple(true, true, "Partícula de negação antes de '$term'")
                             }
                             matched = true
@@ -224,6 +234,43 @@ class AsagScoringEngine(
             }
         }
         return Triple(matched, false, "")
+    }
+
+    private fun extractCanonicalTokenSequences(concept: TheologicalConcept): List<List<String>> =
+        (listOf(concept.label, concept.description, concept.atomicStatement) +
+            concept.keywords + concept.synonyms + concept.alternativeStatements)
+            .map { AsagTextUtils.tokenize(it) }
+            .filter { it.isNotEmpty() }
+
+    private fun isCanonicalNegationSpan(
+        tokens: List<String>,
+        startIndex: Int,
+        endIndex: Int,
+        canonicalSequences: List<List<String>>
+    ): Boolean {
+        val prevStart = max(0, startIndex - negationWindowSize)
+        var foundTrigger = false
+        for (k in prevStart until startIndex) {
+            val tok = tokens[k]
+            val matchesPatternStart = AsagTextUtils.NORMALIZED_NEGATION_PATTERN_TOKENS.any { pat ->
+                k + pat.size <= startIndex && tokens.subList(k, k + pat.size) == pat
+            }
+            if (tok in NEGATION_TOKENS || matchesPatternStart) {
+                foundTrigger = true
+                val span = tokens.subList(k, endIndex)
+                if (canonicalSequences.none { seq -> AsagTextUtils.containsContiguousSequence(seq, span) }) {
+                    return false
+                }
+            }
+        }
+        if (endIndex < tokens.size && tokens[endIndex] in setOf("nao", "nunca", "jamais")) {
+            foundTrigger = true
+            val span = tokens.subList(startIndex, endIndex + 1)
+            if (canonicalSequences.none { seq -> AsagTextUtils.containsContiguousSequence(seq, span) }) {
+                return false
+            }
+        }
+        return foundTrigger
     }
 
     fun isWordMatch(token: String, target: String): Boolean =

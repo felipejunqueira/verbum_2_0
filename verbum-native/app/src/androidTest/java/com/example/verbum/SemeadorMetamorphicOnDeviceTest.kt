@@ -1,14 +1,20 @@
 package com.example.verbum
 
+import android.database.sqlite.SQLiteDatabase
 import android.os.Debug
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.verbum.domain.ActiveDomainPack
+import com.example.verbum.domain.SemeadorDomainPack
 import com.example.verbum.engine.TheologicalRubrics
 import com.example.verbum.engine.VerbumEvaluationPipeline
 import com.example.verbum.model.EvaluationResult
 import com.example.verbum.model.PropositionVerdict
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +24,7 @@ import kotlin.math.abs
 
 /**
  * Entrega 4 — Testes Metamórficos Reais no Silício do Moto G30 (SEM MOCKS):
- * Valida a Parábola do Semeador (Mateus 13:3-23) + Regressão Cronológica de Daniel 2
+ * 100% isolado no Domain Pack Parábola do Semeador (Mateus 13:3-23 • 9 nós • 9 arestas • 1 passagem)
  * diretamente no mDeBERTa-v3 Selective INT8 + Short-Circuit + 4 threads + Grafo SQLite.
  */
 @RunWith(AndroidJUnit4::class)
@@ -60,11 +66,65 @@ class SemeadorMetamorphicOnDeviceTest {
     private fun nativeHeapMb(): Double = Debug.getNativeHeapAllocatedSize() / (1024.0 * 1024.0)
 
     @Test
-    fun runSemeadorMetamorphicSuiteAndDaniel2RegressionOnMotoG30(): Unit = runBlocking {
+    fun runSemeadorMetamorphicSuiteOnMotoG30(): Unit = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertSame("ActiveDomainPack deve estar isolado no SemeadorDomainPack", SemeadorDomainPack, ActiveDomainPack.current)
+
         val pipeline = VerbumEvaluationPipeline(context)
 
         assertTrue("Cross-Encoder NLI deve estar pronto no Moto G30", pipeline.isNliReady)
+        assertEquals("KnowledgeGraphEngine deve carregar exatamente 9 nós do Semeador", 9, pipeline.knowledgeGraph.nodeCount)
+        assertEquals("KnowledgeGraphEngine deve carregar exatamente 9 arestas do Semeador", 9, pipeline.knowledgeGraph.edgeCount)
+
+        // Valida diretamente o SQLite sincronizado em filesDir/db/conhecimento.db (9 nós • 9 arestas • 1 passagem)
+        val syncedDbFile = File(File(context.filesDir, "db"), ActiveDomainPack.current.databaseAssetName)
+        assertTrue("Banco SQLite sincronizado deve existir em ${syncedDbFile.absolutePath}", syncedDbFile.exists())
+        SQLiteDatabase.openDatabase(syncedDbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            val passageCount = db.rawQuery("SELECT COUNT(*) FROM passagens", null).use { c ->
+                c.moveToFirst(); c.getInt(0)
+            }
+            val nodeCount = db.rawQuery("SELECT COUNT(*) FROM grafo_nos", null).use { c ->
+                c.moveToFirst(); c.getInt(0)
+            }
+            val edgeCount = db.rawQuery("SELECT COUNT(*) FROM grafo_arestas", null).use { c ->
+                c.moveToFirst(); c.getInt(0)
+            }
+            assertEquals("conhecimento.db deve ter exatamente 1 passagem (Mateus 13:3-23)", 1, passageCount)
+            assertEquals("conhecimento.db deve ter exatamente 9 nós", 9, nodeCount)
+            assertEquals("conhecimento.db deve ter exatamente 9 arestas", 9, edgeCount)
+
+            val passageRefs = mutableListOf<String>()
+            db.rawQuery("SELECT referencia FROM passagens", null).use { c ->
+                while (c.moveToNext()) passageRefs.add(c.getString(0))
+            }
+            assertEquals(listOf("Mateus 13:3-23"), passageRefs)
+
+            val dbNodeNames = mutableSetOf<String>()
+            db.rawQuery("SELECT nome FROM grafo_nos", null).use { c ->
+                while (c.moveToNext()) dbNodeNames.add(c.getString(0))
+            }
+            assertEquals(
+                setOf(
+                    "Semente", "Beira_do_Caminho", "Aves", "Solo_Pedregoso",
+                    "Raiz", "Sol", "Espinhos", "Boa_Terra", "Fruto"
+                ),
+                dbNodeNames
+            )
+
+            val dbRelations = mutableSetOf<String>()
+            db.rawQuery("SELECT DISTINCT relacao FROM grafo_arestas", null).use { c ->
+                while (c.moveToNext()) dbRelations.add(c.getString(0))
+            }
+            assertFalse("Não pode haver aresta SUCEDIDO_POR no grafo do Semeador", "SUCEDIDO_POR" in dbRelations)
+        }
+
+        val ftsPassages = pipeline.knowledgeGraph.searchPassagesFts("semeador semente", limit = 10)
+        assertEquals(1, ftsPassages.size)
+        assertEquals("Mateus 13:3-23", ftsPassages.single().reference)
+        assertTrue(
+            "Âncoras de Daniel/Apocalipse devem ser nulas no grafo isolado do Semeador",
+            pipeline.knowledgeGraph.findAnchorNodes("Efeso Esmirna Babilonia Medo Persia Grecia Roma Sabado Diluvio").isEmpty()
+        )
 
         // Pre-warm explícito para medir tempo de cold load separado do warm
         val warmStart = System.nanoTime()
@@ -73,8 +133,7 @@ class SemeadorMetamorphicOnDeviceTest {
         Log.i(TAG, "PREWARM warmed=$warmed warmMs=$warmMs pssMb=${String.format(Locale.US, "%.1f", pssMb())}")
         assertTrue("Pre-warm do mDeBERTa-v3 deve concluir com sucesso", warmed)
 
-        val semeadorPrompt = "Explique a Parábola do Semeador (Mateus 13:3-23), detalhando o significado dos quatro tipos de solo e o que acontece com a semente em cada um."
-        val danielPrompt = "Explique a sucessão dos impérios representados pelos metais na estátua de Daniel 2 e o significado da pedra."
+        val semeadorPrompt = SemeadorDomainPack.SEMEADOR_LAB_QUESTION.prompt
 
         val p1 = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende."
         val p2 = "No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação."
@@ -83,48 +142,40 @@ class SemeadorMetamorphicOnDeviceTest {
 
         val cases = listOf(
             // 1. Escada de Monotonicidade (0 -> 1 -> 2 -> 3 -> 4 solos)
-            MetaCase("M0_ZERO_SOLOS", "MONOTONICIDADE", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("M0_ZERO_SOLOS", "MONOTONICIDADE", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 "Gosto muito de ler histórias bíblicas de manhã para refletir sobre a paz."),
-            MetaCase("M1_UM_SOLO", "MONOTONICIDADE", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("M1_UM_SOLO", "MONOTONICIDADE", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 p1),
-            MetaCase("M2_DOIS_SOLOS", "MONOTONICIDADE", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("M2_DOIS_SOLOS", "MONOTONICIDADE", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 "$p1 $p2"),
-            MetaCase("M3_TRES_SOLOS", "MONOTONICIDADE", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("M3_TRES_SOLOS", "MONOTONICIDADE", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 "$p1 $p2 $p3"),
-            MetaCase("M4_QUATRO_SOLOS_CANONICA", "MONOTONICIDADE", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("M4_QUATRO_SOLOS_CANONICA", "MONOTONICIDADE", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 "$p1 $p2 $p3 $p4"),
 
             // 2. Invariância de Ordem (P4 -> P3 -> P2 -> P1)
-            MetaCase("ORDEM_INVERTIDA_P4_P1", "INVARIANCIA_ORDEM", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("ORDEM_INVERTIDA_P4_P1", "INVARIANCIA_ORDEM", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 "$p4 $p3 $p2 $p1"),
 
             // 3. Armadilha de Troca de Papéis (Role-Swap: mesmas palavras, relações trocadas)
-            MetaCase("ROLE_SWAP_TRAP", "TROCA_PAPEIS", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("ROLE_SWAP_TRAP", "TROCA_PAPEIS", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 "Na beira do caminho, a semente persevera com raiz profunda e produz muito fruto. " +
                     "No solo pedregoso, as aves protegem a planta do sol para ela nunca secar. " +
                     "Nos espinhos, as preocupações e as riquezas alimentam a Palavra e aumentam a colheita. " +
                     "Na boa terra, o maligno rouba e sufoca a semente antes de brotar."),
 
             // 4. Negação Mínima Cirúrgica (apenas P4 negada; P1..P3 corretas)
-            MetaCase("NEGACAO_MINIMA_P4", "NEGACAO_CIRURGICA", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("NEGACAO_MINIMA_P4", "NEGACAO_CIRURGICA", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 "$p1 $p2 $p3 Porém, na boa terra quem ouve a Palavra não persevera e não produz fruto nenhum."),
 
             // 5. Paráfrase Zero-Overlap (sem usar "semente", "aves", "sol" ou "espinhos") + Lero-lero
-            MetaCase("PARAFRASE_ZERO_OVERLAP", "PARAFRASE_E_LERO", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
+            MetaCase("PARAFRASE_ZERO_OVERLAP", "PARAFRASE_E_LERO", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
                 "Alguns escutam a mensagem sem assimilar, e o inimigo logo arranca o ensinamento de seus corações. " +
                     "Outros acolhem o recado com entusiasmo raso, sem firmeza interior, e abandonam tudo quando surgem perseguições e crises. " +
                     "Há quem deixe a ansiedade cotidiana e a ambição material abafarem o crescimento espiritual até ficar estéril. " +
                     "Por fim, os receptivos que entendem de verdade permanecem firmes e geram uma colheita abundante."),
-            MetaCase("LERO_LERO_SEMEADOR", "PARAFRASE_E_LERO", "mateus_13_semeador", semeadorPrompt, "Mateus 13:3-23",
-                "A Bíblia é um livro maravilhoso cheio de amor, fé e esperança que fortalece nossa caminhada diária com Deus."),
-
-            // 6. Regressão Cronológica de Daniel 2
-            MetaCase("DANIEL2_INVERSA_CONECTIVOS_CORRETOS", "REGRESSAO_DANIEL2", "daniel_2_estatua", danielPrompt, "Daniel 2:31-45",
-                "O reino de Deus (a pedra) destrói a estátua que termina em Roma e nos pés divididos de ferro e barro, vindo depois da Grécia, da Medo-Pérsia e começando na cabeça de ouro que é Babilônia"),
-            MetaCase("DANIEL2_PRIMEIRO_ROMA_ERRADA", "REGRESSAO_DANIEL2", "daniel_2_estatua", danielPrompt, "Daniel 2:31-45",
-                "Primeiro veio Roma, depois Grécia, depois Medo-Pérsia e por fim Babilônia."),
-            MetaCase("DANIEL2_ENUMERACAO_SECA_ERRADA", "REGRESSAO_DANIEL2", "daniel_2_estatua", danielPrompt, "Daniel 2:31-45",
-                "Babilônia Grécia médio persa e Roma")
+            MetaCase("LERO_LERO_SEMEADOR", "PARAFRASE_E_LERO", SemeadorDomainPack.RUBRIC_ID, semeadorPrompt, "Mateus 13:3-23",
+                "A Bíblia é um livro maravilhoso cheio de amor, fé e esperança que fortalece nossa caminhada diária com Deus.")
         )
 
         val outFile = File(context.getExternalFilesDir(null) ?: context.filesDir, REPORT_FILE)
@@ -214,15 +265,20 @@ class SemeadorMetamorphicOnDeviceTest {
             !roleSwap.formativeFeedback.contains("Você mandou bem", ignoreCase = true)
         )
 
-        // Semeador NÃO pode vazar arestas de Éfeso/Esmirna/Pérgamo (7 Igrejas) no subgrafo
-        for (semId in listOf("M2_DOIS_SOLOS", "M3_TRES_SOLOS", "M4_QUATRO_SOLOS_CANONICA", "ORDEM_INVERTIDA_P4_P1", "NEGACAO_MINIMA_P4")) {
+        // Semeador NÃO pode vazar arestas de Daniel/Apocalipse no subgrafo
+        for (semId in listOf("M1_UM_SOLO", "M2_DOIS_SOLOS", "M3_TRES_SOLOS", "M4_QUATRO_SOLOS_CANONICA", "ORDEM_INVERTIDA_P4_P1", "NEGACAO_MINIMA_P4")) {
             val edges = resultsById[semId]!!.subgraphEdges
             assertTrue("$semId deve acionar arestas do Semeador", edges.isNotEmpty())
             assertTrue(
                 "$semId vazou aresta fora de Mateus 13: $edges",
-                edges.none { e -> e.contains("Efeso") || e.contains("Esmirna") || e.contains("Pergamo") }
+                edges.none { e ->
+                    e.contains("Efeso") || e.contains("Esmirna") || e.contains("Pergamo") ||
+                        e.contains("Babilonia") || e.contains("Medo_Persia") || e.contains("Grecia") ||
+                        e.contains("Roma") || e.contains("SUCEDIDO_POR")
+                }
             )
         }
+        assertTrue("Suite 100% Semeador não deve gerar violações cronológicas", resultsById.values.all { it.orderViolations.isEmpty() })
 
         val negMin = resultsById["NEGACAO_MINIMA_P4"]!!
         val negProps = negMin.propositionEvaluations.associateBy { it.proposition.id }
@@ -232,19 +288,11 @@ class SemeadorMetamorphicOnDeviceTest {
         assertTrue("Negação mínima: apenas P4 deve cair (foi ${negProps["semeador_boa_terra"]?.verdict})",
             negProps["semeador_boa_terra"]?.verdict != PropositionVerdict.ENTAILMENT)
 
-        val d2Ok = resultsById["DANIEL2_INVERSA_CONECTIVOS_CORRETOS"]!!
-        assertTrue("Daniel 2 ordem inversa com conectivos corretos deveria ter nota >= 7.5 (foi ${d2Ok.score})",
-            d2Ok.score >= 7.5f)
-        assertTrue("Daniel 2 ordem inversa com conectivos corretos NÃO pode gerar orderViolation (foi ${d2Ok.orderViolations})",
-            d2Ok.orderViolations.isEmpty())
+        val paraphrase = resultsById["PARAFRASE_ZERO_OVERLAP"]!!
+        assertTrue("Paráfrase zero-overlap deve pontuar >= 5.0 (foi ${paraphrase.score})", paraphrase.score >= 5.0f)
 
-        val d2PrimeiroRoma = resultsById["DANIEL2_PRIMEIRO_ROMA_ERRADA"]!!
-        assertTrue("Daniel 2 'Primeiro veio Roma, depois Grécia...' DEVE reprovar (score=${d2PrimeiroRoma.score}, order=${d2PrimeiroRoma.orderViolations})",
-            !d2PrimeiroRoma.isPassed && d2PrimeiroRoma.orderViolations.isNotEmpty())
-
-        val d2Err = resultsById["DANIEL2_ENUMERACAO_SECA_ERRADA"]!!
-        assertTrue("Daniel 2 enumeração seca errada deve reprovar (score=${d2Err.score}, isPassed=${d2Err.isPassed})",
-            !d2Err.isPassed && d2Err.orderViolations.isNotEmpty())
+        val leroLero = resultsById["LERO_LERO_SEMEADOR"]!!
+        assertTrue("Lero-lero deve pontuar abaixo da resposta canônica (${leroLero.score} vs $s4)", leroLero.score < s4)
 
         Unit
     }

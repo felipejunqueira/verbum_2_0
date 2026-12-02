@@ -24,8 +24,10 @@ class MainScreenTest {
     }
 
     @Test
-    fun mainContainer_rendersDanielUnitAndBottomTabs() {
-        composeTestRule.onNodeWithText("Unidade 1: Daniel").assertExists()
+    fun mainContainer_rendersSemeadorLabDanielUnitAndBottomTabs() {
+        composeTestRule.onNodeWithText("🧠 Laboratório Discursivo").assertExists()
+        composeTestRule.onNodeWithText("Pacote ativo: Parábola do Semeador (Mateus 13:3-23)").assertExists()
+        composeTestRule.onNodeWithText("Unidade 1: Daniel", ignoreCase = true).assertExists()
         composeTestRule.onNodeWithText("Trilha").assertExists()
         composeTestRule.onNodeWithText("Mentor IA").assertExists()
     }

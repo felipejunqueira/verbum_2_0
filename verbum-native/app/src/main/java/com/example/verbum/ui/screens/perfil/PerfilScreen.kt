@@ -91,7 +91,7 @@ fun PerfilScreen(modifier: Modifier = Modifier, viewModel: PerfilViewModel = vie
         }
         item {
             LocalAiControlSection(
-                memoryProfile, viewModel.graphNodeCount, viewModel.graphEdgeCount,
+                memoryProfile, viewModel.activeDomainName, viewModel.graphNodeCount, viewModel.graphEdgeCount,
                 nliStatus, nliDownloadState, gemmaStatus, gemmaDownloadState, selectedLiteRtModel, hfAccessToken, installedSpecIds,
                 onSelectModel = viewModel::selectLiteRtModel,
                 onHfTokenChange = viewModel::updateHfAccessToken,
@@ -107,7 +107,7 @@ fun PerfilScreen(modifier: Modifier = Modifier, viewModel: PerfilViewModel = vie
 
 @Composable
 private fun LocalAiControlSection(
-    memoryProfile: DeviceMemoryProfile, graphNodes: Int, graphEdges: Int,
+    memoryProfile: DeviceMemoryProfile, activeDomainName: String, graphNodes: Int, graphEdges: Int,
     nliStatus: String, nliDownloadState: ModelDownloadState,
     gemmaStatus: String, gemmaDownloadState: ModelDownloadState,
     selectedModel: LiteRtModelSpec, hfAccessToken: String, installedSpecIds: Set<String>,
@@ -127,7 +127,8 @@ private fun LocalAiControlSection(
         ) {
             Text(memoryProfile.tier.label, fontWeight = FontWeight.Black, fontSize = 14.sp, color = DuoBlue)
             Text("RAM: ${memoryProfile.availableRamMb} MB livre / ${memoryProfile.totalRamMb} MB total", fontSize = 12.sp, color = Color(0xFF555555))
-            Text("Grafo Bíblico: $graphNodes nós • $graphEdges arestas • Swap Sequencial", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF3C3C3C))
+            Text("Domínio Ativo: $activeDomainName", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2C2C2C))
+            Text("Grafo de Conhecimento: $graphNodes nós • $graphEdges arestas • Swap Sequencial", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF3C3C3C))
             Text(
                 "⭐ Recomendado: ${recommendedSpec.displayName} (${recommendedSpec.sizeLabel})",
                 fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8A5400),

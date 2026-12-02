@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.verbum.data.CurriculumRepository
+import com.example.verbum.domain.ActiveDomainPack
 import com.example.verbum.model.Lesson
 import com.example.verbum.model.LessonStatus
 import com.example.verbum.model.PropheticUnit
@@ -158,6 +159,13 @@ private fun DiscursiveLabCard(onStartLab: () -> Unit) {
                 )
             }
         }
+
+        Text(
+            text = "Pacote ativo: ${ActiveDomainPack.current.displayName}",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = DuoBlueDark
+        )
 
         Text(
             text = "Pratique respostas abertas avaliadas por Cross-Encoder NLI + Grafo de Conhecimento, com nota 0–10 e micro-feedback em 2–3 linhas.",

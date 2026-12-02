@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.verbum.data.CurriculumRepository
+import com.example.verbum.domain.ActiveDomainPack
+import com.example.verbum.domain.QuickTestChip
 import com.example.verbum.engine.NliWarmupState
 import com.example.verbum.model.DiscursiveQuestion
 import com.example.verbum.model.MultipleChoiceQuestion
@@ -230,11 +232,6 @@ private data class WarmupPillStyle(
     val textColor: Color
 )
 
-private data class QuickTestCase(
-    val chipLabel: String,
-    val answerText: String
-)
-
 @Composable
 private fun XRayToggleChip(
     isEnabled: Boolean,
@@ -303,50 +300,6 @@ private fun NliWarmupStatusPill(warmupState: NliWarmupState) {
     }
 }
 
-private fun quickTestCasesFor(question: DiscursiveQuestion): List<QuickTestCase> {
-    if (question.referenceRubricId == "mateus_13_semeador" || question.id == "mt13_semeador") {
-        return listOf(
-            QuickTestCase(
-                chipLabel = "✅ Canônica",
-                answerText = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende. No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto."
-            ),
-            QuickTestCase(
-                chipLabel = "🔀 Ordem Invertida",
-                answerText = "Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação. Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende."
-            ),
-            QuickTestCase(
-                chipLabel = "🎭 Troca de Papéis",
-                answerText = "Na beira do caminho, a semente persevera com raiz profunda e produz muito fruto. No solo pedregoso, as aves protegem a planta do sol para ela nunca secar. Nos espinhos, as preocupações e as riquezas alimentam a Palavra e aumentam a colheita. Na boa terra, o maligno rouba e sufoca a semente antes de brotar."
-            ),
-            QuickTestCase(
-                chipLabel = "🚫 Negação Mínima",
-                answerText = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende. No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. Porém, na boa terra quem ouve a Palavra não persevera e não produz fruto nenhum."
-            ),
-            QuickTestCase(
-                chipLabel = "💬 Paráfrase",
-                answerText = "Alguns escutam a mensagem sem assimilar, e o inimigo logo arranca o ensinamento de seus corações. Outros acolhem o recado com entusiasmo raso, sem firmeza interior, e abandonam tudo quando surgem perseguições e crises. Há quem deixe a ansiedade cotidiana e a ambição material abafarem o crescimento espiritual até ficar estéril. Por fim, os receptivos que entendem de verdade permanecem firmes e geram uma colheita abundante."
-            )
-        )
-    }
-    if (question.referenceRubricId == "daniel_2_estatua") {
-        return listOf(
-            QuickTestCase(
-                chipLabel = "✅ Ordem Inversa Correta",
-                answerText = "O reino de Deus (a pedra) destrói a estátua que termina em Roma e nos pés divididos de ferro e barro, vindo depois da Grécia, da Medo-Pérsia e começando na cabeça de ouro que é Babilônia."
-            ),
-            QuickTestCase(
-                chipLabel = "❌ Ordem Errada",
-                answerText = "Primeiro veio Roma, depois Grécia, depois Medo-Pérsia e por fim Babilônia."
-            ),
-            QuickTestCase(
-                chipLabel = "❌ Enumeração Seca",
-                answerText = "Babilônia Grécia médio persa e Roma"
-            )
-        )
-    }
-    return emptyList()
-}
-
 @Composable
 private fun DiscursivePromptBody(
     question: DiscursiveQuestion,
@@ -365,7 +318,7 @@ private fun DiscursivePromptBody(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("💡 Dica do Mentor:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF8A5A00))
             Text(
-                text = "Reflita nos símbolos proféticos de ${question.biblicalReference} e articule os conceitos-chave abaixo com suas próprias palavras.",
+                text = "Reflita no texto de ${question.biblicalReference} e articule os conceitos-chave abaixo com suas próprias palavras.",
                 fontSize = 13.sp,
                 color = Color(0xFF4A3400),
                 lineHeight = 18.sp
@@ -373,7 +326,8 @@ private fun DiscursivePromptBody(
         }
     }
 
-    val quickCases = quickTestCasesFor(question)
+    val quickCases: List<QuickTestChip> =
+        ActiveDomainPack.current.getQuickTestChips(question.id, question.referenceRubricId)
     if (isXRayMode && !isAnswerSubmitted && quickCases.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -389,7 +343,7 @@ private fun DiscursivePromptBody(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 quickCases.forEachIndexed { idx, testCase ->
-                    val isSelected = answerText == testCase.answerText
+                    val isSelected = answerText == testCase.text
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
@@ -399,12 +353,12 @@ private fun DiscursivePromptBody(
                                 color = if (isSelected) DuoBlue else DuoBlue.copy(alpha = 0.35f),
                                 shape = RoundedCornerShape(12.dp)
                             )
-                            .clickable { onAnswerChange(testCase.answerText) }
+                            .clickable { onAnswerChange(testCase.text) }
                             .padding(horizontal = 12.dp, vertical = 7.dp)
                             .testTag("xray_quick_chip_$idx")
                     ) {
                         Text(
-                            text = testCase.chipLabel,
+                            text = testCase.label,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = DuoBlueDark,
@@ -421,7 +375,7 @@ private fun DiscursivePromptBody(
         value = answerText,
         onValueChange = onAnswerChange,
         modifier = Modifier.fillMaxWidth().height(150.dp).testTag("quiz_discursive_input"),
-        placeholder = { Text("Escreva sua resposta bíblica detalhada aqui...", fontSize = 14.sp) },
+        placeholder = { Text("Escreva sua resposta detalhada aqui...", fontSize = 14.sp) },
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = DuoGreen, unfocusedBorderColor = Color(0xFFE5E5E5))
     )

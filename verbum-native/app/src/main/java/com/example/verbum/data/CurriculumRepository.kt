@@ -1,7 +1,6 @@
 package com.example.verbum.data
 
-import com.example.verbum.engine.TheologicalRubrics
-import com.example.verbum.model.DiscursiveQuestion
+import com.example.verbum.domain.ActiveDomainPack
 import com.example.verbum.model.Lesson
 import com.example.verbum.model.LessonStatus
 import com.example.verbum.model.MultipleChoiceQuestion
@@ -49,35 +48,10 @@ class CurriculumRepository {
         return allLessons.find { it.id == lessonId }
     }
 
-    fun buildDiscursiveLabLesson(completedLessonIds: Set<String>): Lesson {
-        val semeadorQuestion = DiscursiveQuestion(
-            id = "mt13_semeador",
-            prompt = "Explique a Parábola do Semeador e o significado de cada um dos quatro solos segundo Jesus (beira do caminho, solo pedregoso, espinhos e boa terra).",
-            biblicalReference = "Mateus 13:3-23",
-            theologicalContext = "Jesus compara a Palavra do Reino à semente lançada em quatro tipos de solo: beira do caminho (aves/maligno roubam de quem não entende), solo pedregoso (sem raiz, seca com o sol na tribulação), espinhos (preocupações da vida e engano das riquezas sufocam a Palavra) e boa terra (quem ouve, compreende, persevera e produz muito fruto).",
-            referenceRubricId = "mateus_13_semeador",
-            rubricConcepts = TheologicalRubrics.MATEUS_13_SEMEADOR,
-            sampleAnswer = "Na beira do caminho, as aves (o maligno) roubam a semente (a Palavra) de quem não entende. No solo pedregoso, a planta não tem raiz e seca com o sol, representando quem desiste na tribulação. Nos espinhos, as preocupações da vida e o engano das riquezas sufocam a Palavra e impedem o fruto. Na boa terra, quem ouve e compreende a Palavra persevera e produz muito fruto."
+    fun buildDiscursiveLabLesson(completedLessonIds: Set<String>): Lesson =
+        ActiveDomainPack.current.buildLabLesson(
+            isCompleted = completedLessonIds.contains(DISCURSIVE_LAB_LESSON_ID)
         )
-        val allDiscursive = listOf(semeadorQuestion) + buildRawCurriculum()
-            .flatMap { it.lessons }
-            .flatMap { it.questions }
-            .filterIsInstance<DiscursiveQuestion>()
-        return Lesson(
-            id = DISCURSIVE_LAB_LESSON_ID,
-            unitId = "laboratorio_discursivo",
-            order = 0,
-            title = "Laboratório Discursivo",
-            subtitle = "Correção Neuro-Simbólica (Cross-Encoder NLI + Grafo)",
-            biblicalReference = "Mateus 13, Daniel, Gênesis, Êxodo e Apocalipse",
-            iconEmoji = "🧠",
-            status = if (completedLessonIds.contains(DISCURSIVE_LAB_LESSON_ID)) LessonStatus.COMPLETED else LessonStatus.AVAILABLE,
-            stars = if (completedLessonIds.contains(DISCURSIVE_LAB_LESSON_ID)) 3 else 0,
-            xpReward = 100,
-            gemsReward = 35,
-            questions = allDiscursive
-        )
-    }
 
     private fun getPreviousLesson(units: List<PropheticUnit>, unitIdx: Int, lessonIdx: Int): Lesson? {
         if (lessonIdx > 0) return units[unitIdx].lessons[lessonIdx - 1]
@@ -125,15 +99,6 @@ class CurriculumRepository {
                 explanation = "Daniel declarou ao rei: 'Tu és a cabeça de ouro!' Babilônia governou com esplendor entre 605 e 539 a.C.",
                 scriptureSnippet = "Tu, ó rei, és rei de reis... tu és a cabeça de ouro."
             ),
-            DiscursiveQuestion(
-                id = "d2_q2",
-                prompt = "Explique a sucessão dos impérios representados pelos metais na estátua e o que simboliza a pedra cortada sem auxílio de mãos.",
-                biblicalReference = "Daniel 2:39-44",
-                theologicalContext = "A estátua prediz a história mundial: Babilônia (ouro), Média-Pérsia (prata), Grécia (bronze), Roma (ferro), a divisão da Europa (ferro e barro) e o Reino Eterno de Deus (a pedra).",
-                referenceRubricId = "daniel_2_estatua",
-                rubricConcepts = TheologicalRubrics.DANIEL_2_ESTATUA,
-                sampleAnswer = "A cabeça de ouro representa Babilônia; o peito de prata é a Média-Pérsia; o ventre de bronze simboliza a Grécia; as pernas de ferro indicam Roma; os pés de ferro e barro revelam as nações divididas da Europa. A pedra cortada sem mãos simboliza o Reino Eterno de Cristo."
-            ),
             MultipleChoiceQuestion(
                 id = "d2_q3",
                 prompt = "O que aconteceu com a grande estátua quando a pedra a atingiu nos pés de ferro e barro?",
@@ -147,15 +112,6 @@ class CurriculumRepository {
                 correctOptionIndex = 0,
                 explanation = "Os reinos humanos foram totalmente pulverizados, e o Reino de Deus cresceu como uma grande montanha sobre toda a terra.",
                 scriptureSnippet = "A pedra que feriu a estátua se tornou um grande monte e encheu toda a terra."
-            ),
-            DiscursiveQuestion(
-                id = "d2_diluvio_q4",
-                prompt = "Assim como Deus julga os impérios em Daniel, por que Ele enviou o Dilúvio nos dias de Noé em Gênesis 6–9 e qual sinal selou Sua aliança?",
-                biblicalReference = "Gênesis 6:5-14; 9:13-15",
-                theologicalContext = "A corrupção e violência generalizadas trouxeram o juízo do dilúvio; Noé obedeceu construindo a arca, oito pessoas e animais foram salvos e o arco-íris selou a aliança divina.",
-                referenceRubricId = "genesis_6_diluvio",
-                rubricConcepts = TheologicalRubrics.GENESIS_6_DILUVIO,
-                sampleAnswer = "A maldade e a violência corromperam a humanidade, trazendo o juízo das águas do dilúvio. Noé foi obediente e construiu a arca de madeira de gofer, onde oito pessoas e os animais foram salvos; depois Deus pôs o arco-íris nas nuvens como sinal da aliança."
             )
         )
     )
@@ -184,15 +140,6 @@ class CurriculumRepository {
                 correctOptionIndex = 0,
                 explanation = "Os três hebreus preferiram a morte na fornalha a transgredir a Lei do Deus Todo-Poderoso adorando imagens.",
                 scriptureSnippet = "Não serviremos a teus deuses nem adoraremos a imagem de ouro que levantaste."
-            ),
-            DiscursiveQuestion(
-                id = "d3_q2",
-                prompt = "Descreva a resposta de fé inabalável dos três jovens ao rei Nabucodonosor e como Deus Se manifestou dentro da fornalha.",
-                biblicalReference = "Daniel 3:17-25",
-                theologicalContext = "Eles declararam que Deus podia livrá-los, mas mesmo se não livrasse, não adorariam a estátua. Na fornalha, um Quarto Homem, semelhante ao Filho de Deus, caminhava com eles.",
-                referenceRubricId = "daniel_3_fornalha",
-                rubricConcepts = TheologicalRubrics.DANIEL_3_FORNALHA,
-                sampleAnswer = "Os jovens afirmaram que o Deus deles podia livrá-los, mas mesmo se Ele não o fizesse, não adorariam a imagem de ouro. Na fornalha, o Filho de Deus Se manifestou como o Quarto Homem, soltando suas cordas e preservando suas vidas sem dano."
             ),
             MultipleChoiceQuestion(
                 id = "d3_q3",
@@ -235,15 +182,6 @@ class CurriculumRepository {
                 correctOptionIndex = 0,
                 explanation = "O 7º ano do reinado de Artaxerxes (outono de 457 a.C.) concedeu autonomia jurídica e política para a reconstrução de Jerusalém.",
                 scriptureSnippet = "Sabe e entende: desde a saída da ordem para restaurar e para edificar Jerusalém, até ao Ungido, ao Príncipe..."
-            ),
-            DiscursiveQuestion(
-                id = "d8_q2",
-                prompt = "Explique a aplicação do princípio dia-ano às 2300 tardes e manhãs e o que ocorreu no santuário celestial no término da profecia em 1844.",
-                biblicalReference = "Daniel 8:14; Ezequiel 4:6; Hebreus 9",
-                theologicalContext = "Pelo princípio profético dia-ano (1 dia profético = 1 ano literal), os 2300 dias estendem-se de 457 a.C. até 1844 d.C., quando Cristo entrou no Santo dos Santos para purificar o santuário e iniciar o Juízo Investigativo.",
-                referenceRubricId = "daniel_8_2300_dias",
-                rubricConcepts = TheologicalRubrics.DANIEL_8_9_2300_DIAS,
-                sampleAnswer = "Aplicando o princípio bíblico de um dia por um ano (Ezequiel 4:6), as 2300 tardes e manhãs equivalem a 2300 anos literais de 457 a.C. a 1844 d.C., quando Cristo iniciou a purificação do Santuário Celestial e o Juízo Investigativo no Lugar Santíssimo."
             ),
             MultipleChoiceQuestion(
                 id = "d8_q3",

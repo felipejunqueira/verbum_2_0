@@ -1,5 +1,6 @@
 package com.example.verbum.engine
 
+import com.example.verbum.domain.SemeadorDomainPack
 import com.example.verbum.model.NliProbabilities
 import com.example.verbum.model.PropositionVerdict
 import com.example.verbum.model.TheologicalConcept
@@ -12,26 +13,59 @@ import java.io.File
 
 class NeuroSymbolicPipelineTest {
 
+    private fun createInlineChronologicalGraph(): KnowledgeGraphEngine {
+        val nodes = mapOf(
+            1 to GraphNode(1, "Etapa_Alfa", "ETAPA", listOf("etapa alfa", "alfa")),
+            2 to GraphNode(2, "Etapa_Beta", "ETAPA", listOf("etapa beta", "beta")),
+            3 to GraphNode(3, "Etapa_Gama", "ETAPA", listOf("etapa gama", "gama")),
+            4 to GraphNode(4, "Etapa_Delta", "ETAPA", listOf("etapa delta", "delta"))
+        )
+        val adjacency = mapOf(
+            1 to listOf(GraphEdge(1, 2, "SUCEDIDO_POR", 1.0f)),
+            2 to listOf(GraphEdge(2, 3, "SUCEDIDO_POR", 1.0f)),
+            3 to listOf(GraphEdge(3, 4, "SUCEDIDO_POR", 1.0f))
+        )
+        return KnowledgeGraphEngine(nodes = nodes, adjacency = adjacency)
+    }
+
+    private fun inlineChronologicalRubric(): List<TheologicalConcept> = listOf(
+        TheologicalConcept(
+            id = "seq_alfa_delta",
+            label = "Sequência Alfa → Beta → Gama → Delta",
+            description = "Alfa precede Beta, Gama e Delta.",
+            keywords = listOf("alfa", "beta", "gama", "delta"),
+            weight = 5.0f,
+            chronologicalOrder = listOf("Etapa_Alfa", "Etapa_Beta", "Etapa_Gama", "Etapa_Delta")
+        ),
+        TheologicalConcept(
+            id = "conclusao_omega",
+            label = "Síntese Final Ômega",
+            description = "Ômega consolida o resultado final do processo.",
+            keywords = listOf("omega", "consolidacao"),
+            weight = 5.0f
+        )
+    )
+
     @Test
-    fun `knowledge graph detects chronological inversion in Daniel 2 answer`() {
-        val graph = KnowledgeGraphEngine.createBuiltInCoreGraph()
-        val wrongOrder = "Babilônia Grécia médio persa e Roma"
+    fun `knowledge graph detects chronological inversion on inline synthetic sequence`() {
+        val graph = createInlineChronologicalGraph()
+        val wrongOrder = "Alfa gama beta e delta"
         val check = graph.verifyChronologicalOrder(
             wrongOrder,
-            listOf("Babilonia", "Medo_Persia", "Grecia", "Roma")
+            listOf("Etapa_Alfa", "Etapa_Beta", "Etapa_Gama", "Etapa_Delta")
         )
 
-        assertFalse("Deve detectar inversão entre Grécia e Medo-Pérsia", check.isValid)
-        assertTrue(check.violations.any { it.contains("Grécia", ignoreCase = true) || it.contains("Medo-Pérsia", ignoreCase = true) })
+        assertFalse("Deve detectar inversão entre Gama e Beta", check.isValid)
+        assertTrue(check.violations.any { it.contains("gama", ignoreCase = true) || it.contains("beta", ignoreCase = true) })
     }
 
     @Test
-    fun `knowledge graph accepts correct chronological order in Daniel 2`() {
-        val graph = KnowledgeGraphEngine.createBuiltInCoreGraph()
-        val rightOrder = "Primeiro Babilônia, depois Medo-Pérsia, depois Grécia e por fim Roma."
+    fun `knowledge graph accepts correct chronological order on inline synthetic sequence`() {
+        val graph = createInlineChronologicalGraph()
+        val rightOrder = "Primeiro alfa, depois beta, depois gama e por fim delta."
         val check = graph.verifyChronologicalOrder(
             rightOrder,
-            listOf("Babilonia", "Medo_Persia", "Grecia", "Roma")
+            listOf("Etapa_Alfa", "Etapa_Beta", "Etapa_Gama", "Etapa_Delta")
         )
 
         assertTrue("Ordem correta deve ser aprovada", check.isValid)
@@ -39,15 +73,22 @@ class NeuroSymbolicPipelineTest {
     }
 
     @Test
-    fun `knowledge graph runs personalized pagerank and bfs multi-hop path`() {
-        val graph = KnowledgeGraphEngine.createBuiltInCoreGraph()
-        val ppr = graph.personalizedPageRank(listOf(1)) // Babilonia
+    fun `knowledge graph runs personalized pagerank and bfs multi-hop path on Semeador 9-node graph`() {
+        val semeadorGraph = SemeadorDomainPack.createFallbackGraph()
+        assertEquals(9, semeadorGraph.nodeCount)
+        assertEquals(9, semeadorGraph.edgeCount)
+
+        val ppr = semeadorGraph.personalizedPageRank(listOf(1)) // Semente
         assertTrue(ppr.isNotEmpty())
         assertTrue((ppr[1] ?: 0f) > 0f)
-        assertTrue("PPR deve propagar relevância para Medo-Pérsia (id 2)", (ppr[2] ?: 0f) > 0f)
+        assertTrue("PPR deve propagar relevância para Boa_Terra (id 8)", (ppr[8] ?: 0f) > 0f)
+        assertTrue("PPR deve propagar relevância para Fruto (id 9)", (ppr[9] ?: 0f) > 0f)
 
-        val path = graph.findShortestPath(1, 4, maxHops = 3) // Babilonia -> Medo_Persia -> Grecia -> Roma
-        assertEquals(listOf(1, 2, 3, 4), path)
+        val semeadorPath = semeadorGraph.findShortestPath(7, 9, maxHops = 3) // Espinhos -> Semente -> Boa_Terra -> Fruto
+        assertEquals(listOf(7, 1, 8, 9), semeadorPath)
+
+        val inlinePath = createInlineChronologicalGraph().findShortestPath(1, 4, maxHops = 3)
+        assertEquals(listOf(1, 2, 3, 4), inlinePath)
     }
 
     @Test
@@ -120,15 +161,15 @@ class NeuroSymbolicPipelineTest {
     }
 
     @Test
-    fun `neuro-symbolic pipeline penalizes inverted Daniel 2 answer even without ONNX file`() = runTest {
+    fun `neuro-symbolic pipeline penalizes inverted chronological answer even without ONNX file`() = runTest {
         val pipeline = VerbumEvaluationPipeline(
-            knowledgeGraph = KnowledgeGraphEngine.createBuiltInCoreGraph()
+            knowledgeGraph = createInlineChronologicalGraph()
         )
-        val result = pipeline.evaluateByRubricId(
-            rubricId = "daniel_2_estatua",
-            prompt = "Explique a sucessão dos impérios na estátua de Daniel 2 e o significado da pedra.",
-            studentAnswer = "Babilônia Grécia médio persa e Roma",
-            biblicalReference = "Daniel 2:31-45"
+        val result = pipeline.evaluate(
+            prompt = "Explique a sequência cronológica das etapas e a síntese final.",
+            studentAnswer = "Alfa gama beta e delta",
+            concepts = inlineChronologicalRubric(),
+            biblicalReference = "Teste Sintético"
         )
 
         assertFalse("Inversão cronológica + omissões não pode ser aprovada", result.isPassed)
@@ -141,13 +182,12 @@ class NeuroSymbolicPipelineTest {
     }
 
     @Test
-    fun `neuro-symbolic pipeline uses cross-encoder NLI and best-of-N verification`() = runTest {
+    fun `neuro-symbolic pipeline uses cross-encoder NLI and best-of-N verification on Semeador`() = runTest {
         val fakeNli = object : NliCrossEncoder {
             override val engineName: String = "Fake Cross-Encoder NLI"
             override fun isReady(): Boolean = true
             override fun close() {}
             override fun scorePair(premise: String, hypothesis: String): NliProbabilities {
-                // Se for verificação de rascunho Best-of-N (premissa começa com "Nota:")
                 if (premise.startsWith("Nota:")) {
                     return if (hypothesis.contains("alucinacao", ignoreCase = true)) {
                         NliProbabilities(entailment = 0.05f, neutral = 0.10f, contradiction = 0.85f)
@@ -155,8 +195,9 @@ class NeuroSymbolicPipelineTest {
                         NliProbabilities(entailment = 0.88f, neutral = 0.08f, contradiction = 0.04f)
                     }
                 }
-                // Para proposições atômicas: aprova ouro/babilonia e pedra/reino
-                return if (hypothesis.contains("ouro", ignoreCase = true) || hypothesis.contains("pedra", ignoreCase = true)) {
+                return if (hypothesis.contains("beira do caminho", ignoreCase = true) ||
+                    hypothesis.contains("boa terra", ignoreCase = true)
+                ) {
                     NliProbabilities(entailment = 0.91f, neutral = 0.06f, contradiction = 0.03f)
                 } else {
                     NliProbabilities(entailment = 0.12f, neutral = 0.80f, contradiction = 0.08f)
@@ -174,20 +215,20 @@ class NeuroSymbolicPipelineTest {
                 matched: List<TheologicalConcept>,
                 missing: List<TheologicalConcept>,
                 negated: List<String>
-            ): String = "Você acertou a cabeça de ouro e a pedra do reino eterno! Na próxima, revise a sucessão dos impérios e os pés de ferro e barro."
+            ): String = "Você acertou a beira do caminho e a boa terra! Na próxima, revise o solo pedregoso e os espinhos."
         }
 
         val pipeline = VerbumEvaluationPipeline(
             gemmaProvider = fakeLlm,
             nliEncoder = fakeNli,
-            knowledgeGraph = KnowledgeGraphEngine.createBuiltInCoreGraph()
+            knowledgeGraph = SemeadorDomainPack.createFallbackGraph()
         )
 
         val result = pipeline.evaluateByRubricId(
-            rubricId = "daniel_2_estatua",
-            prompt = "Explique a estátua de Daniel 2.",
-            studentAnswer = "O metal dourado representa o império de Nabucodonosor e a rocha sem mãos é o governo eterno de Deus.",
-            biblicalReference = "Daniel 2:31-45"
+            rubricId = SemeadorDomainPack.RUBRIC_ID,
+            prompt = SemeadorDomainPack.SEMEADOR_LAB_QUESTION.prompt,
+            studentAnswer = "Na beira do caminho o inimigo rouba a mensagem de quem não entende, mas na boa terra quem compreende gera colheita.",
+            biblicalReference = "Mateus 13:3-23"
         )
 
         assertTrue(result.nliEngineActive)
@@ -263,7 +304,7 @@ class NeuroSymbolicPipelineTest {
                 matched: List<TheologicalConcept>,
                 missing: List<TheologicalConcept>,
                 negated: List<String>
-            ): String = "Excelente! Você acertou os conceitos essenciais da visão."
+            ): String = "Excelente! Você acertou os conceitos essenciais da parábola."
         }
 
         val memoryManager = NeuroSymbolicMemoryManager(
@@ -283,15 +324,15 @@ class NeuroSymbolicPipelineTest {
         val pipeline = VerbumEvaluationPipeline(
             gemmaProvider = fakeLlm,
             nliEncoder = fakeNli,
-            knowledgeGraph = KnowledgeGraphEngine.createBuiltInCoreGraph(),
+            knowledgeGraph = SemeadorDomainPack.createFallbackGraph(),
             memoryManager = memoryManager,
             executionPolicy = tier1Policy
         )
 
         val result = pipeline.evaluateByRubricId(
-            rubricId = "daniel_2_estatua",
-            prompt = "Explique a estátua.",
-            studentAnswer = "A cabeça de ouro representa Babilônia e a pedra o reino eterno de Deus."
+            rubricId = SemeadorDomainPack.RUBRIC_ID,
+            prompt = SemeadorDomainPack.SEMEADOR_LAB_QUESTION.prompt,
+            studentAnswer = SemeadorDomainPack.SEMEADOR_LAB_QUESTION.sampleAnswer
         )
 
         // Em Tier 1: carrega NLI 1x -> descarrega NLI -> carrega MINI_LLM -> NUNCA recarrega NLI!
