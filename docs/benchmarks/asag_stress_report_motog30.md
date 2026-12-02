@@ -190,3 +190,28 @@ No silício real ARM64 do Moto G30, o nosso **`mDeBERTa-v3 Selective MatMul INT8
 - Baseline congelado Moto G30 (`MiniLMv2 FP16`): `tools/stress_baseline_motog30.jsonl`
 - Pós-AlgoV2 Moto G30 (`MiniLMv2 FP16`): `tools/stress_algov2_minilm_motog30.jsonl`
 - Pós-AlgoV2 Moto G30 (**`mDeBERTa-v3 Selective INT8` — ATIVO NO APARELHO**): `tools/stress_algov2_mdeberta_int8_motog30.jsonl`
+
+---
+
+## 9. Consolidação Final Pré-Apresentação (3-Pass Short-Circuit + Modo Raio-X + BioBlocks Preview)
+
+### 9.1 Re-benchmark dos 32 Casos Cegos no Moto G30 (`stress_v3_shortcircuit_mdeberta_motog30.jsonl`)
+Com o **Short-Circuit adaptativo em 3 passos + 4 threads intra-op + guarda `W=3` desligada quando NLI está ativo + escopo de domínio no subgrafo**:
+- **Tempo total (32 casos seguidos):** `276,4 s` → **`140,1 s`** (`2,0×` mais rápido)
+- **Latência Warm Mediana / Média / Cold Start:** **`3,46 s` / `4,01 s` / `12,79 s`** (`2,43×` mais rápida na mediana)
+- **Acurácia (`MAE`):** **`1.541`** (**paridade estatística** com o `mDeBERTa-v3 FP16` completo de 533 MB no PC [`1.547`], com redução de **28%** no tamanho do modelo: `533 MB → 384 MB`), **`20/32`** na faixa e **`0/11` falsos positivos críticos**
+- **RAM (`totalPss`):** **`598,6 → 610,8 MB`** (platô plano sem *memory leak*)
+
+### 9.2 Suíte Metamórfica do Semeador (`semeador_metamorphic_motog30.jsonl`, 13/13 `OK` em `73,1 s`)
+- **Escada de Monotonicidade:** `0.0 → 2.5 → 5.0 → 7.5 → 10.0`
+- **Invariância de Ordem (`P4 → P1`):** `10.0 / 10` (`Δ = 0.0`)
+- **Troca de Papéis (`ROLE_SWAP_TRAP`):** `0.0 / 10` (`C = 0.98–1.00`, feedback firme sem elogio, **exatas 9 arestas puras de Mateus 13**, zero vazamento de Éfeso/Esmirna)
+- **Negação Mínima Cirúrgica (`P4`):** `6.2 / 10` (`P1..P3 ENTAIL`, apenas `P4 CONTRADICTION C=0.84`)
+- **Paráfrase Zero-Overlap (`2.5/10`):** registra honestamente o limite do NLI generalista frente a alegorias sem nenhum termo da metáfora (`semente`/`aves`/`sol`/`espinhos`)
+- **Regressão Cronológica Daniel 2:** narração reversa válida **`10.0 / 10` em `1,70 s` (`4` chamadas ONNX)**; `"Primeiro veio Roma, depois Grécia..."` **`0.0 / 10` (`6` violações)**; enumeração seca errada **`0.0 / 10` em `1,23 s` (`1` violação)**
+
+### 9.3 Preview Real de Bioquímica — BioBlocks no Mesmo Binário (`professor_redteam_motog30.jsonl`)
+- **`BIO01` Canônica (Glicólise, Krebs, Cadeia Respiratória, Transporte Passivo):** **`10.0 / 10`** (`E = 1.00, 1.00, 0.98, 1.00`)
+- **`BIO02` Paráfrase natural de graduando (UFABC):** **`10.0 / 10` em `3,46 s` (`4` chamadas ONNX — Short-Circuit 100%)** (`E = 0.99, 0.95, 0.91, 0.72`)
+- **`BIO03` 4 Contradições Bioquímicas Graves:** **`0.0 / 10`** (`C = 1.00, 0.97, 0.93, 1.00`)
+- **`BIO04` Parcial 50%:** originou a correção de desligar `W=3` quando NLI está ativo *(pendente apenas re-executar `ProfessorRedTeamOnDeviceTest` para registrar `5.0/10` pós-fix e testar os chips na tela em Modo Avião antes de sexta)*.
