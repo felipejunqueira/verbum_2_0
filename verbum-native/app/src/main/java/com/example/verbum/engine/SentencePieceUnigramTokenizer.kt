@@ -35,6 +35,10 @@ class SentencePieceUnigramTokenizer private constructor(
     val eosId: Int = DEFAULT_EOS_ID,
     private val pairMiddleSepIds: IntArray = intArrayOf(eosId, eosId),
     private val pairEndSepIds: IntArray = intArrayOf(eosId),
+    private val singleStartIds: IntArray = intArrayOf(bosId),
+    private val singleStartTypeIds: IntArray = intArrayOf(0),
+    private val singleEndIds: IntArray = intArrayOf(eosId),
+    private val singleEndTypeIds: IntArray = intArrayOf(0),
     private val segmentATypeId: Int = 0,
     private val segmentBTypeId: Int = 0,
     private val middleSepTypeIds: IntArray = IntArray(pairMiddleSepIds.size) { 0 },
@@ -127,6 +131,7 @@ class SentencePieceUnigramTokenizer private constructor(
             val scoreList = ArrayList<Float>(250_200)
             val addedTokens = HashMap<String, Int>(16)
             val postSpecialTokens = HashMap<String, Int>(16)
+            val singleElements = ArrayList<PairElement>(4)
             val pairElements = ArrayList<PairElement>(8)
 
             var maxLen = 1
@@ -171,7 +176,7 @@ class SentencePieceUnigramTokenizer private constructor(
                             prependScheme = pre.prependScheme
                             splitOnMetaspace = pre.split
                         }
-                        "post_processor" -> parsePostProcessor(stream, postSpecialTokens, pairElements)
+                        "post_processor" -> parsePostProcessor(stream, postSpecialTokens, singleElements, pairElements)
                         "model" -> {
                             val modelMeta = parseModelSection(stream, pieceToId, scoreList)
                             foundVocab = modelMeta.foundVocab
@@ -223,6 +228,32 @@ class SentencePieceUnigramTokenizer private constructor(
             var middleTypes = IntArray(middleIds.size) { 0 }
             var endIds = intArrayOf(eosId)
             var endTypes = intArrayOf(segBTypeId)
+            var singleStartIds = intArrayOf(bosId)
+            var singleStartTypes = intArrayOf(0)
+            var singleEndIds = intArrayOf(eosId)
+            var singleEndTypes = intArrayOf(0)
+
+            if (singleElements.isNotEmpty()) {
+                val sStart = ArrayList<Pair<Int, Int>>(2)
+                val sEnd = ArrayList<Pair<Int, Int>>(2)
+                var seenSeqA = false
+                for (elem in singleElements) {
+                    if (elem.isSequence) {
+                        seenSeqA = true
+                    } else {
+                        val resolved = resolveTokenId(elem.id) ?: if (!seenSeqA) bosId else eosId
+                        if (!seenSeqA) sStart.add(resolved to elem.typeId) else sEnd.add(resolved to elem.typeId)
+                    }
+                }
+                if (sStart.isNotEmpty()) {
+                    singleStartIds = IntArray(sStart.size) { sStart[it].first }
+                    singleStartTypes = IntArray(sStart.size) { sStart[it].second }
+                }
+                if (sEnd.isNotEmpty()) {
+                    singleEndIds = IntArray(sEnd.size) { sEnd[it].first }
+                    singleEndTypes = IntArray(sEnd.size) { sEnd[it].second }
+                }
+            }
 
             if (pairElements.isNotEmpty()) {
                 val startSpecs = ArrayList<Pair<Int, Int>>(2)
@@ -280,6 +311,10 @@ class SentencePieceUnigramTokenizer private constructor(
                 eosId = eosId,
                 pairMiddleSepIds = middleIds,
                 pairEndSepIds = endIds,
+                singleStartIds = singleStartIds,
+                singleStartTypeIds = singleStartTypes,
+                singleEndIds = singleEndIds,
+                singleEndTypeIds = singleEndTypes,
                 segmentATypeId = segATypeId,
                 segmentBTypeId = segBTypeId,
                 middleSepTypeIds = middleTypes,
@@ -504,6 +539,7 @@ class SentencePieceUnigramTokenizer private constructor(
         private fun parsePostProcessor(
             stream: JsonStreamReader,
             specialTokensOut: MutableMap<String, Int>,
+            singleOut: MutableList<PairElement>,
             pairOut: MutableList<PairElement>
         ) {
             stream.skipWhitespace()
@@ -531,6 +567,7 @@ class SentencePieceUnigramTokenizer private constructor(
                 stream.expectChar(':')
                 when (k) {
                     "special_tokens" -> parsePostSpecialTokens(stream, specialTokensOut)
+                    "single" -> parseTemplateArray(stream, singleOut)
                     "pair" -> parseTemplateArray(stream, pairOut)
                     else -> stream.skipValue()
                 }
@@ -963,6 +1000,38 @@ class SentencePieceUnigramTokenizer private constructor(
 
     val vocabSize: Int get() = scores.size
     val pairSeparatorCount: Int get() = pairMiddleSepIds.size
+
+    fun encodeSingle(
+        text: String,
+        maxLength: Int = DEFAULT_MAX_LENGTH
+    ): EncodedPair {
+        val contentIds = encodeText(text).toMutableList()
+        val specialTokenCount = singleStartIds.size + singleEndIds.size
+        val budget = (maxLength - specialTokenCount).coerceAtLeast(0)
+        while (contentIds.size > budget && contentIds.isNotEmpty()) {
+            contentIds.removeAt(contentIds.lastIndex)
+        }
+
+        val totalLen = contentIds.size + specialTokenCount
+        val ids = LongArray(totalLen)
+        val mask = LongArray(totalLen) { 1L }
+        val typeIds = LongArray(totalLen)
+
+        var idx = 0
+        for (i in singleStartIds.indices) {
+            ids[idx] = singleStartIds[i].toLong()
+            typeIds[idx++] = singleStartTypeIds[i].toLong()
+        }
+        for (t in contentIds) {
+            ids[idx] = t.toLong()
+            typeIds[idx++] = segmentATypeId.toLong()
+        }
+        for (i in singleEndIds.indices) {
+            ids[idx] = singleEndIds[i].toLong()
+            typeIds[idx++] = singleEndTypeIds[i].toLong()
+        }
+        return EncodedPair(inputIds = ids, attentionMask = mask, tokenTypeIds = typeIds)
+    }
 
     fun encodePair(
         premise: String,

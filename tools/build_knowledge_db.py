@@ -6,7 +6,7 @@ Arquitetura Plug-and-Play (Domain Packs)
 ----------------------------------------
 Este módulo contém **zero conteúdo de domínio embutido**. Toda a definição de
 passagens, nós, aliases, arestas e autotestes semânticos reside em módulos
-independentes dentro de `tools/domain_packs/` (por padrão, `semeador_pack.py`).
+independentes dentro de `tools/domain_packs/` (por padrão, `bom_samaritano_pack.py`).
 
 Para adicionar um novo domínio (por exemplo, `bioblocks_glicolise_pack.py`)
 **sem alterar uma única linha deste script**:
@@ -45,9 +45,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from domain_packs import DomainPack, discover_packs, load_pack  # noqa: E402
-
-DEFAULT_PACK_ID = "semeador"
+from domain_packs import DEFAULT_PACK_ID, DomainPack, discover_packs, load_pack  # noqa: E402
 
 DB_PATH = TOOLS_DIR.parent / "verbum-native/app/src/main/assets/conhecimento.db"
 

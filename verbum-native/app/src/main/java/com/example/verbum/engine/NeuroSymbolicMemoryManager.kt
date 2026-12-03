@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.withLock
  */
 enum class ActiveEngine {
     NONE,
+    EMBEDDING_ENCODER,
     NLI_ENCODER,
     MINI_LLM
 }

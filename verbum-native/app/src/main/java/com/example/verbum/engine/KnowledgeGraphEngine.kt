@@ -70,7 +70,8 @@ data class GraphQueryResult(
     val topRankedNodes: List<Pair<GraphNode, Float>>,
     val bridges: List<String>,
     val references: List<String>,
-    val subgraphEdges: List<String> = emptyList()
+    val subgraphEdges: List<String> = emptyList(),
+    val topologicalNegativeProof: Boolean = false
 )
 
 /**
@@ -86,6 +87,8 @@ class KnowledgeGraphEngine(
 ) {
     val nodeCount: Int get() = nodes.size
     val edgeCount: Int get() = adjacency.values.sumOf { it.size }
+
+    fun getAllPassages(): List<GraphPassage> = passages.values.sortedBy { it.id }
 
     /**
      * Identifica nós âncora no texto do usuário via normalização de acentos e aliases.
@@ -162,6 +165,59 @@ class KnowledgeGraphEngine(
             }
         }
         return emptyList()
+    }
+
+    /**
+     * BFS bidirecional (grafo não-direcionado) de caminho mínimo até [maxHops] saltos.
+     */
+    fun findUndirectedShortestPath(originId: Int, targetId: Int, maxHops: Int = 3): List<Int> {
+        if (originId == targetId) return listOf(originId)
+        val undirected = HashMap<Int, MutableSet<Int>>()
+        for (edges in adjacency.values) {
+            for (edge in edges) {
+                undirected.getOrPut(edge.fromId) { LinkedHashSet() }.add(edge.toId)
+                undirected.getOrPut(edge.toId) { LinkedHashSet() }.add(edge.fromId)
+            }
+        }
+        val queue = ArrayDeque<List<Int>>()
+        val visited = HashSet<Int>()
+        queue.addLast(listOf(originId))
+        visited.add(originId)
+
+        while (queue.isNotEmpty()) {
+            val path = queue.removeFirst()
+            val current = path.last()
+            if (path.size - 1 >= maxHops) continue
+            for (neighborId in undirected[current].orEmpty()) {
+                if (neighborId == targetId) return path + neighborId
+                if (visited.add(neighborId)) {
+                    queue.addLast(path + neighborId)
+                }
+            }
+        }
+        return emptyList()
+    }
+
+    /**
+     * Prova Negativa Topológica (Matriz.pdf Cap. 3): retorna `true` se não há âncoras no domínio
+     * (`anchorNodes.isEmpty()`) OU se há `>= 2` âncoras sem nenhum caminho direcionado/não-direcionado
+     * dentro de `maxHops = 3` conectando pares de âncoras.
+     */
+    fun checkTopologicalNegativeProof(anchorNodes: List<GraphNode>, maxHops: Int = 3): Boolean {
+        if (anchorNodes.isEmpty()) return true
+        if (anchorNodes.size < 2) return false
+        for (i in anchorNodes.indices) {
+            for (j in i + 1 until anchorNodes.size) {
+                val a = anchorNodes[i].id
+                val b = anchorNodes[j].id
+                if (findShortestPath(a, b, maxHops).isNotEmpty() ||
+                    findUndirectedShortestPath(a, b, maxHops).isNotEmpty()
+                ) {
+                    return false
+                }
+            }
+        }
+        return true
     }
 
     fun hasTemporalOrContrastiveConnectives(normalizedText: String): Boolean =
@@ -426,7 +482,14 @@ class KnowledgeGraphEngine(
             rawAnchors
         }
         if (anchors.isEmpty()) {
-            return GraphQueryResult(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+            return GraphQueryResult(
+                anchorNodes = emptyList(),
+                topRankedNodes = emptyList(),
+                bridges = emptyList(),
+                references = emptyList(),
+                subgraphEdges = emptyList(),
+                topologicalNegativeProof = true
+            )
         }
         val scores = personalizedPageRank(anchors.map { it.id })
         val topRanked = scores.entries
@@ -449,7 +512,12 @@ class KnowledgeGraphEngine(
         }
 
         if (anchors.size >= 2) {
-            val path = findShortestPath(anchors[0].id, anchors[1].id, maxHops = 3)
+            val directedPath = findShortestPath(anchors[0].id, anchors[1].id, maxHops = 3)
+            val path = if (directedPath.size >= 2) {
+                directedPath
+            } else {
+                findUndirectedShortestPath(anchors[0].id, anchors[1].id, maxHops = 3)
+            }
             val pathInScope = allowedNodeIds.isNullOrEmpty() || path.all { it in allowedNodeIds }
             if (path.size >= 2 && pathInScope) {
                 val formatted = path.mapNotNull { nodes[it]?.name?.replace("_", " ") }.joinToString(" → ")
@@ -486,12 +554,15 @@ class KnowledgeGraphEngine(
             .distinct()
             .take(10)
 
+        val negativeProof = checkTopologicalNegativeProof(anchors, maxHops = 3)
+
         return GraphQueryResult(
             anchorNodes = anchors,
             topRankedNodes = topRanked,
             bridges = bridges.distinct().take(4),
             references = refSet.toList(),
-            subgraphEdges = subgraphEdges
+            subgraphEdges = subgraphEdges,
+            topologicalNegativeProof = negativeProof
         )
     }
 

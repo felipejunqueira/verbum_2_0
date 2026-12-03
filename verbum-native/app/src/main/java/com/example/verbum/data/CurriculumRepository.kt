@@ -48,6 +48,8 @@ class CurriculumRepository {
         return allLessons.find { it.id == lessonId }
     }
 
+    fun getActiveDomainPack() = ActiveDomainPack.current
+
     fun buildDiscursiveLabLesson(completedLessonIds: Set<String>): Lesson =
         ActiveDomainPack.current.buildLabLesson(
             isCompleted = completedLessonIds.contains(DISCURSIVE_LAB_LESSON_ID)

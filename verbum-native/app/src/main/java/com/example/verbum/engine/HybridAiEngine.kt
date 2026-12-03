@@ -1,6 +1,7 @@
 package com.example.verbum.engine
 
 import android.content.Context
+import com.example.verbum.domain.ActiveDomainPack
 import com.example.verbum.model.EvaluationResult
 import com.example.verbum.model.TheologicalConcept
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +59,8 @@ class HybridAiEngine(
         prompt: String,
         studentAnswer: String,
         concepts: List<TheologicalConcept>,
-        biblicalReference: String = ""
+        biblicalReference: String = "",
+        enableBestOfNSurface: Boolean = false
     ): EvaluationResult {
         if (evaluator != null && feedbackGenerator != null) {
             val raw = evaluator.evaluate(concepts, studentAnswer)
@@ -82,42 +84,75 @@ class HybridAiEngine(
             )
         }
 
-        return pipeline.evaluate(prompt, studentAnswer, concepts, biblicalReference)
+        return pipeline.evaluate(prompt, studentAnswer, concepts, biblicalReference, enableBestOfNSurface)
     }
 
     suspend fun evaluateByRubricId(
         rubricId: String,
         prompt: String,
         studentAnswer: String,
-        biblicalReference: String = ""
+        biblicalReference: String = "",
+        enableBestOfNSurface: Boolean = false
     ): EvaluationResult {
         val concepts = TheologicalRubrics.getRubric(rubricId)
-        return evaluateAnswer(prompt, studentAnswer, concepts, biblicalReference)
+        return evaluateAnswer(prompt, studentAnswer, concepts, biblicalReference, enableBestOfNSurface)
     }
 
     override suspend fun answerBibleQuestion(userMessage: String): KnowledgeQueryResult =
         generateTutorReply(userMessage)
 
     suspend fun generateTutorReply(userMessage: String): KnowledgeQueryResult {
-        val rag = BiblicalKnowledgeEngine.query(userMessage)
+        val hybridSearch = pipeline.hybridSearchEngine.search(userMessage, topK = 3)
         val graphContext = pipeline.knowledgeGraph.queryRelationalContext(userMessage)
-        val enrichedFacts = (rag.atomicFacts + graphContext.bridges).distinct()
-        val enrichedRefs = (rag.biblicalReferences + graphContext.references).distinct()
+        val rag = BiblicalKnowledgeEngine.query(userMessage)
+
+        val hybridFacts = hybridSearch.hits.map { "${it.reference}: ${it.snippet}" }
+        val hybridRefs = hybridSearch.hits.map { it.reference }
+
+        val hasDomainMatch = hybridFacts.isNotEmpty() || graphContext.anchorNodes.isNotEmpty()
+        val enrichedFacts = if (hasDomainMatch && !rag.found) {
+            (hybridFacts + graphContext.bridges).distinct()
+        } else {
+            (rag.atomicFacts + hybridFacts + graphContext.bridges).distinct()
+        }
+        val enrichedRefs = if (hasDomainMatch && !rag.found) {
+            (hybridRefs + graphContext.references).distinct()
+        } else {
+            (rag.biblicalReferences + hybridRefs + graphContext.references).distinct()
+        }
+
+        val baseConciseAnswer = when {
+            rag.found -> rag.conciseAnswer
+            hybridFacts.isNotEmpty() -> {
+                val topPassage = hybridSearch.hits.first()
+                "${topPassage.reference} — ${topPassage.snippet}"
+            }
+            graphContext.bridges.isNotEmpty() ->
+                "Encontrei estas conexões no Grafo de Conhecimento (${ActiveDomainPack.current.displayName}): ${graphContext.bridges.take(2).joinToString("; ")}."
+            graphContext.topologicalNegativeProof ->
+                "A base verificada não estabelece essa relação ou passagem no domínio ativo (${ActiveDomainPack.current.displayName})."
+            else -> rag.conciseAnswer
+        }
 
         val provider = pipeline.gemmaProvider
-        if (!rag.found || provider == null || !provider.isModelReady()) {
-            return if (!rag.found && graphContext.bridges.isNotEmpty()) {
-                val bridgeText = "Encontrei estas conexões no Grafo Bíblico: ${graphContext.bridges.take(2).joinToString("; ")}."
+        if ((!rag.found && !hasDomainMatch) || provider == null || !provider.isModelReady()) {
+            return if (!rag.found && hasDomainMatch) {
                 KnowledgeQueryResult(
                     found = true,
-                    title = graphContext.anchorNodes.firstOrNull()?.name?.replace("_", " ") ?: "Grafo Bíblico",
-                    conciseAnswer = bridgeText,
-                    atomicFacts = graphContext.bridges,
-                    biblicalReferences = graphContext.references,
-                    confidence = 0.65f
+                    title = graphContext.anchorNodes.firstOrNull()?.name?.replace("_", " ")
+                        ?: ActiveDomainPack.current.displayName,
+                    atomicFacts = enrichedFacts,
+                    conciseAnswer = baseConciseAnswer,
+                    biblicalReferences = enrichedRefs,
+                    confidence = hybridSearch.hits.firstOrNull()?.cosineSimilarity?.coerceIn(0.55f, 0.99f)
+                        ?: 0.70f
                 )
             } else {
-                rag.copy(atomicFacts = enrichedFacts, biblicalReferences = enrichedRefs)
+                rag.copy(
+                    atomicFacts = enrichedFacts,
+                    conciseAnswer = baseConciseAnswer,
+                    biblicalReferences = enrichedRefs
+                )
             }
         }
 
@@ -126,13 +161,16 @@ class HybridAiEngine(
                 userMessage = userMessage,
                 atomicFacts = enrichedFacts,
                 references = enrichedRefs,
-                fallbackText = rag.conciseAnswer
+                fallbackText = baseConciseAnswer
             )
         }
-        return rag.copy(
-            conciseAnswer = reply,
+        return KnowledgeQueryResult(
+            found = rag.found || hasDomainMatch,
+            title = if (rag.found) rag.title else ActiveDomainPack.current.displayName,
             atomicFacts = enrichedFacts,
-            biblicalReferences = enrichedRefs
+            conciseAnswer = reply,
+            biblicalReferences = enrichedRefs,
+            confidence = if (rag.found) rag.confidence else 0.80f
         )
     }
 

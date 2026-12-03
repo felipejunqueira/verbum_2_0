@@ -30,9 +30,11 @@ class VerbumEvaluationPipeline(
     val gemmaProvider: OnDeviceInferenceProvider? = null,
     val nliEncoder: NliCrossEncoder? = null,
     val knowledgeGraph: KnowledgeGraphEngine = ActiveDomainPack.current.createFallbackGraph(),
+    val embeddingEncoder: DenseEmbeddingEncoder? = null,
     val memoryManager: NeuroSymbolicMemoryManager = NeuroSymbolicMemoryManager(
         onUnload = { engine ->
             when (engine) {
+                ActiveEngine.EMBEDDING_ENCODER -> runCatching { embeddingEncoder?.close() }
                 ActiveEngine.NLI_ENCODER -> runCatching { nliEncoder?.close() }
                 ActiveEngine.MINI_LLM -> runCatching { (gemmaProvider as? LiteRtLmProvider)?.close() }
                 ActiveEngine.NONE -> Unit
@@ -40,12 +42,20 @@ class VerbumEvaluationPipeline(
         }
     ),
     val executionPolicy: TierExecutionPolicy = TierExecutionPolicy(nCandidates = 3, enableSecondNliReload = true),
-    val timeoutMillis: Long = DEFAULT_TIMEOUT_MS
+    val timeoutMillis: Long = DEFAULT_TIMEOUT_MS,
+    private val appContext: Context? = null
 ) {
     companion object {
         const val DEFAULT_TIMEOUT_MS: Long = 45_000L
         private const val TELEMETRY_TAG = "VerbumTelemetry"
     }
+
+    val hybridSearchEngine: HybridSearchEngine = HybridSearchEngine(
+        knowledgeGraph = knowledgeGraph,
+        embeddingEncoder = embeddingEncoder,
+        context = appContext,
+        memoryManager = memoryManager
+    )
 
     private val neuroSymbolicAsag: NeuroSymbolicAsagEngine = NeuroSymbolicAsagEngine(
         nliEncoder = nliEncoder,
@@ -76,10 +86,12 @@ class VerbumEvaluationPipeline(
         ),
         nliEncoder = OnnxNliCrossEncoder(context),
         knowledgeGraph = KnowledgeGraphEngine.fromContext(context),
+        embeddingEncoder = OnnxEmbeddingEncoder(context),
         executionPolicy = TierExecutionPolicy.forTier(
             NeuroSymbolicMemoryManager.detectMemoryProfile(context).tier
         ),
-        timeoutMillis = timeoutMillis
+        timeoutMillis = timeoutMillis,
+        appContext = context.applicationContext
     )
 
     private val fallbackWarmupState = MutableStateFlow(
@@ -143,13 +155,21 @@ class VerbumEvaluationPipeline(
         prompt: String,
         studentAnswer: String,
         concepts: List<TheologicalConcept>,
-        biblicalReference: String = ""
+        biblicalReference: String = "",
+        enableBestOfNSurface: Boolean = false
     ): EvaluationResult {
         val totalStart = System.nanoTime()
         val onnxEnc = nliEncoder as? OnnxNliCrossEncoder
         onnxEnc?.resetBatchMetrics()
 
-        // Estágio 1 em Dispatchers.Default (NUNCA bloqueia a Main Thread durante tokenização/ONNX)
+        // Estágio 0 (Fluxo 2 ASAG — Matriz.pdf Cap. 4.4): SQLite FTS5 BM25 leve (< 2 ms, 0 MB RAM).
+        // NÃO carrega OnnxEmbeddingEncoder para não evictar mDeBERTa-v3 da RAM nem pontuar por cosseno.
+        val trimmedAnswer = studentAnswer.trim()
+        val hybridResult = withContext(Dispatchers.Default) {
+            hybridSearchEngine.searchFtsOnly(trimmedAnswer, topK = 5)
+        }
+
+        // Estágio 1 em Dispatchers.Default (Cross-Encoder NLI residente em RAM + Grafo PPR/BFS + Prova Negativa)
         val stage1Start = System.nanoTime()
         val stage1 = withContext(Dispatchers.Default) {
             neuroSymbolicAsag.evaluate(
@@ -164,16 +184,30 @@ class VerbumEvaluationPipeline(
         val tokLoadMs = onnxEnc?.lastTokenizerLoadMs ?: 0L
         val sessLoadMs = onnxEnc?.lastSessionLoadMs ?: 0L
 
-        // Estágio 2: Realização de Superfície (2–3 frases, máx. 4 linhas) + Best-of-N (quando política permitir)
+        // Estágio 2: Realização de Superfície (Template Determinístico ou Best-of-N SLM + NLI sob demanda)
         val stage2Start = System.nanoTime()
         val nliVerifier: (suspend (String, String) -> Float)? =
-            if (executionPolicy.enableSecondNliReload && nliEncoder != null && nliEncoder.isReady()) {
+            if ((enableBestOfNSurface || executionPolicy.enableSecondNliReload) &&
+                nliEncoder != null && nliEncoder.isReady()
+            ) {
                 { premise, draft -> nliEncoder.contradictionRisk(premise, draft) }
             } else {
                 null
             }
 
-        val realization = surfaceRealizer.realize(
+        val activeRealizer = if (enableBestOfNSurface) {
+            SurfaceRealizerEngine(
+                memoryManager = memoryManager,
+                nCandidates = 2,
+                enableSecondNliReload = (nliVerifier != null),
+                enableLlmSurfaceRealization = true,
+                draftTimeoutMs = timeoutMillis
+            )
+        } else {
+            surfaceRealizer
+        }
+
+        val realization = activeRealizer.realize(
             prompt = prompt,
             studentAnswer = studentAnswer,
             factualPlan = plan,
@@ -204,17 +238,24 @@ class VerbumEvaluationPipeline(
             totalMs = totalMs,
             onnxCallCount = onnxCalls,
             ramPssMb = ramPssMb,
-            nativeHeapMb = nativeHeapMb
+            nativeHeapMb = nativeHeapMb,
+            hybridSearchMs = hybridResult.latencyMs
         )
         runCatching {
             Log.i(
                 TELEMETRY_TAG,
                 "ASAG score=${plan.score} nli=${stage1.nliActive} llm=${realization.isNeural} " +
-                    "bestOfN=${realization.bestOfNVerified} onnxCalls=$onnxCalls tokMs=$tokLoadMs " +
-                    "sessMs=$sessLoadMs stage1Ms=$stage1Ms stage2Ms=$stage2Ms totalMs=$totalMs " +
+                    "bestOfN=${realization.bestOfNVerified} hybridMs=${hybridResult.latencyMs} " +
+                    "onnxCalls=$onnxCalls tokMs=$tokLoadMs sessMs=$sessLoadMs " +
+                    "stage1Ms=$stage1Ms stage2Ms=$stage2Ms totalMs=$totalMs " +
                     "ramPssMb=$ramPssMb nativeHeapMb=$nativeHeapMb"
             )
         }
+
+        val realizerMode = resolveSurfaceRealizerMode(
+            enableBestOfNSurface = enableBestOfNSurface,
+            realization = realization
+        )
 
         val engineLabel = buildEngineBadge(
             nliActive = stage1.nliActive,
@@ -240,26 +281,54 @@ class VerbumEvaluationPipeline(
             bestOfNVerified = realization.bestOfNVerified,
             timings = timings,
             subgraphEdges = plan.subgraphEdges,
-            chronologicalDiagnostic = plan.chronologicalDiagnostic
+            chronologicalDiagnostic = plan.chronologicalDiagnostic,
+            hybridSearchHits = hybridResult.hits,
+            hybridSearchUsedEmbeddings = hybridResult.usedDenseEmbeddings,
+            hybridSearchMs = hybridResult.latencyMs,
+            pprTopNodes = plan.pprTopNodes,
+            topologicalNegativeProof = plan.topologicalNegativeProof,
+            bestOfNDraftsCount = realization.draftsEvaluated,
+            bestOfNLowestContradiction = realization.lowestContradictionRisk,
+            surfaceRealizerMode = realizerMode
         )
+    }
+
+    private fun resolveSurfaceRealizerMode(
+        enableBestOfNSurface: Boolean,
+        realization: SurfaceRealizationResult
+    ): String = when {
+        !enableBestOfNSurface && !executionPolicy.enableLlmSurfaceRealization ->
+            "Template Determinístico (FactualPlan)"
+        gemmaProvider == null || !gemmaProvider.isModelReady() ->
+            "Template Determinístico (SLM não instalado)"
+        realization.bestOfNVerified && realization.isNeural ->
+            "Best-of-N (SLM + NLI Verificado)"
+        realization.bestOfNVerified && !realization.isNeural ->
+            "Best-of-N → Fallback Seguro (NLI vetou risco)"
+        realization.isNeural ->
+            "${gemmaProvider.providerName} + Orbis4OutputGuard"
+        else ->
+            "Template Determinístico (FactualPlan)"
     }
 
     suspend fun evaluateByRubricId(
         rubricId: String,
         prompt: String,
         studentAnswer: String,
-        biblicalReference: String = ""
+        biblicalReference: String = "",
+        enableBestOfNSurface: Boolean = false
     ): EvaluationResult {
         val concepts = TheologicalRubrics.getRubric(rubricId)
-        return evaluate(prompt, studentAnswer, concepts, biblicalReference)
+        return evaluate(prompt, studentAnswer, concepts, biblicalReference, enableBestOfNSurface)
     }
 
     suspend fun evaluateAnswer(
         prompt: String,
         studentAnswer: String,
         concepts: List<TheologicalConcept>,
-        biblicalReference: String = ""
-    ): EvaluationResult = evaluate(prompt, studentAnswer, concepts, biblicalReference)
+        biblicalReference: String = "",
+        enableBestOfNSurface: Boolean = false
+    ): EvaluationResult = evaluate(prompt, studentAnswer, concepts, biblicalReference, enableBestOfNSurface)
 
     fun evaluateDiagnostic(
         concepts: List<TheologicalConcept>,

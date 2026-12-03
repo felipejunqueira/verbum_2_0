@@ -86,5 +86,5 @@ interface MicroWorldDomainPack {
  */
 object ActiveDomainPack {
     @Volatile
-    var current: MicroWorldDomainPack = SemeadorDomainPack
+    var current: MicroWorldDomainPack = BomSamaritanoDomainPack
 }

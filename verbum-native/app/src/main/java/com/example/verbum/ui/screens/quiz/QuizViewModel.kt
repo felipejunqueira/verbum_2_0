@@ -32,6 +32,8 @@ data class QuizUiState(
     val xpEarned: Int = 0,
     val gemsEarned: Int = 0,
     val isXRayMode: Boolean = false,
+    val isBestOfNEnabled: Boolean = false,
+    val isLlmAvailable: Boolean = false,
     val nliWarmupState: NliWarmupState = NliWarmupState.IDLE
 ) {
     val currentQuestion: Question?
@@ -73,7 +75,8 @@ class QuizViewModel(
         _uiState.update {
             it.copy(
                 lesson = lesson,
-                hearts = currentProgress.hearts
+                hearts = currentProgress.hearts,
+                isLlmAvailable = aiEngine.pipeline.isModelReady
             )
         }
         if (lesson?.questions?.any { it is DiscursiveQuestion } == true) {
@@ -85,9 +88,17 @@ class QuizViewModel(
         _uiState.update { it.copy(isXRayMode = !it.isXRayMode) }
     }
 
-    fun retryCurrentQuestion() {
+    fun toggleBestOfN() {
+        _uiState.update { it.copy(isBestOfNEnabled = !it.isBestOfNEnabled) }
+    }
+
+    fun selectQuestion(index: Int) {
+        val lesson = _uiState.value.lesson ?: return
+        if (index !in lesson.questions.indices) return
+        if (index == _uiState.value.currentQuestionIndex) return
         _uiState.update {
             it.copy(
+                currentQuestionIndex = index,
                 selectedMultipleChoiceOption = null,
                 discursiveAnswerText = "",
                 isEvaluating = false,
@@ -96,6 +107,24 @@ class QuizViewModel(
                 isCurrentAnswerCorrect = false
             )
         }
+    }
+
+    fun retryCurrentQuestion(clearText: Boolean = false) {
+        _uiState.update { state ->
+            state.copy(
+                selectedMultipleChoiceOption = null,
+                discursiveAnswerText = if (clearText) "" else state.discursiveAnswerText,
+                isEvaluating = false,
+                evaluationResult = null,
+                isAnswerSubmitted = false,
+                isCurrentAnswerCorrect = false
+            )
+        }
+    }
+
+    fun clearDiscursiveText() {
+        if (_uiState.value.isAnswerSubmitted) return
+        _uiState.update { it.copy(discursiveAnswerText = "") }
     }
 
     fun selectOption(optionIndex: Int) {
@@ -118,7 +147,7 @@ class QuizViewModel(
                 val isCorrect = selected == question.correctOptionIndex
 
                 if (!isCorrect) {
-                    val alive = progressRepository.deductHeart()
+                    progressRepository.deductHeart()
                     _uiState.update { it.copy(hearts = progressRepository.progress.value.hearts) }
                 }
 
@@ -137,12 +166,13 @@ class QuizViewModel(
                 viewModelScope.launch {
                     _uiState.update { it.copy(isEvaluating = true) }
 
-                    // Avaliação pela Matriz Híbrida Neuro-Simbólica (NLI + Grafo + Best-of-N)
+                    // Avaliação pela Matriz Híbrida Neuro-Simbólica (Busca Híbrida + PPR/Grafo + NLI + Best-of-N opcional)
                     val result = aiEngine.evaluateAnswer(
                         prompt = question.prompt,
                         studentAnswer = studentText,
                         concepts = question.rubricConcepts,
-                        biblicalReference = question.biblicalReference
+                        biblicalReference = question.biblicalReference,
+                        enableBestOfNSurface = state.isBestOfNEnabled
                     )
 
                     if (!result.isPassed) {

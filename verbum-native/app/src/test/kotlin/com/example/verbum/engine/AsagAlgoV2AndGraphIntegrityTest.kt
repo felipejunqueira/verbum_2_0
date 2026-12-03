@@ -1,5 +1,6 @@
 package com.example.verbum.engine
 
+import com.example.verbum.domain.BomSamaritanoDomainPack
 import com.example.verbum.domain.SemeadorDomainPack
 import com.example.verbum.model.FactualPlan
 import com.example.verbum.model.NliProbabilities
@@ -72,12 +73,103 @@ class AsagAlgoV2AndGraphIntegrityTest {
     )
 
     @Test
-    fun `Semeador domain pack and conhecimento db are isolated to 9 nodes 9 edges and 1 passage without legacy leakage`() {
+    fun `BomSamaritano active domain pack and conhecimento db are isolated to 10 nodes 9 edges and 8 passages without legacy leakage`() {
         val allRubrics = TheologicalRubrics.allRubrics()
-        assertEquals(1, allRubrics.size)
-        assertEquals(SemeadorDomainPack.RUBRIC_ID, allRubrics.single().id)
-        assertEquals(4, TheologicalRubrics.MATEUS_13_SEMEADOR.size)
-        assertEquals(10.0f, TheologicalRubrics.MATEUS_13_SEMEADOR.sumOf { it.weight.toDouble() }.toFloat(), 0.01f)
+        assertEquals(4, allRubrics.size)
+        assertEquals(
+            listOf(
+                BomSamaritanoDomainPack.Q1_ID,
+                BomSamaritanoDomainPack.Q2_ID,
+                BomSamaritanoDomainPack.Q3_ID,
+                BomSamaritanoDomainPack.Q4_ID
+            ),
+            allRubrics.map { it.id }
+        )
+        allRubrics.forEach { rubric ->
+            assertEquals(10.0f, rubric.concepts.sumOf { it.weight.toDouble() }.toFloat(), 0.01f)
+            rubric.concepts.forEach { concept ->
+                assertTrue("alternativeStatements deve ser vazio em ${concept.id}", concept.alternativeStatements.isEmpty())
+                assertTrue("negations deve ser vazio em ${concept.id}", concept.negations.isEmpty())
+            }
+        }
+        assertEquals(4, BomSamaritanoDomainPack.labQuestions.size)
+        BomSamaritanoDomainPack.labQuestions.forEach { q ->
+            assertEquals(4, BomSamaritanoDomainPack.getQuickTestChips(q.id).size)
+        }
+
+        val fallbackGraph = BomSamaritanoDomainPack.createFallbackGraph()
+        assertEquals(10, fallbackGraph.nodeCount)
+        assertEquals(9, fallbackGraph.edgeCount)
+        assertEquals(8, fallbackGraph.getAllPassages().size)
+
+        val bomSamaritanoAnchors = fallbackGraph.findAnchorNodes(
+            "viajante estrada assaltantes sacerdote levita samaritano jumento hospedaria hospedeiro proximo"
+        )
+        assertEquals(10, bomSamaritanoAnchors.size)
+        assertTrue(
+            "Fallback graph não pode conter âncoras de Daniel/Apocalipse/Semeador",
+            fallbackGraph.findAnchorNodes(
+                "Efeso Esmirna Babilonia Medo Persia Grecia Roma 457 1844 Sabado Diluvio Semente Boa Terra Espinhos"
+            ).isEmpty()
+        )
+
+        val scoped = fallbackGraph.resolveScopeNodeIds(biblicalReference = "Lucas 10:25-37")
+        assertEquals(10, scoped.size)
+        val query = fallbackGraph.queryRelationalContext(
+            text = "O samaritano sentiu compaixão, levou o viajante à hospedaria e pagou o hospedeiro.",
+            allowedNodeIds = scoped
+        )
+        assertTrue(query.references.any { it.startsWith("Lucas 10:") })
+        assertTrue(query.subgraphEdges.any { it.contains("Samaritano -[LEVA_VIAJANTE_ATE]-> Hospedaria") })
+
+        val dbFile = listOf(
+            File("src/main/assets/conhecimento.db"),
+            File("app/src/main/assets/conhecimento.db")
+        ).firstOrNull { it.exists() && it.isFile }
+        assertTrue("Arquivo assets/conhecimento.db deve existir no módulo app", dbFile != null)
+
+        val rawBytes = dbFile!!.readBytes()
+        val header = rawBytes.copyOfRange(0, 16).toString(Charsets.US_ASCII)
+        assertTrue("conhecimento.db deve ter cabeçalho SQLite válido", header.startsWith("SQLite format 3"))
+
+        val dbAsciiPayload = rawBytes.toString(Charsets.ISO_8859_1)
+        val expectedPassages = listOf(
+            "Lucas 10:25-29", "Lucas 10:30", "Lucas 10:31", "Lucas 10:32",
+            "Lucas 10:33-34a", "Lucas 10:34b", "Lucas 10:35", "Lucas 10:36-37"
+        )
+        for (ref in expectedPassages) {
+            assertTrue("Passagem '$ref' deve existir em conhecimento.db", dbAsciiPayload.contains(ref))
+        }
+        val expectedNodes = listOf(
+            "Viajante", "Estrada", "Assaltantes", "Sacerdote", "Levita",
+            "Samaritano", "Jumento", "Hospedaria", "Hospedeiro", "Proximo"
+        )
+        for (nodeId in expectedNodes) {
+            assertTrue("Node '$nodeId' deve existir em conhecimento.db", dbAsciiPayload.contains(nodeId))
+        }
+        val expectedRelations = listOf(
+            "PERCORRE", "ATACA_E_FERE", "VE_E_IGNORA", "SENTE_COMPAIXAO_E_CUIDA_DE",
+            "COLOCA_VIAJANTE_NO", "LEVA_VIAJANTE_ATE", "PAGA_E_CONFIA_CUIDADOS_AO", "EXEMPLIFICA_CONCEITO_DE"
+        )
+        for (rel in expectedRelations) {
+            assertTrue("Relação '$rel' deve existir em conhecimento.db", dbAsciiPayload.contains(rel))
+        }
+        val forbiddenLegacyMarkers = listOf(
+            "Babilonia", "Medo_Persia", "Purificacao_Santuario_1844", "Purificacao_1844",
+            "Efeso", "Esmirna", "Nova_Jerusalem", "SUCEDIDO_POR",
+            "Beira_do_Caminho", "Solo_Pedregoso", "Boa_Terra"
+        )
+        for (legacy in forbiddenLegacyMarkers) {
+            assertFalse("Marcador legado '$legacy' não deve permanecer em conhecimento.db", dbAsciiPayload.contains(legacy))
+        }
+    }
+
+    @Test
+    fun `Semeador domain pack regression preserves 9 nodes 9 edges and 1 passage without legacy leakage`() {
+        assertEquals(1, SemeadorDomainPack.allRubrics().size)
+        assertEquals(SemeadorDomainPack.RUBRIC_ID, SemeadorDomainPack.allRubrics().single().id)
+        assertEquals(4, SemeadorDomainPack.MATEUS_13_SEMEADOR.size)
+        assertEquals(10.0f, SemeadorDomainPack.MATEUS_13_SEMEADOR.sumOf { it.weight.toDouble() }.toFloat(), 0.01f)
         assertEquals(1, SemeadorDomainPack.labQuestions.size)
         assertEquals("mt13_semeador", SemeadorDomainPack.labQuestions.single().id)
         assertEquals(5, SemeadorDomainPack.getQuickTestChips("mt13_semeador").size)
@@ -85,6 +177,7 @@ class AsagAlgoV2AndGraphIntegrityTest {
         val fallbackGraph = SemeadorDomainPack.createFallbackGraph()
         assertEquals(9, fallbackGraph.nodeCount)
         assertEquals(9, fallbackGraph.edgeCount)
+        assertEquals(1, fallbackGraph.getAllPassages().size)
         val semeadorAnchors = fallbackGraph.findAnchorNodes(
             "semente beira do caminho aves solo pedregoso raiz sol espinhos boa terra fruto"
         )
@@ -101,37 +194,6 @@ class AsagAlgoV2AndGraphIntegrityTest {
         )
         assertEquals(listOf("Mateus 13:3-23"), query.references)
         assertTrue(query.subgraphEdges.any { it.contains("Boa_Terra -[PRODUZ]-> Fruto") })
-
-        val dbFile = listOf(
-            File("src/main/assets/conhecimento.db"),
-            File("app/src/main/assets/conhecimento.db")
-        ).firstOrNull { it.exists() && it.isFile }
-        assertTrue("Arquivo assets/conhecimento.db deve existir no módulo app", dbFile != null)
-
-        val rawBytes = dbFile!!.readBytes()
-        val header = rawBytes.copyOfRange(0, 16).toString(Charsets.US_ASCII)
-        assertTrue("conhecimento.db deve ter cabeçalho SQLite válido", header.startsWith("SQLite format 3"))
-
-        val dbAsciiPayload = rawBytes.toString(Charsets.ISO_8859_1)
-        assertTrue(dbAsciiPayload.contains("Mateus 13:3-23"))
-        val expectedNodes = listOf(
-            "Semente", "Beira_do_Caminho", "Aves", "Solo_Pedregoso",
-            "Raiz", "Sol", "Espinhos", "Boa_Terra", "Fruto"
-        )
-        for (nodeId in expectedNodes) {
-            assertTrue("Node '$nodeId' deve existir em conhecimento.db", dbAsciiPayload.contains(nodeId))
-        }
-        val expectedRelations = listOf("CAI_EM", "ROUBA_EM", "CARECE_DE", "QUEIMA_EM", "SUFOCA_EM", "PRODUZ")
-        for (rel in expectedRelations) {
-            assertTrue("Relação '$rel' deve existir em conhecimento.db", dbAsciiPayload.contains(rel))
-        }
-        val forbiddenLegacyMarkers = listOf(
-            "Babilonia", "Medo_Persia", "Purificacao_Santuario_1844", "Purificacao_1844",
-            "Efeso", "Esmirna", "Nova_Jerusalem", "SUCEDIDO_POR"
-        )
-        for (legacy in forbiddenLegacyMarkers) {
-            assertFalse("Marcador legado '$legacy' não deve permanecer em conhecimento.db", dbAsciiPayload.contains(legacy))
-        }
     }
 
     @Test

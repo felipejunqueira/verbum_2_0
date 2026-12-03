@@ -13,6 +13,28 @@ package com.example.verbum.model
  * @param isNeuralFeedback Indica se o micro-feedback textual foi gerado e validado pelo SLM local.
  */
 /**
+ * Resultado individual da Busca Híbrida (FTS5 BM25 + Embeddings Densos INT8 + Fusão RRF k=60).
+ */
+data class HybridSearchHit(
+    val passageId: Int,
+    val reference: String,
+    val snippet: String,
+    val ftsRank: Int = 0,
+    val vectorRank: Int = 0,
+    val cosineSimilarity: Float = 0f,
+    val rrfScore: Float = 0f
+)
+
+/**
+ * Saída agregada da Busca Híbrida sobre o banco do domínio ativo (`conhecimento.db` + `vetores_passagens_int8.bin`).
+ */
+data class HybridSearchResult(
+    val hits: List<HybridSearchHit> = emptyList(),
+    val usedDenseEmbeddings: Boolean = false,
+    val latencyMs: Long = 0L
+)
+
+/**
  * Telemetria real em milissegundos de cada estágio da avaliação Neuro-Simbólica (para auditoria via adb).
  */
 data class EvaluationTimings(
@@ -23,7 +45,8 @@ data class EvaluationTimings(
     val totalMs: Long = 0L,
     val onnxCallCount: Int = 0,
     val ramPssMb: Float = 0f,
-    val nativeHeapMb: Float = 0f
+    val nativeHeapMb: Float = 0f,
+    val hybridSearchMs: Long = 0L
 )
 
 data class EvaluationResult(
@@ -42,7 +65,15 @@ data class EvaluationResult(
     val bestOfNVerified: Boolean = false,
     val timings: EvaluationTimings? = null,
     val subgraphEdges: List<String> = emptyList(),
-    val chronologicalDiagnostic: String? = null
+    val chronologicalDiagnostic: String? = null,
+    val hybridSearchHits: List<HybridSearchHit> = emptyList(),
+    val hybridSearchUsedEmbeddings: Boolean = false,
+    val hybridSearchMs: Long = 0L,
+    val pprTopNodes: List<Pair<String, Float>> = emptyList(),
+    val topologicalNegativeProof: Boolean = false,
+    val bestOfNDraftsCount: Int = 0,
+    val bestOfNLowestContradiction: Float? = null,
+    val surfaceRealizerMode: String = "Template Determinístico (FactualPlan)"
 ) {
     val totalConceptsCount: Int
         get() = matchedConcepts.size + missingConcepts.size

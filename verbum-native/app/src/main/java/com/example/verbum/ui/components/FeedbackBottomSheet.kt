@@ -164,13 +164,13 @@ fun FeedbackBottomSheet(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "Testar outro caso",
-                            fontSize = 13.sp,
+                            text = "Editar / Tentar novamente",
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = style.primaryColor,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
-                            lineHeight = 15.sp
+                            lineHeight = 14.sp
                         )
                     }
                     DuoButton(
@@ -229,6 +229,11 @@ private fun DiscursiveEvaluationBody(
                 Text("Best-of-N ✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DuoGreenDark, maxLines = 1)
             }
         }
+        if (result.hybridSearchUsedEmbeddings) {
+            Box(modifier = Modifier.background(DuoBlue.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Text("Busca Híbrida E5 ✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DuoBlue, maxLines = 1)
+            }
+        }
     }
 
     Box(
@@ -258,6 +263,7 @@ private fun DiscursiveEvaluationBody(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         val hits = result.propositionEvaluations.filter { it.verdict == PropositionVerdict.ENTAILMENT }
+        val partials = result.propositionEvaluations.filter { it.verdict == PropositionVerdict.PARTIAL }
         if (hits.isNotEmpty()) {
             Text("✅ Acertos", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = DuoGreenDark)
             hits.forEach { hit ->
@@ -270,7 +276,24 @@ private fun DiscursiveEvaluationBody(
                     }
                 }
             }
-        } else if (result.matchedConcepts.isNotEmpty()) {
+        }
+        if (partials.isNotEmpty()) {
+            Text("🟡 Parcialmente atendido", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFB57000))
+            partials.forEach { part ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("• ${part.proposition.label}", fontSize = 12.sp, color = Color(0xFF7A4B00), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Box(modifier = Modifier.background(Color(0xFFFFF3CD), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                        Text(
+                            text = String.format(Locale.US, "+%.1f (%d%%)", part.awardedWeight, (part.creditRatio * 100).toInt()),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF8A5A00)
+                        )
+                    }
+                }
+            }
+        }
+        if (hits.isEmpty() && partials.isEmpty() && result.matchedConcepts.isNotEmpty()) {
             Text("✅ Acertos", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = DuoGreenDark)
             result.matchedConcepts.forEach { Text("• ${it.label}", fontSize = 12.sp, color = Color(0xFF2E6300), fontWeight = FontWeight.Medium) }
         }
@@ -284,12 +307,12 @@ private fun DiscursiveEvaluationBody(
             issues.forEach { Text("• $it", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DuoRedDark) }
         }
 
-        val contradictedIds = result.propositionEvaluations
-            .filter { it.verdict == PropositionVerdict.CONTRADICTION }
+        val handledIds = result.propositionEvaluations
+            .filter { it.verdict == PropositionVerdict.CONTRADICTION || it.verdict == PropositionVerdict.PARTIAL }
             .map { it.proposition.id }
             .toSet()
         val pureMissing = result.missingConcepts.filterNot { concept ->
-            concept.id in contradictedIds || concept.label in result.detectedNegations
+            concept.id in handledIds || concept.label in result.detectedNegations
         }
         if (pureMissing.isNotEmpty()) {
             Text("💡 Faltou abordar", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFB57000))
@@ -342,29 +365,134 @@ private fun XRayNeuroSymbolicCard(result: EvaluationResult) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 XRayPerformanceHeader(result)
 
-                if (result.propositionEvaluations.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "📊 Matriz E / N / C por Proposição",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            color = Color(0xFFE2E8F0)
-                        )
-                        result.propositionEvaluations.forEachIndexed { idx, propEval ->
-                            XRayPropositionRow(index = idx + 1, propEval = propEval)
+                // 1) Evidências Textuais (FTS5 BM25 no Fluxo 2 ASAG ou Busca Híbrida FTS5 + E5 int8 + RRF k=60)
+                if (result.hybridSearchHits.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (result.hybridSearchUsedEmbeddings) {
+                                        "🔎 Busca Híbrida (FTS5 + E5 int8 + RRF k=60)"
+                                    } else {
+                                        "🔎 Evidências Léxicas (FTS5 BM25)"
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFE2E8F0),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (result.hybridSearchUsedEmbeddings) {
+                                        "${result.hybridSearchMs} ms · E5 int8 ✓"
+                                    } else {
+                                        "${result.hybridSearchMs} ms"
+                                    },
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    color = if (result.hybridSearchUsedEmbeddings) Color(0xFF86EFAC) else Color(0xFF94A3B8)
+                                )
+                            }
+                            if (!result.hybridSearchUsedEmbeddings) {
+                                Text(
+                                    text = "FTS5 BM25 (Fluxo 2 ASAG — mDeBERTa residente em RAM)",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                        }
+                        result.hybridSearchHits.take(3).forEach { hit ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFF1E293B), RoundedCornerShape(8.dp))
+                                    .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.28f), RoundedCornerShape(8.dp))
+                                    .padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = hit.reference,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF7DD3FC)
+                                    )
+                                    val ftsTag = if (hit.ftsRank > 0) "FTS #${hit.ftsRank}" else "FTS -"
+                                    val scoreTag = if (result.hybridSearchUsedEmbeddings && hit.vectorRank > 0) {
+                                        String.format(Locale.US, "%s · cos=%.2f · RRF=%.4f", ftsTag, hit.cosineSimilarity, hit.rrfScore)
+                                    } else {
+                                        "$ftsTag · BM25"
+                                    }
+                                    Text(
+                                        text = scoreTag,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 9.sp,
+                                        color = Color(0xFFCBD5E1)
+                                    )
+                                }
+                                Text(
+                                    text = hit.snippet,
+                                    fontSize = 10.sp,
+                                    lineHeight = 13.sp,
+                                    maxLines = 2,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
                         }
                     }
                 }
 
+                // 2) Grafo de Conhecimento + Personalized PageRank (HippoRAG)
                 val subgraphEdges = result.subgraphEdges.ifEmpty { result.graphBridges }
-                if (subgraphEdges.isNotEmpty()) {
+                if (result.pprTopNodes.isNotEmpty() || subgraphEdges.isNotEmpty() || result.topologicalNegativeProof) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            text = "🕸️ Subgrafo Acionado",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            color = Color(0xFFE2E8F0)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🕸️ Grafo + PPR (HippoRAG)",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = Color(0xFFE2E8F0)
+                            )
+                            if (result.topologicalNegativeProof) {
+                                Text(
+                                    text = "Prova Negativa Topológica",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFDE68A),
+                                    modifier = Modifier
+                                        .background(Color(0xFF78350F), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        if (result.pprTopNodes.isNotEmpty()) {
+                            val pprSummary = result.pprTopNodes.take(5).joinToString(" · ") { (node, score) ->
+                                String.format(Locale.US, "%s %.2f", node.replace("_", " "), score)
+                            }
+                            Text(
+                                text = "PPR Top Nós: $pprSummary",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                                color = Color(0xFF93C5FD),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFF1E293B), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
                         subgraphEdges.forEach { edge ->
                             Box(
                                 modifier = Modifier
@@ -383,6 +511,52 @@ private fun XRayNeuroSymbolicCard(result: EvaluationResult) {
                             }
                         }
                     }
+                }
+
+                // 3) Cross-Encoder NLI (mDeBERTa-v3)
+                if (result.propositionEvaluations.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "📊 Cross-Encoder NLI (Matriz E / N / C)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = Color(0xFFE2E8F0)
+                        )
+                        result.propositionEvaluations.forEachIndexed { idx, propEval ->
+                            XRayPropositionRow(index = idx + 1, propEval = propEval)
+                        }
+                    }
+                }
+
+                // 4) Surface Realization & Best-of-N
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF1E293B), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF34D399).copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "✨ Surface Realization & Best-of-N",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = Color(0xFFA7F3D0)
+                    )
+                    Text(
+                        text = "Modo: ${result.surfaceRealizerMode}",
+                        fontSize = 10.sp,
+                        color = Color(0xFFE2E8F0)
+                    )
+                    val riskText = result.bestOfNLowestContradiction?.let {
+                        String.format(Locale.US, " · menor risco NLI=%.2f", it)
+                    }.orEmpty()
+                    Text(
+                        text = "Rascunhos: ${result.bestOfNDraftsCount} · Verificado NLI: ${if (result.bestOfNVerified) "Sim" else "Não"}$riskText",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        color = Color(0xFF94A3B8)
+                    )
                 }
 
                 if (!result.chronologicalDiagnostic.isNullOrBlank() || result.orderViolations.isNotEmpty()) {
@@ -457,9 +631,9 @@ private fun XRayPerformanceHeader(result: EvaluationResult) {
                 fontSize = 10.sp,
                 color = Color(0xFF94A3B8)
             )
-            if (timings.stage1Ms > 0L || timings.stage2SurfaceMs > 0L) {
+            if (timings.hybridSearchMs > 0L || timings.stage1Ms > 0L || timings.stage2SurfaceMs > 0L) {
                 Text(
-                    text = "Etapas: NLI/Grafo ${timings.stage1Ms} ms · Superfície ${timings.stage2SurfaceMs} ms",
+                    text = "Etapas: Busca ${timings.hybridSearchMs} ms · NLI/Grafo ${timings.stage1Ms} ms · Superfície ${timings.stage2SurfaceMs} ms",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     color = Color(0xFF94A3B8)
@@ -472,9 +646,10 @@ private fun XRayPerformanceHeader(result: EvaluationResult) {
 @Composable
 private fun XRayPropositionRow(index: Int, propEval: PropositionEvaluation) {
     val (pillLabel, pillBg, pillText) = when (propEval.verdict) {
-        PropositionVerdict.ENTAILMENT -> Triple("ENTAIL", DuoGreen.copy(alpha = 0.24f), Color(0xFF86EFAC))
-        PropositionVerdict.OMISSION -> Triple("NEUTRAL", Color(0xFF334155), Color(0xFFCBD5E1))
-        PropositionVerdict.CONTRADICTION -> Triple("CONTRA", DuoRed.copy(alpha = 0.25f), Color(0xFFFCA5A5))
+        PropositionVerdict.ENTAILMENT -> Triple("✅ Confirmada", DuoGreen.copy(alpha = 0.24f), Color(0xFF86EFAC))
+        PropositionVerdict.PARTIAL -> Triple("🟡 Parcial", Color(0xFFF59E0B).copy(alpha = 0.25f), Color(0xFFFDE68A))
+        PropositionVerdict.OMISSION -> Triple("⚪ Faltou", Color(0xFF334155), Color(0xFFCBD5E1))
+        PropositionVerdict.CONTRADICTION -> Triple("❌ Contradição", DuoRed.copy(alpha = 0.25f), Color(0xFFFCA5A5))
     }
 
     Column(
@@ -513,13 +688,17 @@ private fun XRayPropositionRow(index: Int, propEval: PropositionEvaluation) {
 
         val probs = propEval.probabilities
         if (probs != null) {
+            val cosSuffix = propEval.embeddingCosine?.let {
+                String.format(Locale.US, " | cos: %.2f", it)
+            }.orEmpty()
             Text(
                 text = String.format(
                     Locale.US,
-                    "E: %.2f | N: %.2f | C: %.2f",
+                    "E: %.2f | N: %.2f | C: %.2f%s",
                     probs.entailment,
                     probs.neutral,
-                    probs.contradiction
+                    probs.contradiction,
+                    cosSuffix
                 ),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
@@ -538,6 +717,7 @@ private fun XRayPropositionRow(index: Int, propEval: PropositionEvaluation) {
             )
             val fallbackColor = when (propEval.verdict) {
                 PropositionVerdict.ENTAILMENT -> DuoGreen
+                PropositionVerdict.PARTIAL -> Color(0xFFF59E0B)
                 PropositionVerdict.OMISSION -> Color(0xFF64748B)
                 PropositionVerdict.CONTRADICTION -> DuoRed
             }

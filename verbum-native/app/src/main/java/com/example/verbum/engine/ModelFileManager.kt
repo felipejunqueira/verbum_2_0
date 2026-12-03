@@ -153,6 +153,18 @@ object ModelFileManager {
     const val NLI_MDEBERTA_TOKENIZER_FILE_NAME: String = "mdeberta_tokenizer.json"
     const val NLI_MDEBERTA_CONFIG_FILE_NAME: String = "mdeberta_config.json"
 
+    // Bi-Encoder Dense Embeddings INT8 (ONNX Runtime Mobile — multilingual-e5-small INT8)
+    const val EMB_MODEL_FILE_NAME: String = "emb_e5_small_int8.onnx"
+    const val EMB_TOKENIZER_FILE_NAME: String = "emb_e5_tokenizer.json"
+    const val EMB_CONFIG_FILE_NAME: String = "emb_e5_config.json"
+    const val PASSAGE_VECTORS_ASSET_NAME: String = "vetores_passagens_int8.bin"
+
+    val SUPPORTED_EMBEDDING_MODEL_NAMES: List<String> = listOf(
+        EMB_MODEL_FILE_NAME,
+        "multilingual_e5_small_int8.onnx",
+        "e5_small_int8.onnx"
+    )
+
     const val NLI_MINILM_MODEL_URL: String =
         "https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/resolve/main/onnx/model_fp16.onnx"
     const val NLI_MINILM_TOKENIZER_URL: String =
@@ -218,6 +230,48 @@ object ModelFileManager {
         val configPath: String?
     )
 
+    data class EmbeddingBundlePaths(
+        val modelPath: String,
+        val tokenizerPath: String,
+        val configPath: String?
+    )
+
+    @JvmStatic
+    fun getEmbeddingBundlePaths(context: Context): EmbeddingBundlePaths? {
+        val dirs = getSearchDirectories(context)
+        val modelPath = findModelInDirectories(dirs, SUPPORTED_EMBEDDING_MODEL_NAMES, allowWildcard = false)
+            ?: findEmbeddingWildcard(dirs)
+            ?: return null
+        val modelDir = File(modelPath).parentFile
+        val tokenizerNames = listOf(EMB_TOKENIZER_FILE_NAME, "e5_tokenizer.json", "tokenizer.json")
+        val tokenizerCandidates = tokenizerNames.mapNotNull { name -> modelDir?.let { File(it, name) } } +
+            dirs.flatMap { dir -> tokenizerNames.map { name -> File(dir, name) } }
+        val tokenizerFile = tokenizerCandidates.firstOrNull { it.exists() && it.isFile && it.length() > 1024L }
+            ?: return null
+
+        val configNames = listOf(EMB_CONFIG_FILE_NAME, "e5_config.json", "config.json")
+        val configCandidates = configNames.mapNotNull { name -> modelDir?.let { File(it, name) } } +
+            dirs.flatMap { dir -> configNames.map { name -> File(dir, name) } }
+        val configPath = configCandidates.firstOrNull { it.exists() && it.isFile && it.length() > 16L }?.absolutePath
+
+        return EmbeddingBundlePaths(
+            modelPath = modelPath,
+            tokenizerPath = tokenizerFile.absolutePath,
+            configPath = configPath
+        )
+    }
+
+    @JvmStatic
+    fun isEmbeddingModelAvailable(context: Context): Boolean = getEmbeddingBundlePaths(context) != null
+
+    @JvmStatic
+    fun getEmbeddingDisplayName(context: Context): String? {
+        val bundle = getEmbeddingBundlePaths(context) ?: return null
+        val file = File(bundle.modelPath)
+        val sizeMb = file.length() / (1024f * 1024f)
+        return String.format(Locale.US, "%s (%.0f MB)", file.name, sizeMb)
+    }
+
     @JvmStatic
     fun getNliBundlePaths(context: Context): NliBundlePaths? {
         val dirs = getSearchDirectories(context)
@@ -272,7 +326,27 @@ object ModelFileManager {
         for (dir in directories) {
             if (!dir.exists() || !dir.isDirectory) continue
             val found = runCatching { dir.listFiles() }.getOrNull()
-                ?.firstOrNull { it.isFile && it.canRead() && it.length() > MIN_WILDCARD_MODEL_BYTES && it.extension.equals("onnx", true) }
+                ?.firstOrNull {
+                    val lower = it.name.lowercase(Locale.US)
+                    it.isFile && it.canRead() && it.length() > MIN_WILDCARD_MODEL_BYTES &&
+                        it.extension.equals("onnx", true) &&
+                        !lower.startsWith("emb_") && !lower.contains("e5")
+                }
+            if (found != null) return found.absolutePath
+        }
+        return null
+    }
+
+    private fun findEmbeddingWildcard(directories: List<File>): String? {
+        for (dir in directories) {
+            if (!dir.exists() || !dir.isDirectory) continue
+            val found = runCatching { dir.listFiles() }.getOrNull()
+                ?.firstOrNull {
+                    val lower = it.name.lowercase(Locale.US)
+                    it.isFile && it.canRead() && it.length() > MIN_WILDCARD_MODEL_BYTES &&
+                        it.extension.equals("onnx", true) &&
+                        (lower.startsWith("emb_") || lower.contains("e5"))
+                }
             if (found != null) return found.absolutePath
         }
         return null

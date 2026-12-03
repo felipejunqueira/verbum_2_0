@@ -5,6 +5,7 @@ package com.example.verbum.model
  */
 enum class PropositionVerdict {
     ENTAILMENT,
+    PARTIAL,
     CONTRADICTION,
     OMISSION
 }
@@ -52,7 +53,12 @@ data class PropositionEvaluation(
     val verdict: PropositionVerdict,
     val probabilities: NliProbabilities? = null,
     val scoreDelta: Float = 0f,
-    val reason: String = ""
+    val reason: String = "",
+    val awardedWeight: Float = scoreDelta.coerceAtLeast(0f),
+    val creditRatio: Float = if (proposition.weight > 0f && scoreDelta > 0f) {
+        (scoreDelta / proposition.weight).coerceIn(0f, 1f)
+    } else 0f,
+    val embeddingCosine: Float? = null
 )
 
 /**
@@ -71,10 +77,15 @@ data class FactualPlan(
     val scoringSource: String = "Rubrica Simbólica + Grafo",
     val subgraphEdges: List<String> = emptyList(),
     val chronologicalDiagnostic: String? = null,
-    val onnxCallCount: Int = 0
+    val onnxCallCount: Int = 0,
+    val pprTopNodes: List<Pair<String, Float>> = emptyList(),
+    val topologicalNegativeProof: Boolean = false
 ) {
     val hits: List<PropositionEvaluation>
         get() = propositionEvaluations.filter { it.verdict == PropositionVerdict.ENTAILMENT }
+
+    val partials: List<PropositionEvaluation>
+        get() = propositionEvaluations.filter { it.verdict == PropositionVerdict.PARTIAL }
 
     val contradictions: List<PropositionEvaluation>
         get() = propositionEvaluations.filter { it.verdict == PropositionVerdict.CONTRADICTION }
@@ -86,7 +97,10 @@ data class FactualPlan(
      * Premissa factual compacta usada pelo verificador NLI no Best-of-N (Test-Time Compute).
      */
     fun toVerificationPremise(): String {
-        val hitsStr = if (hits.isEmpty()) "Nenhum" else hits.joinToString("; ") { it.proposition.label }
+        val fullHits = hits.map { it.proposition.label }
+        val partialHits = partials.map { "${it.proposition.label} (parcial)" }
+        val allHits = fullHits + partialHits
+        val hitsStr = if (allHits.isEmpty()) "Nenhum" else allHits.joinToString("; ")
         val errList = contradictions.map { it.proposition.label } + orderViolations
         val errStr = if (errList.isEmpty()) "Nenhum" else errList.joinToString("; ")
         val missStr = if (omissions.isEmpty()) "Nenhum" else omissions.joinToString("; ") { it.proposition.label }

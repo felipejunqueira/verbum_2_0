@@ -67,9 +67,7 @@ class NeuroSymbolicAsagEngine(
         private const val SLIDING_WINDOW_STRIDE = 5
         private const val MAX_CLAUSE_UNITS = 10
 
-        private val PUNCTUATION_CLAUSE_REGEX = Regex(
-            "[.?!;\\n]+|,\\s+(?=(?:mas|por[eé]m|entretanto|enquanto|depois|j[aá])\\s+)"
-        )
+        private val PUNCTUATION_CLAUSE_REGEX = Regex("[.?!;\\n]+")
         private val MOBILE_CONJUNCTION_SPLIT_REGEX = Regex(
             "\\s+(?=(?:mas\\s+|por[eé]m\\s+|porque\\s+|pq\\s+|a[ií]\\s+|depois\\s+|dps\\s+|j[aá]\\s+|e\\s+(?:o|a|os|as|no|na|nos|nas|de|do|da|em|que|q|depois|dps)\\s+))",
             RegexOption.IGNORE_CASE
@@ -122,6 +120,27 @@ class NeuroSymbolicAsagEngine(
                 .filter { it.length >= 4 && it !in GENERIC_TOPIC_STOPWORDS }
                 .toSet()
             return studentTokens.any { st ->
+                st in propTokens || propTokens.any { pt -> AsagTextUtils.isStemMatch(st, pt) }
+            }
+        }
+
+        /**
+         * Verifica se uma cláusula menciona os termos distintivos da proposição (`keywords` + `synonyms`)
+         * antes de aceitar uma contradição NLI, evitando que substantivos compartilhados do contexto
+         * (ex.: "viajante") disparem falsas contradições entre personagens/proposições distintas.
+         */
+        internal fun hasContradictionTopicOverlap(clauseText: String, prop: AtomicProposition): Boolean {
+            val clauseTokens = AsagTextUtils.tokenize(clauseText)
+                .filter { it.length >= 4 && it !in GENERIC_TOPIC_STOPWORDS }
+                .toSet()
+            if (clauseTokens.isEmpty()) return false
+            val distinctSource = (prop.keywords + prop.synonyms)
+                .ifEmpty { listOf(prop.statement) }
+            val propTokens = distinctSource
+                .flatMap { AsagTextUtils.tokenize(it) }
+                .filter { it.length >= 4 && it !in GENERIC_TOPIC_STOPWORDS }
+                .toSet()
+            return clauseTokens.any { st ->
                 st in propTokens || propTokens.any { pt -> AsagTextUtils.isStemMatch(st, pt) }
             }
         }
@@ -299,6 +318,9 @@ class NeuroSymbolicAsagEngine(
         if (encoder != null && encoder.isReady()) {
             nliAggResults = runCatching {
                 memoryManager.runWith(ActiveEngine.NLI_ENCODER) {
+                    val clauseUnits = splitIntoClauseUnits(trimmed)
+                    val subClauseCount = clauseUnits.count { !it.isFullAnswer }
+
                     // Pass 1 (Fast Pass): pontuação integral para todas as proposições em lote único
                     val pass1Pairs = propositions.map { prop -> trimmed to prop.statement }
                     val pass1Batch = encoder.scoreBatch(pass1Pairs) ?: return@runWith null
@@ -309,7 +331,9 @@ class NeuroSymbolicAsagEngine(
                     for (idx in propositions.indices) {
                         val prop = propositions[idx]
                         val p1 = pass1Batch[idx]
-                        val isStrongEntailment = p1.entailment >= 0.72f && p1.contradiction < 0.25f
+                        val isStrongEntailment = subClauseCount <= 1 &&
+                            p1.entailment >= 0.72f &&
+                            p1.contradiction < 0.25f
                         val isClearOmission = p1.entailment <= 0.20f &&
                             p1.contradiction < 0.40f &&
                             !hasTopicOverlap(trimmed, prop) &&
@@ -323,7 +347,6 @@ class NeuroSymbolicAsagEngine(
 
                     // Pass 2: nível de cláusula + paráfrases apenas para proposições não short-circuitadas
                     if (pendingIndices.isNotEmpty()) {
-                        val clauseUnits = splitIntoClauseUnits(trimmed)
                         val pass2Pairs = ArrayList<Pair<String, String>>()
                         val pass2Meta = ArrayList<Pair<Int, ClauseUnit>>()
                         for (idx in pendingIndices) {
@@ -543,7 +566,7 @@ class NeuroSymbolicAsagEngine(
 
                 probs != null -> {
                     when {
-                        probs.contradiction >= contradictionThreshold &&
+                        probs.contradiction >= DEFAULT_CONTRADICTION_VETO &&
                             probs.contradiction > probs.entailment &&
                             aggResult.contradictingClauseHasTopicOverlap -> {
                             val delta = -contradictionPenaltyFactor * prop.weight
@@ -555,7 +578,9 @@ class NeuroSymbolicAsagEngine(
                                 verdict = PropositionVerdict.CONTRADICTION,
                                 probabilities = probs,
                                 scoreDelta = delta,
-                                reason = "Contradição semântica detectada pelo Cross-Encoder NLI."
+                                reason = "Contradição semântica detectada pelo Cross-Encoder NLI.",
+                                awardedWeight = 0f,
+                                creditRatio = 0f
                             )
                         }
 
@@ -569,7 +594,9 @@ class NeuroSymbolicAsagEngine(
                                 verdict = PropositionVerdict.ENTAILMENT,
                                 probabilities = probs,
                                 scoreDelta = prop.weight,
-                                reason = "Implicação validada pelo Cross-Encoder NLI."
+                                reason = "Implicação validada pelo Cross-Encoder NLI.",
+                                awardedWeight = prop.weight,
+                                creditRatio = 1.0f
                             )
                         }
 
@@ -580,7 +607,9 @@ class NeuroSymbolicAsagEngine(
                                 verdict = PropositionVerdict.OMISSION,
                                 probabilities = probs,
                                 scoreDelta = 0f,
-                                reason = "Proposição não evidenciada na resposta."
+                                reason = "Proposição não evidenciada na resposta.",
+                                awardedWeight = 0f,
+                                creditRatio = 0f
                             )
                         }
                     }
@@ -654,7 +683,9 @@ class NeuroSymbolicAsagEngine(
             scoringSource = scoringSource,
             subgraphEdges = graphQuery.subgraphEdges,
             chronologicalDiagnostic = chronologicalDiagnostic,
-            onnxCallCount = totalOnnxCalls
+            onnxCallCount = totalOnnxCalls,
+            pprTopNodes = graphQuery.topRankedNodes.map { it.first.name to it.second },
+            topologicalNegativeProof = graphQuery.topologicalNegativeProof
         )
 
         return Stage1Output(
@@ -673,29 +704,54 @@ class NeuroSymbolicAsagEngine(
         if (clauseScores.isEmpty()) {
             return AggregatedNliResult(NliProbabilities(0f, 1f, 0f), contradictingClauseHasTopicOverlap = false)
         }
-        val bestEntail = clauseScores.maxBy { it.probs.entailment }
-        val isSingleClause = clauseScores.asSequence()
-            .filter { !it.isFullAnswer }
+        val subClauses = clauseScores.filter { !it.isFullAnswer }
+        val isSingleClause = subClauses.asSequence()
             .map { it.clause }
             .distinct()
             .count() <= 1
+        val bestAnyEntail = clauseScores.maxBy { it.probs.entailment }
+        val bestSubEntail = subClauses.maxByOrNull { it.probs.entailment }
+
         val eligibleContra = clauseScores.filter { score ->
-            (!score.isFullAnswer || isSingleClause) && hasTopicOverlap(score.clause, prop)
+            (!score.isFullAnswer || isSingleClause) && hasContradictionTopicOverlap(score.clause, prop)
         }
         val strongestEligibleContra = eligibleContra.maxByOrNull { it.probs.contradiction }
 
-        return if (bestEntail.probs.entailment >= entailmentThreshold &&
-            bestEntail.probs.entailment > bestEntail.probs.contradiction &&
-            bestEntail.probs.contradiction < DEFAULT_CONTRADICTION_VETO
+        val entailRefScore = if (!isSingleClause && bestSubEntail != null) {
+            bestSubEntail.probs.entailment
+        } else {
+            bestAnyEntail.probs.entailment
+        }
+
+        if (strongestEligibleContra != null &&
+            strongestEligibleContra.probs.contradiction >= DEFAULT_CONTRADICTION_VETO &&
+            strongestEligibleContra.probs.contradiction > entailRefScore
         ) {
-            AggregatedNliResult(bestEntail.probs, contradictingClauseHasTopicOverlap = false)
+            return AggregatedNliResult(strongestEligibleContra.probs, contradictingClauseHasTopicOverlap = true)
+        }
+
+        val chosenEntail = if (!isSingleClause && bestSubEntail != null &&
+            bestSubEntail.probs.entailment >= entailmentThreshold &&
+            bestSubEntail.probs.entailment > bestSubEntail.probs.contradiction &&
+            bestSubEntail.probs.contradiction < DEFAULT_CONTRADICTION_VETO
+        ) {
+            bestSubEntail
+        } else {
+            bestAnyEntail
+        }
+
+        return if (chosenEntail.probs.entailment >= entailmentThreshold &&
+            chosenEntail.probs.entailment > chosenEntail.probs.contradiction &&
+            chosenEntail.probs.contradiction < DEFAULT_CONTRADICTION_VETO
+        ) {
+            AggregatedNliResult(chosenEntail.probs, contradictingClauseHasTopicOverlap = false)
         } else if (strongestEligibleContra != null &&
-            strongestEligibleContra.probs.contradiction >= contradictionThreshold &&
-            strongestEligibleContra.probs.contradiction > bestEntail.probs.entailment
+            strongestEligibleContra.probs.contradiction >= DEFAULT_CONTRADICTION_VETO &&
+            strongestEligibleContra.probs.contradiction > chosenEntail.probs.entailment
         ) {
             AggregatedNliResult(strongestEligibleContra.probs, contradictingClauseHasTopicOverlap = true)
         } else {
-            AggregatedNliResult(bestEntail.probs, contradictingClauseHasTopicOverlap = false)
+            AggregatedNliResult(chosenEntail.probs, contradictingClauseHasTopicOverlap = false)
         }
     }
 

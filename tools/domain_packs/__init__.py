@@ -25,6 +25,7 @@ from types import ModuleType
 from typing import Any
 
 PACKS_DIR = Path(__file__).resolve().parent
+DEFAULT_PACK_ID = "bom_samaritano"
 
 PassageEntry = tuple[str, str]
 NodeEntry = tuple[str, str, str]
@@ -144,7 +145,7 @@ def discover_packs(packs_dir: Path = PACKS_DIR) -> dict[str, DomainPack]:
     return packs
 
 
-def load_pack(pack_name: str, packs_dir: Path = PACKS_DIR) -> DomainPack:
+def load_pack(pack_name: str = DEFAULT_PACK_ID, packs_dir: Path = PACKS_DIR) -> DomainPack:
     """Carrega um Domain Pack pelo `PACK_ID` (ou pelo nome do módulo `*_pack.py`)."""
     packs = discover_packs(packs_dir)
     normalized = pack_name.strip()
@@ -163,6 +164,7 @@ def load_pack(pack_name: str, packs_dir: Path = PACKS_DIR) -> DomainPack:
 
 
 __all__ = [
+    "DEFAULT_PACK_ID",
     "DomainPack",
     "EdgeEntry",
     "NodeEntry",

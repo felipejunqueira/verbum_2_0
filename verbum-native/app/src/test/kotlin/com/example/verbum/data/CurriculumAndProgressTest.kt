@@ -1,6 +1,7 @@
 package com.example.verbum.data
 
 import com.example.verbum.domain.ActiveDomainPack
+import com.example.verbum.domain.BomSamaritanoDomainPack
 import com.example.verbum.domain.MicroWorldDomainPack
 import com.example.verbum.domain.QuickTestChip
 import com.example.verbum.domain.SemeadorDomainPack
@@ -65,33 +66,76 @@ class CurriculumAndProgressTest {
     }
 
     @Test
-    fun `discursive lab is isolated to single Semeador question rubric 5 X-Ray chips and 9-node fallback graph`() {
-        assertSame(SemeadorDomainPack, ActiveDomainPack.current)
+    fun `discursive lab defaults to BomSamaritano with 4 questions 4 rubrics 4 X-Ray chips each and 10-node fallback graph`() {
+        assertSame(BomSamaritanoDomainPack, ActiveDomainPack.current)
 
         val allRubrics = TheologicalRubrics.allRubrics()
-        assertEquals(1, allRubrics.size)
-        assertEquals(SemeadorDomainPack.RUBRIC_ID, allRubrics.single().id)
-        assertEquals(SemeadorDomainPack.MATEUS_13_SEMEADOR, TheologicalRubrics.MATEUS_13_SEMEADOR)
-        assertEquals(4, TheologicalRubrics.MATEUS_13_SEMEADOR.size)
+        assertEquals(4, allRubrics.size)
+        assertEquals(
+            listOf(
+                BomSamaritanoDomainPack.Q1_ID,
+                BomSamaritanoDomainPack.Q2_ID,
+                BomSamaritanoDomainPack.Q3_ID,
+                BomSamaritanoDomainPack.Q4_ID
+            ),
+            allRubrics.map { it.id }
+        )
+        allRubrics.forEach { rubric ->
+            assertEquals(10.0f, rubric.concepts.sumOf { it.weight.toDouble() }.toFloat(), 0.01f)
+        }
 
         val labLesson = curriculumRepository.getLessonById(CurriculumRepository.DISCURSIVE_LAB_LESSON_ID, emptySet())
         assertNotNull(labLesson)
         assertEquals(CurriculumRepository.DISCURSIVE_LAB_LESSON_ID, labLesson!!.id)
-        assertEquals(1, labLesson.questions.size)
+        assertEquals(4, labLesson.questions.size)
 
-        val discursive = labLesson.questions.single() as DiscursiveQuestion
-        assertEquals(SemeadorDomainPack.QUESTION_ID, discursive.id)
-        assertEquals("mt13_semeador", discursive.id)
-        assertEquals("Mateus 13:3-23", discursive.biblicalReference)
-        assertEquals(SemeadorDomainPack.RUBRIC_ID, discursive.referenceRubricId)
-        assertEquals(4, discursive.rubricConcepts.size)
-
-        val xrayChips = ActiveDomainPack.current.getQuickTestChips(discursive.id, discursive.referenceRubricId)
-        assertEquals(5, xrayChips.size)
+        val discursiveQuestions = labLesson.questions.map { it as DiscursiveQuestion }
+        assertEquals(
+            listOf(
+                BomSamaritanoDomainPack.Q1_ID,
+                BomSamaritanoDomainPack.Q2_ID,
+                BomSamaritanoDomainPack.Q3_ID,
+                BomSamaritanoDomainPack.Q4_ID
+            ),
+            discursiveQuestions.map { it.id }
+        )
+        discursiveQuestions.forEach { q ->
+            val xrayChips = ActiveDomainPack.current.getQuickTestChips(q.id, q.referenceRubricId)
+            assertEquals("Cada questão do Bom Samaritano deve ter 4 chips Raio-X", 4, xrayChips.size)
+        }
 
         val fallbackGraph = ActiveDomainPack.current.createFallbackGraph()
-        assertEquals(9, fallbackGraph.nodeCount)
+        assertEquals(10, fallbackGraph.nodeCount)
         assertEquals(9, fallbackGraph.edgeCount)
+        assertEquals(8, fallbackGraph.getAllPassages().size)
+    }
+
+    @Test
+    fun `Semeador regression pack preserves single question rubric 5 X-Ray chips and 9-node fallback graph`() {
+        val originalPack = ActiveDomainPack.current
+        try {
+            ActiveDomainPack.current = SemeadorDomainPack
+            val allRubrics = TheologicalRubrics.allRubrics()
+            assertEquals(1, allRubrics.size)
+            assertEquals(SemeadorDomainPack.RUBRIC_ID, allRubrics.single().id)
+            assertEquals(4, TheologicalRubrics.MATEUS_13_SEMEADOR.size)
+
+            val labLesson = curriculumRepository.getLessonById(CurriculumRepository.DISCURSIVE_LAB_LESSON_ID, emptySet())
+            assertNotNull(labLesson)
+            assertEquals(1, labLesson!!.questions.size)
+
+            val discursive = labLesson.questions.single() as DiscursiveQuestion
+            assertEquals("mt13_semeador", discursive.id)
+            assertEquals("Mateus 13:3-23", discursive.biblicalReference)
+            assertEquals(5, ActiveDomainPack.current.getQuickTestChips(discursive.id, discursive.referenceRubricId).size)
+
+            val fallbackGraph = ActiveDomainPack.current.createFallbackGraph()
+            assertEquals(9, fallbackGraph.nodeCount)
+            assertEquals(9, fallbackGraph.edgeCount)
+            assertEquals(1, fallbackGraph.getAllPassages().size)
+        } finally {
+            ActiveDomainPack.current = originalPack
+        }
     }
 
     @Test
@@ -176,10 +220,10 @@ class CurriculumAndProgressTest {
             ActiveDomainPack.current = originalPack
         }
 
-        assertSame(SemeadorDomainPack, ActiveDomainPack.current)
-        assertEquals(SemeadorDomainPack.RUBRIC_ID, TheologicalRubrics.allRubrics().single().id)
-        assertEquals("mt13_semeador", curriculumRepository.buildDiscursiveLabLesson(emptySet()).questions.single().id)
-        assertEquals(5, ActiveDomainPack.current.getQuickTestChips("mt13_semeador").size)
+        assertSame(BomSamaritanoDomainPack, ActiveDomainPack.current)
+        assertEquals(4, TheologicalRubrics.allRubrics().size)
+        assertEquals(BomSamaritanoDomainPack.Q1_ID, curriculumRepository.buildDiscursiveLabLesson(emptySet()).questions.first().id)
+        assertEquals(4, ActiveDomainPack.current.getQuickTestChips(BomSamaritanoDomainPack.Q1_ID).size)
     }
 
     @Test

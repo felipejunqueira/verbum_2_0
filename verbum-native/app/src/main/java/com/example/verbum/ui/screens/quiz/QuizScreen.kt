@@ -110,6 +110,15 @@ fun QuizScreen(
                 }
             }
 
+            val questions = uiState.lesson?.questions.orEmpty()
+            if (questions.size > 1 && (lessonId == CurriculumRepository.DISCURSIVE_LAB_LESSON_ID || currentQuestion is DiscursiveQuestion)) {
+                QuestionNavigationBar(
+                    totalCount = questions.size,
+                    currentIndex = uiState.currentQuestionIndex,
+                    onSelectQuestion = { viewModel.selectQuestion(it) }
+                )
+            }
+
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -119,7 +128,20 @@ fun QuizScreen(
             ) {
                 if (currentQuestion != null) {
                     if (currentQuestion is DiscursiveQuestion) {
-                        NliWarmupStatusPill(warmupState = uiState.nliWarmupState)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            NliWarmupStatusPill(warmupState = uiState.nliWarmupState)
+                            if (uiState.isXRayMode) {
+                                BestOfNToggleChip(
+                                    isEnabled = uiState.isBestOfNEnabled,
+                                    isLlmAvailable = uiState.isLlmAvailable,
+                                    onToggle = { viewModel.toggleBestOfN() }
+                                )
+                            }
+                        }
                     }
                     Box(
                         modifier = Modifier
@@ -164,7 +186,8 @@ fun QuizScreen(
                             answerText = uiState.discursiveAnswerText,
                             isXRayMode = uiState.isXRayMode,
                             isAnswerSubmitted = uiState.isAnswerSubmitted,
-                            onAnswerChange = { viewModel.updateDiscursiveText(it) }
+                            onAnswerChange = { viewModel.updateDiscursiveText(it) },
+                            onClearAnswer = { viewModel.clearDiscursiveText() }
                         )
                     }
                 }
@@ -218,8 +241,8 @@ fun QuizScreen(
             correctAnswerText = mcQuestion?.let { mc -> mc.options.getOrNull(mc.correctOptionIndex) },
             evaluationResult = uiState.evaluationResult,
             isXRayMode = uiState.isXRayMode,
-            onRetrySameQuestion = if (uiState.isXRayMode && currentQuestion is DiscursiveQuestion) {
-                { viewModel.retryCurrentQuestion() }
+            onRetrySameQuestion = if (currentQuestion is DiscursiveQuestion) {
+                { viewModel.retryCurrentQuestion(clearText = false) }
             } else null
         )
     }
@@ -231,6 +254,86 @@ private data class WarmupPillStyle(
     val borderColor: Color,
     val textColor: Color
 )
+
+@Composable
+private fun QuestionNavigationBar(
+    totalCount: Int,
+    currentIndex: Int,
+    onSelectQuestion: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (idx in 0 until totalCount) {
+            val selected = idx == currentIndex
+            val bgColor = if (selected) DuoBlue else Color(0xFFF3F4F6)
+            val borderColor = if (selected) DuoBlueDark else Color(0xFFD5D7DB)
+            val textColor = if (selected) Color.White else Color(0xFF4B5563)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(bgColor)
+                    .border(1.5.dp, borderColor, RoundedCornerShape(10.dp))
+                    .clickable { onSelectQuestion(idx) }
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag("quiz_question_tab_$idx")
+            ) {
+                Text(
+                    text = "Q${idx + 1}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = textColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BestOfNToggleChip(
+    isEnabled: Boolean,
+    isLlmAvailable: Boolean,
+    onToggle: () -> Unit
+) {
+    val bgColor = when {
+        isEnabled && isLlmAvailable -> DuoGreen.copy(alpha = 0.16f)
+        isEnabled -> DuoGold.copy(alpha = 0.22f)
+        else -> Color(0xFFF3F3F3)
+    }
+    val borderColor = when {
+        isEnabled && isLlmAvailable -> DuoGreen
+        isEnabled -> DuoGold
+        else -> Color(0xFFD6D6D6)
+    }
+    val textColor = when {
+        isEnabled && isLlmAvailable -> DuoGreenDark
+        isEnabled -> Color(0xFF8A5A00)
+        else -> Color(0xFF666666)
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgColor)
+            .border(if (isEnabled) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(10.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .testTag("quiz_best_of_n_toggle")
+    ) {
+        Text(
+            text = if (isEnabled) "✨ Best-of-N: ON" else "✨ Best-of-N (SLM + NLI)",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = textColor,
+            maxLines = 1
+        )
+    }
+}
 
 @Composable
 private fun XRayToggleChip(
@@ -306,7 +409,8 @@ private fun DiscursivePromptBody(
     answerText: String,
     isXRayMode: Boolean,
     isAnswerSubmitted: Boolean,
-    onAnswerChange: (String) -> Unit
+    onAnswerChange: (String) -> Unit,
+    onClearAnswer: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -367,6 +471,37 @@ private fun DiscursivePromptBody(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Sua resposta:",
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            color = Color(0xFF555555)
+        )
+        if (answerText.isNotEmpty() && !isAnswerSubmitted) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFF3F4F6))
+                    .border(1.dp, Color(0xFFD5D7DB), RoundedCornerShape(8.dp))
+                    .clickable(onClick = onClearAnswer)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .testTag("quiz_clear_input_button")
+            ) {
+                Text(
+                    text = "Limpar",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4B5563)
+                )
             }
         }
     }

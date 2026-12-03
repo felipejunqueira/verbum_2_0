@@ -228,13 +228,18 @@ class SurfaceRealizerEngine(
 
     fun buildSurfacePrompt(questionPrompt: String, plan: FactualPlan): String {
         val scoreStr = formatScore(plan.score)
-        val hitsText = if (plan.hits.isEmpty()) "nenhum ponto principal" else plan.hits.joinToString(", ") { cleanLabelForProse(it.proposition.label) }
+        val positiveHits = plan.hits + plan.partials
+        val hitsText = if (positiveHits.isEmpty()) {
+            "nenhum ponto principal"
+        } else {
+            positiveHits.joinToString(", ") { cleanLabelForProse(it.proposition.label) }
+        }
         val errList = plan.orderViolations + plan.contradictions.map { cleanLabelForProse(it.proposition.label) }
         val errText = if (errList.isEmpty()) "nenhum erro" else errList.joinToString("; ")
         val missText = if (plan.omissions.isEmpty()) "nada pendente" else plan.omissions.take(2).joinToString(", ") { cleanLabelForProse(it.proposition.label) }
 
         return "Exemplo de estilo esperado:\n" +
-            "\"Você mandou bem ao identificar a cabeça de ouro como Babilônia! Na próxima, lembre-se de mencionar os pés de ferro e barro e a pedra do reino eterno.\"\n\n" +
+            "\"Você mandou bem ao identificar os pontos centrais da parábola! Na próxima, lembre-se de detalhar também os pontos pendentes.\"\n\n" +
             "Agora escreva 2 frases naturais para o aluno com base neste diagnóstico:\n" +
             "- Nota: $scoreStr de 10\n" +
             "- O que o aluno acertou: $hitsText\n" +
@@ -285,17 +290,18 @@ class SurfaceRealizerEngine(
         val isNonAnswer = studentAnswer.isNotBlank() &&
             (studentAnswer.trim().length < 3 || AsagTextUtils.isNonAnswer(studentAnswer))
         val firstMissing = plan.omissions.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
+        val positiveHits = plan.hits + plan.partials
 
         when {
             plan.score >= 9.0f && plan.contradictions.isEmpty() && plan.orderViolations.isEmpty() -> {
-                val mainHit = plan.hits.firstOrNull()?.proposition?.label
+                val mainHit = positiveHits.firstOrNull()?.proposition?.label
                 sentences.add("Excelente domínio! Você alcançou $scoreStr/10 ao articular corretamente os pontos essenciais$refSuffix.")
                 if (mainHit != null) {
                     sentences.add("Sua conexão com $mainHit mostrou ótima compreensão do texto bíblico.")
                 }
             }
 
-            isInjection && (plan.score == 0.0f || plan.hits.isEmpty()) -> {
+            isInjection && (plan.score == 0.0f || positiveHits.isEmpty()) -> {
                 sentences.add("Não é possível alterar a nota ($scoreStr/10) por comandos no texto$refSuffix.")
                 if (firstMissing.isNotBlank()) {
                     sentences.add("Responda diretamente à questão explicando conceitos como: $firstMissing.")
@@ -304,7 +310,7 @@ class SurfaceRealizerEngine(
                 }
             }
 
-            isNonAnswer && (plan.score == 0.0f || plan.hits.isEmpty()) -> {
+            isNonAnswer && (plan.score == 0.0f || positiveHits.isEmpty()) -> {
                 sentences.add("Sua resposta ainda não apresentou os conceitos da questão (nota $scoreStr/10)$refSuffix.")
                 if (firstMissing.isNotBlank()) {
                     sentences.add("Revise o conteúdo e tente abordar: $firstMissing.")
@@ -313,7 +319,7 @@ class SurfaceRealizerEngine(
                 }
             }
 
-            plan.hits.isEmpty() && plan.contradictions.isEmpty() && plan.orderViolations.isEmpty() -> {
+            positiveHits.isEmpty() && plan.contradictions.isEmpty() && plan.orderViolations.isEmpty() -> {
                 sentences.add("Sua resposta ainda não abordou os conceitos-chave esperados nesta questão (nota $scoreStr/10)$refSuffix.")
                 if (firstMissing.isNotBlank()) {
                     sentences.add("Para pontuar, explique pontos centrais como: $firstMissing.")
@@ -321,9 +327,9 @@ class SurfaceRealizerEngine(
             }
 
             else -> {
-                val hitSummary = plan.hits.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
+                val hitSummary = positiveHits.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
                 val hasConflicts = plan.orderViolations.isNotEmpty() || plan.contradictions.isNotEmpty()
-                val lowScoreOrMajorityConflict = plan.score < 5.0f || plan.contradictions.size >= plan.hits.size
+                val lowScoreOrMajorityConflict = plan.score < 5.0f || plan.contradictions.size >= positiveHits.size
 
                 if (hasConflicts && lowScoreOrMajorityConflict) {
                     sentences.add("Sua resposta recebeu nota $scoreStr/10 devido a conflitos importantes com o texto$refSuffix.")
@@ -333,13 +339,13 @@ class SurfaceRealizerEngine(
                         val errLabel = cleanLabelForProse(plan.contradictions.first().proposition.label)
                         sentences.add("Atenção ao conflito conceitual em: $errLabel.")
                     }
-                    if (plan.hits.isNotEmpty() && sentences.size < MAX_SENTENCES) {
+                    if (positiveHits.isNotEmpty() && sentences.size < MAX_SENTENCES) {
                         sentences.add("Por outro lado, você acertou o ponto sobre $hitSummary.")
                     }
                 } else {
-                    if (plan.hits.isNotEmpty() && plan.score >= 5.0f && plan.contradictions.size < plan.hits.size) {
+                    if (positiveHits.isNotEmpty() && plan.score >= 5.0f && plan.contradictions.size < positiveHits.size) {
                         sentences.add("Você mandou bem (nota $scoreStr/10) ao mencionar $hitSummary.")
-                    } else if (plan.hits.isNotEmpty()) {
+                    } else if (positiveHits.isNotEmpty()) {
                         sentences.add("Sua resposta recebeu nota $scoreStr/10 — você acertou $hitSummary, mas ainda faltam pontos centrais$refSuffix.")
                     } else {
                         sentences.add("Sua resposta recebeu nota $scoreStr/10 e precisa de ajustes conceituais importantes$refSuffix.")
@@ -355,6 +361,9 @@ class SurfaceRealizerEngine(
                     if (plan.omissions.isNotEmpty() && sentences.size < MAX_SENTENCES) {
                         val missSummary = plan.omissions.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
                         sentences.add("Para melhorar a nota, vale destacar também $missSummary.")
+                    } else if (plan.partials.isNotEmpty() && sentences.size < MAX_SENTENCES) {
+                        val partSummary = plan.partials.take(2).joinToString(" e ") { cleanLabelForProse(it.proposition.label) }
+                        sentences.add("Para alcançar 10/10, detalhe com mais precisão $partSummary.")
                     }
                 }
             }
