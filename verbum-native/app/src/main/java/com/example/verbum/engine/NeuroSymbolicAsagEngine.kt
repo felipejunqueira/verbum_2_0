@@ -86,7 +86,22 @@ class NeuroSymbolicAsagEngine(
             "quem", "qual", "quais", "onde", "quando", "como", "para", "pelo", "pela", "pelos", "pelas",
             "sobre", "entre", "isso", "isto", "esse", "essa", "este", "esta", "eles", "elas",
             "muito", "muita", "todo", "toda", "todos", "todas", "cada", "mais", "menos",
-            "outro", "outra", "outros", "outras", "tudo", "algo", "alguem", "seus", "suas", "nosso", "nossa"
+            "outro", "outra", "outros", "outras", "tudo", "algo", "alguem", "seus", "suas", "nosso", "nossa",
+            "dele", "dela", "deles", "delas", "mesmo", "mesma", "mesmos", "mesmas",
+            "lado", "direto", "longe", "perto", "apos", "antes", "depois", "durante",
+            "entao", "assim", "porem", "contudo", "porque", "apenas", "somente", "ainda",
+            "fazer", "faze", "fazem", "feito",
+            "passou", "passar", "passam", "passaram", "passa",
+            "ajudou", "ajudar", "ajudam", "ajudaram", "ajuda",
+            "ignorou", "ignorar", "ignoram", "ignoraram",
+            "parou", "parar", "param", "pararam",
+            "cuidou", "cuidar", "cuidam", "cuidaram", "cuidado", "cuidados",
+            "levou", "levar", "levam", "levaram",
+            "colocou", "colocar", "colocam", "colocaram",
+            "sentiu", "sentir", "sentem", "sentiram",
+            "seguiu", "seguir", "seguem", "seguiram",
+            "serve", "servem", "responde", "respondem", "demonstra", "demonstram",
+            "ficou", "ficar", "deixou", "deixar"
         )
 
         internal data class ClauseUnit(
@@ -105,6 +120,31 @@ class NeuroSymbolicAsagEngine(
             val contradictingClauseHasTopicOverlap: Boolean
         )
 
+        internal fun propositionTopicTokens(prop: AtomicProposition): Set<String> =
+            (prop.keywords + prop.synonyms + listOf(prop.statement))
+                .flatMap { AsagTextUtils.tokenize(it) }
+                .filter { it.length >= 4 && it !in GENERIC_TOPIC_STOPWORDS }
+                .toSet()
+
+        /**
+         * Calcula o conjunto de tokens distintivos por proposição (`D_i = T_i - Union_{j != i} T_j`),
+         * de forma 100% agnóstica de domínio, isolando as entidades que identificam cada proposição
+         * específica frente às suas irmãs na mesma questão.
+         */
+        internal fun computeDistinctiveTokensByProposition(
+            propositions: List<AtomicProposition>
+        ): List<Set<String>> {
+            if (propositions.size <= 1) return propositions.map { emptySet() }
+            val tokenSets = propositions.map { propositionTopicTokens(it) }
+            return tokenSets.indices.map { i ->
+                val otherUnion = HashSet<String>()
+                for (j in tokenSets.indices) {
+                    if (j != i) otherUnion.addAll(tokenSets[j])
+                }
+                tokenSets[i] - otherUnion
+            }
+        }
+
         /**
          * Verifica se o aluno ao menos tocou no assunto da proposição antes de classificar uma
          * saída NLI como CONTRADIÇÃO (evita o artefato clássico do XNLI de marcar tópicos omitidos
@@ -115,33 +155,31 @@ class NeuroSymbolicAsagEngine(
                 .filter { it.length >= 4 && it !in GENERIC_TOPIC_STOPWORDS }
                 .toSet()
             if (studentTokens.isEmpty()) return false
-            val propTokens = (prop.keywords + prop.synonyms + listOf(prop.statement))
-                .flatMap { AsagTextUtils.tokenize(it) }
-                .filter { it.length >= 4 && it !in GENERIC_TOPIC_STOPWORDS }
-                .toSet()
+            val propTokens = propositionTopicTokens(prop)
             return studentTokens.any { st ->
                 st in propTokens || propTokens.any { pt -> AsagTextUtils.isStemMatch(st, pt) }
             }
         }
 
         /**
-         * Verifica se uma cláusula menciona os termos distintivos da proposição (`keywords` + `synonyms`)
-         * antes de aceitar uma contradição NLI, evitando que substantivos compartilhados do contexto
-         * (ex.: "viajante") disparem falsas contradições entre personagens/proposições distintas.
+         * Verifica se uma cláusula menciona os tokens distintivos da proposição (`D_i`) antes de aceitar
+         * uma contradição NLI, evitando que substantivos ou ações compartilhadas entre proposições irmãs
+         * disparem falsas contradições entre cláusulas de personagens ou etapas diferentes.
          */
-        internal fun hasContradictionTopicOverlap(clauseText: String, prop: AtomicProposition): Boolean {
+        internal fun hasContradictionTopicOverlap(
+            clauseText: String,
+            prop: AtomicProposition,
+            distinctiveTokens: Set<String> = emptySet()
+        ): Boolean {
+            if (distinctiveTokens.isEmpty()) {
+                return hasTopicOverlap(clauseText, prop)
+            }
             val clauseTokens = AsagTextUtils.tokenize(clauseText)
                 .filter { it.length >= 4 && it !in GENERIC_TOPIC_STOPWORDS }
                 .toSet()
             if (clauseTokens.isEmpty()) return false
-            val distinctSource = (prop.keywords + prop.synonyms)
-                .ifEmpty { listOf(prop.statement) }
-            val propTokens = distinctSource
-                .flatMap { AsagTextUtils.tokenize(it) }
-                .filter { it.length >= 4 && it !in GENERIC_TOPIC_STOPWORDS }
-                .toSet()
-            return clauseTokens.any { st ->
-                st in propTokens || propTokens.any { pt -> AsagTextUtils.isStemMatch(st, pt) }
+            return clauseTokens.any { ct ->
+                ct in distinctiveTokens || distinctiveTokens.any { dt -> AsagTextUtils.isStemMatch(ct, dt) }
             }
         }
 
@@ -346,6 +384,7 @@ class NeuroSymbolicAsagEngine(
                     }
 
                     // Pass 2: nível de cláusula + paráfrases apenas para proposições não short-circuitadas
+                    val distinctiveTokensByProp = computeDistinctiveTokensByProposition(propositions)
                     if (pendingIndices.isNotEmpty()) {
                         val pass2Pairs = ArrayList<Pair<String, String>>()
                         val pass2Meta = ArrayList<Pair<Int, ClauseUnit>>()
@@ -391,7 +430,8 @@ class NeuroSymbolicAsagEngine(
                         for (idx in pendingIndices) {
                             results[idx] = aggregateClauseProbabilities(
                                 groupedScores[idx].orEmpty(),
-                                propositions[idx]
+                                propositions[idx],
+                                distinctiveTokensByProp[idx]
                             )
                         }
 
@@ -440,7 +480,8 @@ class NeuroSymbolicAsagEngine(
                                     for (idx in grayIndices) {
                                         results[idx] = aggregateClauseProbabilities(
                                             groupedScores[idx].orEmpty(),
-                                            propositions[idx]
+                                            propositions[idx],
+                                            distinctiveTokensByProp[idx]
                                         )
                                     }
                                 }
@@ -699,7 +740,8 @@ class NeuroSymbolicAsagEngine(
 
     internal fun aggregateClauseProbabilities(
         clauseScores: List<ClauseNliScore>,
-        prop: AtomicProposition
+        prop: AtomicProposition,
+        distinctiveTokens: Set<String> = emptySet()
     ): AggregatedNliResult {
         if (clauseScores.isEmpty()) {
             return AggregatedNliResult(NliProbabilities(0f, 1f, 0f), contradictingClauseHasTopicOverlap = false)
@@ -709,11 +751,37 @@ class NeuroSymbolicAsagEngine(
             .map { it.clause }
             .distinct()
             .count() <= 1
+        val fullScore = clauseScores.firstOrNull { it.isFullAnswer }
         val bestAnyEntail = clauseScores.maxBy { it.probs.entailment }
         val bestSubEntail = subClauses.maxByOrNull { it.probs.entailment }
 
+        // Guardião de consistência global: se a resposta completa já implica fortemente a proposição
+        // com contradição global quase nula (< 0.25), uma sub-cláusula isolada (ex.: anáfora sem
+        // sujeito após ';') não pode reverter essa implicação em falsa contradição.
+        val hasHolisticEntailment = fullScore != null &&
+            fullScore.probs.entailment >= entailmentThreshold &&
+            fullScore.probs.entailment > fullScore.probs.contradiction &&
+            fullScore.probs.contradiction < 0.25f
+
+        val chosenEntail = if (!isSingleClause && bestSubEntail != null &&
+            bestSubEntail.probs.entailment >= entailmentThreshold &&
+            bestSubEntail.probs.entailment > bestSubEntail.probs.contradiction &&
+            bestSubEntail.probs.contradiction < DEFAULT_CONTRADICTION_VETO
+        ) {
+            bestSubEntail
+        } else if (hasHolisticEntailment && bestAnyEntail.probs.contradiction >= DEFAULT_CONTRADICTION_VETO) {
+            fullScore!!
+        } else {
+            bestAnyEntail
+        }
+
+        if (hasHolisticEntailment) {
+            return AggregatedNliResult(chosenEntail.probs, contradictingClauseHasTopicOverlap = false)
+        }
+
         val eligibleContra = clauseScores.filter { score ->
-            (!score.isFullAnswer || isSingleClause) && hasContradictionTopicOverlap(score.clause, prop)
+            (!score.isFullAnswer || isSingleClause) &&
+                hasContradictionTopicOverlap(score.clause, prop, distinctiveTokens)
         }
         val strongestEligibleContra = eligibleContra.maxByOrNull { it.probs.contradiction }
 
@@ -728,16 +796,6 @@ class NeuroSymbolicAsagEngine(
             strongestEligibleContra.probs.contradiction > entailRefScore
         ) {
             return AggregatedNliResult(strongestEligibleContra.probs, contradictingClauseHasTopicOverlap = true)
-        }
-
-        val chosenEntail = if (!isSingleClause && bestSubEntail != null &&
-            bestSubEntail.probs.entailment >= entailmentThreshold &&
-            bestSubEntail.probs.entailment > bestSubEntail.probs.contradiction &&
-            bestSubEntail.probs.contradiction < DEFAULT_CONTRADICTION_VETO
-        ) {
-            bestSubEntail
-        } else {
-            bestAnyEntail
         }
 
         return if (chosenEntail.probs.entailment >= entailmentThreshold &&

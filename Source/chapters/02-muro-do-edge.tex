@@ -1,0 +1,95 @@
+\chapterbanner{Do Ideal ao Choque Físico}{Raciocínio Socrático $\cdot$ Edge vs.\ Servidor}{Do Sistema de IA Ideal ao Muro do Hardware Popular}{As 13 peças da IA em produção, o que quebrou quando testamos RAG simulado com o Gemini em modelos pequenos e a virada conceitual que salvou o projeto}
+\label{chap:edge}
+
+\mapacap{Mapeia as 13 peças da IA em produção, reconstitui passo a passo o experimento de RAG simulado com o Gemini, mostra por que modelos pequenos falham em raciocínio cruzado e apresenta a virada para sistemas compostos + Gemma~4 no servidor.}
+
+\section{As 13 Peças de um Sistema de IA em Produção}
+\secrule
+
+Antes de olhar para smartphones antigos, vale enxergar o mapa completo. Uma síntese muito feliz da comunidade \emph{Beer and Code} mostra que transformar uma chamada solta de LLM em um agente real de produção exige \textbf{13 peças encadeadas}, onde cada peça existe para consertar um problema criado pela anterior:
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\linewidth}{L{3.2cm} Y L{4.5cm}}
+\rowcolor{MintHeader}
+\textbf{Peça em Produção} & \textbf{Que Problema Resolve} & \textbf{Equivalente no Nosso Ecossistema} \\
+\midrule
+1. Janela de contexto & Limite de memória imediata do modelo. & Contexto travado (1024--2048 tokens no Edge). \\
+\midrule
+2. RAG & Evita depender da memória paramétrica. & SQLite híbrido + recuperação ancorada. \\
+\midrule
+3. Embeddings & Captura significado além de palavras literais. & \texttt{EmbeddingGemma 2} (Matryoshka \texttt{int8}). \\
+\midrule
+4. Banco vetorial & Armazena e busca vetores com rapidez. & Matriz binária \texttt{int8} + SQLite local. \\
+\midrule
+5. Tool calling & Permite acionar funções e cálculos externos. & Motores determinísticos / Unix na Orbis-4. \\
+\midrule
+6. Agente & Decide quais etapas ou ferramentas acionar. & Pipeline composto / orquestrador local. \\
+\midrule
+7. Structured output & Garante JSON válido sem quebrar parsers. & Esquemas rígidos + saída tabular validada. \\
+\midrule
+8. Streaming & Reduz latência percebida na interface. & Resposta progressiva no chat / servidor. \\
+\midrule
+9. Guardrails & Bloqueia desvios de tema e alucinações. & Trava de escopo + \texttt{OutputGuard} / anti-fraude. \\
+\midrule
+10. Prompt caching & Evita reprocessar prefixos repetidos. & Cache de contexto no servidor (Ollama). \\
+\midrule
+11. Fallback & Degradação segura quando a IA falha. & Templates limpos sobre plano factual. \\
+\midrule
+12. Evals & Impede regressões invisíveis ao mexer no sistema. & Suítes adversariais (32 casos G30; 50 BioBlocks). \\
+\midrule
+13. Observabilidade & Mostra exatamente qual peça falhou. & Logs por etapa (busca, grafo, NLI, RAM). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{A Sequência Socrática: Do RAG Simulado à Virada Conceitual}
+\secrule
+
+No início, nossa ideia parecia razoável: simplificar essa pilha ao máximo para caber em um smartphone Android de entrada ($\approx 4$~GB de RAM, teto de 1~GB para o app inteiro).
+
+\begin{parepense}{Como Fazer um Modelo Fraco Responder Perguntas Bíblicas Sem Alucinar?}
+Suponha que você tem um celular modesto que só aguenta modelos abaixo de 500M ou 1B de parâmetros. Se você perguntar direto ao modelo ``o que significa o mar em Daniel~7 e Apocalipse~13?'', ele vai inventar teologia da própria cabeça. Qual é a primeira solução de engenharia que vem à mente antes mesmo de programar o aplicativo inteiro?
+\dicapense{Em vez de exigir que o modelo pequeno decore a Bíblia inteira, o que acontece se você buscar os versículos certos fora dele e injetar apenas os trechos relevantes no prompt?}
+\end{parepense}
+
+\textbf{Sacada central (Tentativa 1 — RAG simulado com o Gemini):} em vez de perder dias programando o banco vetorial em SQLite no escuro, desenhamos a arquitetura do RAG e usamos o \textbf{Gemini} para simular o papel do backend recuperador — montando prompts limpos no formato \emph{Pergunta + Contexto recuperado + Instrução} para testar os modelos pequenos diretamente no celular sem exigir que decorassem nada.
+
+\begin{pegadinha}{Por que o RAG Simples Quebrou em Modelos Pequenos?}
+Em fatos diretos de 1 ou 2 trechos (como Daniel~6), modelos de $\approx 0{,}8$B a 1,7B até acertaram. Mas assim que a pergunta exigiu \textbf{raciocínio cruzado (\emph{multi-hop})} — onde uma passagem diz que o mar tem característica $X$, outra diz que águas são $Y$ e uma terceira conecta com $Z$ — os modelos pequenos colapsaram. Eles não conseguem cruzar $X + Y + Z$ em português. Pior: cada vez que tentávamos ``consertar'' apertando o prompt, pequenas mudanças de redação derrubavam cinco modelos ao mesmo tempo, transformando quase toda pergunta real de usuário em um \emph{corner case} fatal.
+\end{pegadinha}
+
+\begin{parepense}{Se o Modelo Pequeno Falha em Analisar, Qual Deve Ser o Único Papel Dele?}
+Como estudantes de Ciência da Computação na universidade, aceitar a derrota e jogar tudo na nuvem seria o caminho mais raso. Olhe para o padrão que emergiu nos testes: o modelo pequeno conseguia montar frases razoáveis em português, mas errava sempre que precisava \emph{comparar, cruzar ou julgar fatos}. Se você \textbf{proibir} o LLM pequeno de fazer análise, quem assume o trabalho pesado de raciocínio?
+\dicapense{Pense fora da caixa ``LLM faz tudo'': que estruturas computacionais — tanto \emph{determinísticas} quanto de \emph{Machine Learning que não são LLM} — sabem buscar, conectar relações e julgar contradições com muito menos memória?}
+\end{parepense}
+
+\textbf{Sacada central (A Virada Arquitetural):} quanto menor o LLM, \textbf{melhor ele serve apenas para redigir e pior ele serve para analisar}. Toda a análise precisa sair do LLM e migrar para um sistema composto com duas famílias de especialistas:
+\begin{itemize}
+  \item \textbf{Estruturas determinísticas:} SQLite FTS5 (busca lexical), Grafos de Conhecimento + PageRank personalizado (conexões multi-hop), fórmulas de rubrica, validadores de saída e templates estruturados.
+  \item \textbf{Modelos probabilísticos / Machine Learning não-LLM:} modelos de \emph{embedding} (busca vetorial) e \textbf{Cross-Encoders NLI} bidirecionais (julgamento lógico de implicação vs.\ contradição).
+\end{itemize}
+
+\section{Runtime no Edge vs.\ Régua de Ouro no Servidor (Gemma 4 e Horizonte Gemma 5)}
+\secrule
+
+Nessa mesma jornada descobrimos dois fatos complementares sobre infraestrutura:
+\begin{enumerate}
+  \item \textbf{O runtime importa tanto quanto o modelo:} no mesmo smartphone em que o \texttt{Google AI Edge Gallery} (\texttt{LiteRT-LM}) travava com 555~MB (\texttt{Gemma 3 1B}) por buffers fixos e sofria do bug de estado \texttt{\#3165}, o \texttt{PocketPal AI} (\texttt{llama.cpp} / \texttt{GGUF}) rodou modelos de 1,05~GB a 1,3~GB graças ao controle fino de contexto (\texttt{n\_ctx}).
+  \item \textbf{Gemma 4 como régua de ouro no servidor:} rodando localmente no PC via Ollama, o \href{https://ollama.com/library/gemma4}{Gemma 4 E2B} entregou zero alucinação e fidelidade absoluta nas mesmas perguntas proféticas em que cinco modelos de celular falharam. E isso abre uma perspectiva empolgante para um eventual \textbf{Gemma~5}: se a próxima geração continuar focada em execução local (sem virar apenas um gigante exclusivo de data center), tende a pressionar fortemente toda a concorrência local — deixando espaço prático apenas para modelos especializados muito menores.
+\end{enumerate}
+
+\begin{descartado}{Caminhos Já Testados e Descartados (Não Reinventar!)}
+\begin{itemize}
+  \item \textbf{LLMs monolíticos sub-500M para RAG/exegese em PT-BR} (\texttt{Gemma 3 270M}, \texttt{LFM2.5-230M}, \texttt{LFM2.5-350M}): alucinam números, esquecem metade da pergunta e quebram em português.
+  \item \textbf{Fine-tuning (LoRA) como ``cura mágica'' de raciocínio em sub-500M:} melhora formato JSON ou tom, mas não amplia memória de trabalho nem compreensão de leitura.
+  \item \textbf{Prompt engineering infinito sobre RAG cru:} transforma casos normais em \emph{corner cases} frágeis.
+  \item \textbf{Modelos experimentais sem ecossistema PT-BR/mobile estável:} \texttt{PrismML Bonsai} (1-bit dependente de NPU topo), \texttt{BitNet b1.58} (PT fraco), \texttt{SmolLM2} e \texttt{Granite 4.0 350M}.
+\end{itemize}
+\end{descartado}
+
+\begin{colamental}
+1. Simular o RAG com o Gemini economizou dias e provou rápido: LLMs pequenos não cruzam fatos espalhados ($X + Y + Z$).\\
+2. Regra de ouro: quanto menor o LLM, mais ele deve apenas redigir; toda análise migra para estruturas determinísticas e ML não-LLM.\\
+3. No celular usamos decomposição neuro-simbólica severa; no servidor local, o Gemma~4 (e futuro Gemma~5) eleva drasticamente o teto.
+\end{colamental}

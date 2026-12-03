@@ -1,0 +1,96 @@
+\unnumberedbanner{Prefácio $\cdot$ Livro Matriz}{\DataCompilacaoNumerica\ $\cdot$ Fonte Única de Verdade}{Como Funciona Este Livro Matriz}{Por que escrevemos esta obra viva, quais fronteiras nunca podem ser misturadas e os quatro vetos permanentes que protegem o texto contra obsolescência}
+
+Este livro não é um relatório burocrático de iniciação científica, nem um quadro de tarefas atrasadas, nem um prompt disfarçado para máquina. Ele é o nosso \textbf{Livro Matriz}: um texto livre, direto e autocontido que amarra em cadeia causal tudo o que descobrimos, testamos, descartamos e planejamos para o nosso ecossistema de Inteligência Artificial local.
+
+\section*{Os Quatro Papéis Simultâneos Desta Obra}
+\secrule
+
+\begin{enumerate}
+  \item \textbf{Contar a cadeia causal (não um backlog):} explica \emph{por que} cada ideia nasceu, o que quebrou na prática e como uma descoberta puxou a seguinte — sem transformar a leitura em diário de datas ou lista de pendências.
+  \item \textbf{Onboarding em um dia:} se alguém novo entrar no projeto amanhã — ou se nós mesmos ficarmos de dois a cinco meses afastados e esquecermos detalhes — basta ler este livro de ponta a ponta para sair exatamente com a mesma mentalidade e vocabulário da dupla.
+  \item \textbf{Contexto portátil completo para IAs:} em vez de subir repositórios inteiros e dezenas de documentos desconexos a cada conversa nova, basta anexar este único PDF para que qualquer agente entenda nossas fronteiras, o que já descartamos e para onde estamos indo.
+  \item \textbf{Espelho de perspectiva e correção de rota:} enxergar passado, presente e futuro sincronizados no mesmo texto revela imediatamente qualquer descompasso antes que vire retrabalho.
+\end{enumerate}
+
+\section*{Constituição Editorial: Princípio de Antifragilidade e os Quatro Vetos}
+\secrule
+
+Este livro segue o modelo mental de um \textbf{Livro de Engenharia Viva para Onboarding}: assim como um engenheiro sênior que senta ao lado de quem entra no projeto para explicar a história, o \emph{porquê} das decisões de design, os caminhos descartados e as armadilhas que não constam em manuais oficiais, o Livro Matriz registra exclusivamente o \textbf{contexto durável} (teoria, cadeia causal, arquitetura, trade-offs e descobertas empíricas não óbvias).
+
+O ciclo de atualização é atemporal e orientado a marcos reais: avançamos na frente ativa (experimentos, código, validações ou conversas técnicas), consolidamos apenas descobertas que alteram o modelo mental ou a arquitetura e atualizamos a cadeia causal preservando integralmente as fronteiras abaixo. Para impedir que autores ou agentes futuros introduzam ruído frágil em revisões seguintes, vigoram \textbf{quatro vetos permanentes}:
+
+\begin{enumerate}
+  \item \textbf{Veto 1 — Zero bastidor editorial ou changelog:} nunca incluir tabelas de histórico de versões, notas de diagramação, receitas de compilação ou plataformas de armazenamento no miolo do livro; esse registro pertence ao controle de versão do repositório.
+  \item \textbf{Veto 2 — Zero detalhes voláteis de implementação:} nomes literais de arquivos, repositórios na prosa, classes, funções, variáveis e refatorações rotineiras pertencem exclusivamente aos repositórios Git (ou notebooks externos listados no Apêndice~\ref{app:referencias}).
+  \item \textbf{Veto 3 — Zero contagens vivas fora de experimentos datados:} números de benchmarks concluídos e datados (como os do Apêndice~\ref{app:benchmarks}) são fatos históricos permanentes; já totais mutáveis de bases em crescimento (como quantos nós ou passagens existem hoje em um banco vivo) nunca são chumbados na prosa.
+  \item \textbf{Veto 4 — Fonte única para horizonte aberto (zero status efêmero espalhado):} nunca duplicar promessas de contato, status de conversa ou ``ainda não feito'' em tabelas do Prefácio ou no meio dos capítulos. Toda decisão viva em aberto concentra-se \textbf{exclusivamente} no Quadro-Radar do Capítulo~\ref{chap:estrategia} — única seção assumidamente móvel da obra.
+\end{enumerate}
+
+\section*{Matriz de Fronteiras Rígidas}
+\secrule
+
+Um documento quase todo certo, mas com poucas imprecisões escondidas, gera dor de cabeça séria meses depois. As duas tabelas abaixo cravam as fronteiras que \textbf{nunca} podem ser confundidas, nem por humanos nem por IAs.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{L{3.2cm} L{3.0cm} Y}
+\rowcolor{MintHeader}
+\textbf{Pessoa} & \textbf{Vínculo} & \textbf{Escopo Exato no Ecossistema} \\
+\midrule
+\textbf{Prof.\ João Gois} & Computação Gráfica (UFABC) & Interlocutor técnico sobre IA local em servidor (biodiversidade), família Gemma~4 e PIPE/FAPESP; destacou o desafio de orquestração dos pilares técnicos. \textbf{Não} orienta o BioBlocks. \\
+\midrule
+\textbf{Prof.\ Luciano} & Bioquímica / BioBlocks (UFABC) & Responsável acadêmico pelo BioBlocks. Forneceu rubricas e 50 respostas simuladas; citou antes um caso de molécula em PIPE. \\
+\midrule
+\textbf{Gabriel Frigo} & Coautor / Engenharia (UFABC) & Arquitetura neuro-simbólica, Orbis-4 e estratégia PIPE. É ateu e trata o Verbum estritamente como laboratório técnico. \\
+\midrule
+\textbf{Felipe Junqueira} & Coautor / Engenharia (UFABC) & Parceiro no Verbum e no BioBlocks; conduziu os testes no Moto~G30. Pretende levar o Verbum para uso educativo em sua igreja. \\
+\midrule
+\textbf{Alexandre Greluk Szykman} & Mestre UFABC; CEO da Spandia & Ex-aluno do Prof.\ João Gois na UFABC; ex-CEO da HTW Games (MoveYou), aprovado em 2 PIPEs/FAPESP; referência prática de mentoria para PIPE. \\
+\midrule
+\textbf{Gabriela Tavares} & Direito (UniSantos) $\cdot$ Direito Trabalhista & Namorada de Gabriel; cliente anjo de acesso direto para validar dores reais da 1ª vertical comercial da Orbstech (tabelas organizadas a partir de fotos/docs). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{L{2.9cm} L{2.8cm} L{2.6cm} Y}
+\rowcolor{MintHeader}
+\textbf{Entidade} & \textbf{Natureza} & \textbf{Onde Roda} & \textbf{Limites Rígidos} \\
+\midrule
+\textbf{Verbum} & Frente A (não comercial; igreja do Felipe) & 100\% offline no Android (4~GB RAM) & IA atua só em chat fechado e corretor discursivo; múltipla escolha/imagem são determinísticas. Não é PIPE. \\
+\midrule
+\textbf{BioBlocks} & Frente A (acadêmico UFABC; Prof.\ Luciano) & Híbrido: corretor local + servidor Gemma~4 & Escopo atual: corretor discursivo + visão planejada de moléculas desenhadas com guardrails anti-fraude (chat fechado é extensão portável futura). Não é PIPE. \\
+\midrule
+\textbf{Orbis-4 / Orbstech} & Frente B (única frente comercial / PIPE) & Servidor local \emph{on-premise} (LGPD) & Agnóstica de domínio (Direito Trabalhista é a 1ª vertical). Herda todo o arsenal da Frente~A + Teoria Formal + Unix. \\
+\midrule
+\textbf{Master/Slave} & Metodologia (Antigravity) & Fluxo de trabalho na IDE / agentes & Apenas processo de engenharia da dupla (Capítulo~\ref{chap:estrategia}). Não é módulo do produto Orbis-4. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Mapa de Maturidade do Ecossistema}
+\secrule
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{L{4.3cm} L{2.6cm} Y}
+\rowcolor{MintHeader}
+\textbf{Componente Técnico} & \textbf{Maturidade} & \textbf{Estado Factual Consolidado} \\
+\midrule
+\textbf{Verbum:} Corretor ASAG on-device (\texttt{mDeBERTa-v3} INT8 seletivo) & Validado em silício & Moto~G30 (3,64~GB RAM): MAE~1,54--1,55, 0\% falsos positivos críticos, RAM estável em $\approx 620$~MB sem vazamento. \\
+\midrule
+\textbf{Verbum:} Grafo SQLite e subuniverso Semeador & Validado em silício & Subgrafo fechado da Parábola do Semeador (9 nós, 13/13 nos testes metamórficos no Moto~G30) sobre banco SQLite embarcado. \\
+\midrule
+\textbf{Verbum:} Feedback Estágio~2 no Tier~1 & Validado em silício & Templates dinâmicos sobre plano factual ($<2$~ms, 0\% alucinação); \texttt{LFM2.5-350M} reprovado em português. \\
+\midrule
+\textbf{BioBlocks:} Triagem ASAG e Estágio~1 Determinístico & Validado em dataset & 10 questões / 50 respostas do Prof.\ Luciano; Estágio~1 Determinístico (0~MB, MAE~1,38) + \texttt{OutputGuard} (100\%). \\
+\midrule
+\textbf{BioBlocks:} Gemma~4 em Bioquímica & Exploratório informal & Chat puro zero-shot sem banco nem log salvo com acerto integral; benchmark formal planejado. \\
+\midrule
+\textbf{BioBlocks:} Visão de moléculas (Gemma~4) & Arquitetura planejada & Desenhada com guardrails anti-fraude contra texto no papel; sem protótipo formal validado ainda. \\
+\midrule
+\textbf{Orbis-4 / Orbstech:} Direito Trabalhista & Planejado sincronizado & Tese de ago/2026 sincronizada com o arsenal neuro-simbólico; foco em eventos + tabelas de fotos/docs. \\
+\bottomrule
+\end{tabularx}
+\end{center}

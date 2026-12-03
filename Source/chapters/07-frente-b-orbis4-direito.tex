@@ -1,0 +1,96 @@
+\chapterbanner{Frente B $\cdot$ Veículo Comercial}{Orbis-4 / Orbstech $\cdot$ 1ª Vertical}{Orbis-4 Sincronizada e o 1º Produto (Direito Trabalhista)}{Como a filosofia de Berkeley converge com a Orbis-4 on-premise, a Quádrupla sincronizada com o arsenal da Frente A e a dor real validada no Direito Trabalhista}
+\label{chap:orbis4}
+
+\mapacap{Sincroniza o manifesto da Orbis-4 com o arsenal da Frente~A, formaliza a Quádrupla e as quatro permutações (Interface, Processamento) e rastreia o fluxo completo da 1ª vertical em Direito Trabalhista (da foto bagunçada à tabela correta).}
+
+Chegamos à \textbf{única frente comercial e candidata real ao PIPE/FAPESP}: a arquitetura \textbf{Orbis-4} (\textbf{Orbstech}). A filosofia formalizada por Berkeley (\emph{Compound AI Systems} — modelos pequenos e especializados integrados a sistemas precisos) converge diretamente com a tese fundadora da Orbis-4 concebida em agosto de 2026. Agora, sincronizamos essa visão injetando nela todo o arsenal neuro-simbólico validado na Frente~A.
+
+\section{A Tripla Genérica, a Quádrupla Orbis-4 e as 4 Permutações}
+\secrule
+
+\begin{parepense}{Por que Não Construir a Empresa Chamando APIs de Nuvem?}
+Escritórios de advocacia, clínicas e indústrias lidam com dados altamente sigilosos (LGPD) e precisam de cálculos e extração 100\% auditáveis. Enviar milhares de páginas confidenciais para APIs externas gera risco jurídico, custo recorrente crescente e erros aritméticos silenciosos. Como inverter esse jogo?
+\dicapense{Coloque o servidor dentro da rede do cliente (\emph{on-premise}) e use IA apenas onde há linguagem natural ou imagem ruidosa — entregando todo o resto para software determinístico e ferramentas Unix.}
+\end{parepense}
+
+\textbf{Sacada central:} a Orbis-4 combina uma \textbf{Tripla Genérica} estável com um quarto elemento plugável (\textbf{Domínio / Contexto}), formando a \textbf{Quádrupla Orbis-4}:
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=6.5mm and 7mm,
+  pillar/.style={
+    rectangle, rounded corners=5pt, draw=EmeraldDark, line width=0.9pt,
+    fill=MintBg, text width=4.3cm, minimum height=1.85cm,
+    align=center, font=\scriptsize, inner sep=5pt
+  },
+  dombox/.style={
+    rectangle, rounded corners=5pt, draw=CyanAccent, line width=1.0pt,
+    fill=CyanBg, text width=14.6cm, minimum height=1.05cm,
+    align=center, font=\footnotesize, inner sep=5pt
+  },
+  infra/.style={
+    rectangle, rounded corners=5pt, draw=SlateDark, line width=0.9pt,
+    fill=DarkCardBg, text width=14.6cm, minimum height=0.85cm,
+    align=center, font=\scriptsize, text=white, inner sep=4pt
+  }
+]
+  \node[pillar] (ia) {\textbf{\color{EmeraldDark}1. IA Local Neuro-Simbólica}\\[2pt]Gemma~4 (texto/visão),\\Busca Híbrida RRF, Grafo+PPR,\\Cross-Encoder NLI \& OutputGuard};
+  \node[pillar, right=of ia] (det) {\textbf{\color{EmeraldDark}2. Software Determinístico}\\[2pt]Teoria Formal, Otimização,\\Álgebra, Cálculo Exato,\\Regras e Auditoria};
+  \node[pillar, right=of det] (unix) {\textbf{\color{EmeraldDark}3. Ecossistema Unix}\\[2pt]Pipes, Sockets, LAN,\\Utilitários Modulares (PDF,\\Planilhas, Parsers, Relatórios)};
+
+  \node[dombox, above=6.5mm of det] (dom) {\textbf{\color{CyanAccent}4. Domínio / Contexto (Plugável):} 1ª Vertical = \mbox{Direito Trabalhista} \quad$\cdot$\quad Futuras = B2B, Saúde, Logística, Finanças};
+  \node[infra, below=6.5mm of det] (srv) {\textbf{\color{DarkCardLabel}Servidor Local On-Premise no Cliente:} 100\% Privacidade / LGPD \quad$\cdot$\quad Zero Sangria de API em Nuvem};
+
+  \draw[-{Stealth[length=2.3mm]}, line width=1pt, color=CyanAccent] (dom.south) -- (det.north);
+  \draw[-{Stealth[length=2.3mm]}, line width=1pt, color=CyanAccent] ([xshift=-5.1cm]dom.south) -- (ia.north);
+  \draw[-{Stealth[length=2.3mm]}, line width=1pt, color=CyanAccent] ([xshift=5.1cm]dom.south) -- (unix.north);
+\end{tikzpicture}
+\caption{Arquitetura Quádrupla Orbis-4 sincronizada com o arsenal neuro-simbólico da Frente~A.}
+\label{fig:orbis4-v3}
+\end{figure}
+
+Cada funcionalidade do produto é classificada explicitamente em uma das \textbf{4 permutações \texttt{(Interface, Processamento)}}:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{L{3.5cm} Y Y}
+\rowcolor{MintHeader}
+\textbf{Permutação} & \textbf{Papel na Arquitetura} & \textbf{Aplicação Concreta na Orbis-4} \\
+\midrule
+\texttt{(IA, IA)} & Interpretação aberta e síntese sob guardrails. & Consulta analítica de jurisprudência com busca híbrida + grafo. \\
+\midrule
+\texttt{(Software, IA)} & Botão/fluxo rígido acionando percepção neural. & Importação em lote de PDFs/fotos para extrair marcos jurídicos. \\
+\midrule
+\texttt{(IA, Software)} & Documento ou foto caótica alimentando motor matemático exato. & Extração de dados brutos gerando tabelas normalizadas e cálculos exatos. \\
+\midrule
+\texttt{(Software, Software)} & Fluxo 100\% determinístico, custo zero de inferência. & Exportação de planilhas validadas, auditoria de fórmulas e relatórios. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Primeira Vertical Comercial: Direito Trabalhista}
+\secrule
+
+A Orbstech é \textbf{agnóstica de domínio}; escolhemos o Direito Trabalhista como primeira vertical porque temos acesso direto a uma \textbf{cliente anjo} (Gabriela Tavares (Direito — UniSantos), atuante na área) para validar problemas concretos sem chutar requisitos. O posicionamento é inequívoco: \textbf{toolkit de otimização operacional para eliminar trabalho braçal desgastante} (como estagiários varrendo PDFs de mil páginas ou organizando planilhas quebradas), \textbf{jamais discurso de ``substituir pessoas''}.
+
+Três frentes formam o núcleo do primeiro produto:
+\begin{enumerate}
+  \item \textbf{Busca híbrida em jurisprudência:} une busca por sentido (\texttt{EmbeddingGemma 2} — análogo a achar ``pão pequenininho'' buscando ``pãozinho fofo'') com correspondência literal exata (\texttt{FTS5} para súmulas, artigos da CLT e números de processo) via \texttt{RRF}.
+  \item \textbf{Extração estruturada de marcos e eventos em processos extensos:} PDFs trabalhistas chegam frequentemente com $\approx 1.000$ páginas, mal escaneados, colados ou manuscritos. A capacidade central não é uma lista fixa de palavras (os $\approx 10$ atos/termos em latim — como determinação de penhora, apreensão ou leilão — são apenas um exemplo ilustrativo), mas sim \textbf{identificar quais acontecimentos com significado jurídico ocorreram, onde aparecem no processo e qual o contexto ao redor} (início, fim, decisão e repetições).
+  \item \textbf{De fotos e documentos bagunçados para tabelas organizadas e matematicamente corretas:} enquanto alguns escritórios no mercado terceirizam cálculos trabalhistas para contabilidade, a dor real validada diretamente com a cliente anjo (que não terceiriza para contabilidade) é \textbf{sofrer com tabelas desorganizadas e dados espalhados}. Receber uma foto ou documento bruto e devolver uma tabela limpa, estruturada e matematicamente correta entrega valor imediato no dia a dia.
+\end{enumerate}
+
+\begin{walkthrough}{Fluxo \texttt{(IA, Software)} — Da Foto Bagunçada à Tabela Auditável}
+\textbf{Entrada:} foto de celular de um comprovante/planilha impressa desalinhada enviada por uma empresa, misturando rubricas salariais, horas extras e descontos em colunas tortas.\\[4pt]
+\textbf{1. Percepção multimodal local (Servidor Gemma~4):} lê a imagem localmente (sem sair da rede do escritório) e extrai um JSON estruturado contendo cada linha bruta, rótulo, valor numérico e nível de confiança por célula.\\
+\textbf{2. Validação simbólica (\texttt{OutputGuard} + Regras):} verifica formatos de data, moedas, sinal de créditos/débitos e sinaliza em destaque qualquer célula borrada ou ambígua para revisão humana em segundos.\\
+\textbf{3. Motor Determinístico (Software):} normaliza os campos em um esquema tabular limpo e executa toda a aritmética (somas, totais mensais, conferências cruzadas) fora do LLM — erro aritmético zero.\\
+\textbf{4. Saída Unix / Utilitário:} exporta simultaneamente a planilha estruturada pronta para uso e um resumo auditável com referência à imagem original.
+\end{walkthrough}
+
+\begin{colamental}
+1. Orbis-4 sincroniza a visão de agosto/2026 com o arsenal neuro-simbólico da Frente~A em servidor local \emph{on-premise} (100\% LGPD).\\
+2. A Quádrupla separa IA (percepção/semântica), Software Determinístico (matemática exata), Unix (composição) e Domínio (plugável).\\
+3. Na 1ª vertical (Direito Trabalhista), o foco prático é busca híbrida, extração de marcos/eventos com contexto e fotos/docs $\rightarrow$ tabelas corretas.
+\end{colamental}

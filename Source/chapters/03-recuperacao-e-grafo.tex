@@ -1,0 +1,128 @@
+\chapterbanner{Arsenal Técnico I}{Compound AI $\cdot$ Recuperação \& Grafo}{Compound AI, Busca Híbrida e Grafo de Conhecimento}{Como o motor encontra evidências literais e semânticas e navega relações multi-hop sem alucinar}
+\label{chap:recuperacao}
+
+\mapacap{Abre o Arsenal Neuro-Simbólico apresentando o paradigma \emph{Compound AI Systems}, a visão macro das seis engrenagens e o mergulho mecânico nas duas primeiras camadas de memória: busca híbrida compacta (\texttt{FTS5/BM25} + Matryoshka \texttt{int8} + \texttt{RRF}) e navegação em grafo com \emph{Personalized PageRank} (\emph{HippoRAG}).}
+
+Em fevereiro de 2024, pesquisadores do \emph{Berkeley Artificial Intelligence Research} (BAIR) formalizaram o movimento que redefiniu a engenharia de IA moderna: o deslocamento dos modelos monolíticos para os \textbf{Compound AI Systems} (Zaharia et al., 2024). A tese central é direta: \textbf{qualidade de estado da arte nasce do design de sistemas que combinam modelos menores e especializados de IA com código determinístico, algoritmos clássicos, bancos de dados e verificadores simbólicos — não apenas de inflar uma única rede neural}.
+
+\begin{traduzindo}{O Vocabulário da Arquitetura Composta}
+\begin{itemize}
+  \item \textbf{IA Neuro-Simbólica:} une redes neurais (que cuidam de \textbf{percepção/visão} e linguagem natural flexível) a estruturas simbólicas e regras determinísticas (grafos, SQL e matemática exata que garantem raciocínio lógico sem alucinar).
+  \item \textbf{Embedding vs.\ Embedded:} \emph{Embedding} é mapear texto ou imagem para um vetor numérico denso visando busca por significado (ex.: \texttt{EmbeddingGemma 2}); \emph{Embedded} significa rodar embarcado dentro de um dispositivo físico.
+  \item \textbf{Cross-Encoder NLI / ASAG:} em vez de gerar texto como um LLM, é um encoder compacto que lê premissa e hipótese juntas com atenção bidirecional para classificar implicação (\emph{Entailment}), contradição (\emph{Contradiction}) ou neutralidade (\emph{Neutral}).
+  \item \textbf{Realização de Superfície (\emph{Surface Realization}):} restringir o redator a verbalizar em português claro apenas os fatos que o motor simbólico já validou.
+\end{itemize}
+\end{traduzindo}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=7mm and 8mm,
+  neural/.style={
+    rectangle, rounded corners=5pt, draw=CyanAccent, line width=0.9pt,
+    fill=CyanBg, text width=4.3cm, minimum height=1.35cm,
+    align=center, font=\scriptsize, inner sep=5pt
+  },
+  sym/.style={
+    rectangle, rounded corners=5pt, draw=EmeraldDark, line width=0.9pt,
+    fill=MintBg, text width=4.3cm, minimum height=1.35cm,
+    align=center, font=\scriptsize, inner sep=5pt
+  },
+  guard/.style={
+    rectangle, rounded corners=5pt, draw=CoralAccent, line width=0.9pt,
+    fill=CoralBg, text width=14.6cm, minimum height=0.85cm,
+    align=center, font=\scriptsize, inner sep=4pt
+  },
+  arr/.style={-{Stealth[length=2.4mm]}, line width=1pt, color=SlateDark}
+]
+  \node[neural] (n1) {\textbf{\color{CyanAccent}1. Entrada do Usuário}\\[2pt]Pergunta aberta ou\\resposta discursiva};
+  \node[sym, right=of n1] (n2) {\textbf{\color{EmeraldDark}2. Busca Híbrida (SQLite)}\\[2pt]FTS5 (BM25) + Matryoshka \texttt{int8}\\+ Fusão RRF};
+  \node[sym, right=of n2] (n3) {\textbf{\color{EmeraldDark}3. Grafo + PPR (HippoRAG)}\\[2pt]Navegação multi-hop em CPU\\($<30$~ms) e prova de pontes};
+
+  \node[neural, below=9mm of n1] (n4) {\textbf{\color{CyanAccent}4. Juiz NLI Bidirecional}\\[2pt]\texttt{mDeBERTa-v3} INT8 seletivo\\Proposições Atômicas $\rightarrow$ Nota};
+  \node[neural, right=of n4] (n5) {\textbf{\color{CyanAccent}5. Realização de Superfície}\\[2pt]Template Dinâmico (Edge) ou\\Mini-LLM / Gemma~4 controlado};
+  \node[sym, right=of n5] (n6) {\textbf{\color{EmeraldDark}6. OutputGuard / Best-of-N}\\[2pt]Filtra contradições e garante\\degradação segura};
+
+  \node[guard, below=6mm of n5] (g1) {\textbf{\color{CoralAccent}Guardião de Memória (\texttt{Mutex} / Swap Sequencial):} no Edge (4~GB RAM), apenas um motor neural permanece carregado por vez};
+
+  \draw[arr] (n1.east) -- (n2.west);
+  \draw[arr] (n2.east) -- (n3.west);
+  \draw[arr] (n3.south) -- ++(0,-4.5mm) -| (n4.north);
+  \draw[arr] (n4.east) -- (n5.west);
+  \draw[arr] (n5.east) -- (n6.west);
+\end{tikzpicture}
+\caption{Pipeline Compound AI Neuro-Simbólico: este capítulo detalha as engrenagens 2 e 3 (memória híbrida e grafo); o Capítulo~\ref{chap:orquestracao} detalha as engrenagens 4 a 6 e a orquestração completa.}
+\label{fig:pipeline-v3}
+\end{figure}
+
+\section{Busca Híbrida Compacta: FTS5/BM25, Matryoshka \texttt{int8} e RRF}
+\secrule
+
+\begin{parepense}{Por que Não Usar Apenas Busca Vetorial ou Apenas Palavras-Chave?}
+Se um advogado busca ``art.\ 477 da CLT'' ou um estudante busca ``Daniel 8:14'', a busca vetorial pura pode trazer trechos semanticamente parecidos com números trocados. Já se alguém pergunta sobre ``enzima travada por excesso de ATP'' sem escrever ``inibição alostérica'', a busca literal por palavras-chave retorna zero. Como fundir os dois mundos se o score BM25 é ilimitado e o cosseno vetorial varia em $[-1, 1]$?
+\dicapense{Em vez de somar pontuações de escalas incompatíveis, descarte os scores brutos e combine apenas a \emph{posição} (1º, 2º, 3º lugar) que cada documento alcançou em cada lista!}
+\end{parepense}
+
+\subsection{Complementaridade Mecânica: BM25 vs.\ Bi-Encoder Vetorial}
+
+Os dois buscadores resolvem falhas exatamente complementares e vivem dentro do mesmo banco SQLite embarcado:
+\begin{itemize}
+  \item \textbf{Busca Lexical (\texttt{SQLite FTS5 / BM25}):} opera sobre índice invertido com normalização de acentos. Diferente de uma contagem ingênua de palavras, o \textbf{BM25} aplica \emph{saturação de frequência de termo} (repetir a mesma palavra dez vezes não multiplica o score por dez) e \emph{normalização pelo comprimento do trecho} (documentos longos não vencem apenas por terem mais texto). Ele é imbatível em códigos de artigos, siglas, nomes próprios e números exatos.
+  \item \textbf{Busca Semântica (Bi-Encoder \href{https://ollama.com/library/embeddinggemma-2}{EmbeddingGemma 2}):} codifica cada passagem da base \emph{offline} em um vetor denso e, na hora da consulta, codifica a pergunta separadamente para medir proximidade por produto escalar. Essa separação garante busca em milissegundos sobre índices pré-calculados, mas cobra um preço estrutural: ao comprimir uma frase inteira em um único vetor independente, o Bi-Encoder captura sinônimos e paráfrases com folga, porém perde precisão cirúrgica sobre negações e trocas sutis de ordem (motivo pelo qual \emph{não} serve como juiz lógico, como veremos no Capítulo~\ref{chap:orquestracao}).
+\end{itemize}
+
+\subsection{Intuição da Matryoshka (MRL) e Quantização Linear \texttt{int8}}
+
+Armazenar milhares de vetores em 768 dimensões com precisão \texttt{float32} consome $768 \times 4 = 3.072$ bytes por trecho e sobrecarrega o barramento de memória de CPUs modestas. Resolvemos isso em dois golpes geométricos ortogonais:
+\begin{enumerate}
+  \item \textbf{Matryoshka Representation Learning (MRL):} em um modelo comum, a informação semântica fica espalhada de forma arbitrária por todas as 768 coordenadas — cortar o vetor ao meio destrói o significado. Modelos treinados com perda aninhada (\emph{Matryoshka}, como o \texttt{EmbeddingGemma 2}) otimizam simultaneamente prefixos de tamanho crescente ($64, 128, 256, 768$). Na prática, isso força a rede a concentrar os eixos semânticos mais discriminativos nas primeiras dimensões (análogo a uma ordenação por componentes principais aprendida de ponta a ponta), permitindo truncar \textbf{768d $\rightarrow$ 128d} ($6\times$ menor) com perda marginal de revocação.
+  \item \textbf{Quantização Linear \texttt{int8}:} com vetores unitários ($v_j \in [-1, 1]$), mapear cada coordenada para inteiro assinado de 8 bits em $[-127, 127]$ reduz o armazenamento em mais $4\times$ (de 32 para 8 bits). O ganho combinado chega a \textbf{$24\times$ de compressão} ($6\times$ de dimensão $\times$ $4\times$ de precisão: apenas 128 bytes por passagem!), e o produto escalar passa a rodar em aritmética inteira vetorizada diretamente na CPU.
+\end{enumerate}
+
+\subsection{Por que o \emph{Reciprocal Rank Fusion} (RRF) Usa $k = 60$}
+
+\begin{autocontida}{Quantização Matryoshka \texttt{int8} + Fusão RRF ($k = 60$)}
+Para vetores normalizados em $d = 128$ dimensões e listas ranqueadas $\operatorname{rank}_r(d) \in \{1, 2, \dots\}$:
+\formulacaixa{%
+  $v_j^{(q)} = \operatorname{clip}\!\big(\operatorname{round}(127 \cdot v_j), -127, 127\big) \qquad \big| \qquad \operatorname{RRF}(d) = \displaystyle\sum_{r \in \{\text{BM25},\, \text{Vetorial}\}} \frac{1}{k + \operatorname{rank}_r(d)}$%
+}
+\textbf{A intuição do amortecedor $k = 60$:} se usássemos $k = 0$ (isto é, $1/\operatorname{rank}$), um documento em 1º lugar numa lista ruidosa ganharia $1{,}00$ ponto — mais do que um documento sólido que ficou em 2º lugar nas \emph{duas} listas ($0{,}50 + 0{,}50$). Com $k = 60$, um 1º lugar isolado vale $1/61 \approx 0{,}0164$, enquanto um documento consistente em 5º lugar nos dois buscadores soma $2/65 \approx 0{,}0308$ e assume a liderança. O parâmetro $k$ amortece picos isolados e premia consenso sem exigir calibração frágil de pesos por domínio.
+\end{autocontida}
+
+\section{Grafo de Conhecimento e Personalized PageRank (HippoRAG)}
+\secrule
+
+A busca híbrida encontra passagens que falam diretamente dos termos da pergunta, mas esbarra em um limite estrutural quando a resposta depende de conectar fatos distribuídos em trechos separados (\emph{multi-hop}): se a passagem A liga $X \rightarrow Y$ e a passagem B liga $Y \rightarrow Z$, uma pergunta que cita apenas $X$ e $Z$ pode deixar $Y$ fora do topo da busca vetorial.
+
+\subsection{Desacoplamento Offline vs.\ Online}
+
+Inspirado no \emph{HippoRAG} (Gutiérrez et al., 2024), separamos radicalmente o custo de construção do custo de consulta:
+\begin{itemize}
+  \item \textbf{Indexação Offline (paga uma única vez no servidor):} modelos maiores extraem triplas estruturadas $(\text{Entidade A}) \xrightarrow{\text{Relação}} (\text{Entidade B})$ vinculadas às passagens-prova originais e às tabelas de sinônimos/aliases. Tudo é gravado em tabelas relacionais leves dentro do mesmo SQLite embarcado.
+  \item \textbf{Navegação Online (em tempo real na CPU local):} no momento da pergunta, não há nenhuma chamada a LLM para construir relações. O sistema ancora os termos da consulta nos nós correspondentes do grafo e propaga relevância em menos de $30$~ms na CPU (inclusive em smartphone de entrada).
+\end{itemize}
+
+\subsection{Mecânica do Personalized PageRank e Prova Negativa Topológica}
+
+\begin{autocontida}{Equação do Personalized PageRank (PPR) Sem Saltos}
+Diferente do PageRank clássico da Web (que mede popularidade global uniforme), o PPR concentra o vetor de teleporte $\mathbf{p}$ ($\sum_i p_i = 1$) exclusivamente nos \textbf{nós âncora} identificados na pergunta atual:
+\formulacaixa{%
+  $\mathbf{r}^{(t+1)} = \alpha \, \mathbf{M}\,\mathbf{r}^{(t)} + (1 - \alpha)\,\mathbf{p}$%
+}
+Cada símbolo tem papel físico claro nas 15 a 25 iterações de potência:
+\begin{itemize}
+  \item \textbf{Matriz de transição $\mathbf{M}$ (normalizada por coluna):} a entrada $M_{ji} = w_{ij} / \sum_k w_{ik}$ representa a fração de relevância que flui do nó $i$ para o vizinho $j$. Dividir pelo grau de saída impede que nós genéricos superconectados (``hubs'' vagos) sequestrem a pontuação.
+  \item \textbf{Tratamento de nós sem saída (\emph{dangling nodes}):} quando um nó atingido não possui arestas de saída, sua massa não pode desaparecer (o que violaria $\sum_i r_i = 1$). Em cada iteração, a massa acumulada em nós sem saída é redistribuída de volta para o vetor de âncoras $\mathbf{p}$, preservando a conservação de probabilidade.
+  \item \textbf{Fator de amortecimento $\alpha \in [0{,}75,\, 0{,}85]$:} controla o alcance efetivo do passeio aleatório. Com $\alpha$ muito baixo, a massa fica presa nos nós iniciais e perde pontes de 2--3 saltos; com $\alpha$ próximo de $1$, o passeio deriva para longe da pergunta. Na faixa $[0{,}75,\,0{,}85]$, a probabilidade de permanecer na vizinhança de 2 a 3 saltos domina, trazendo exatamente os nós-ponte necessários.
+\end{itemize}
+\end{autocontida}
+
+\begin{pegadinha}{O Poder Esquecido da Prova Negativa Topológica}
+A maioria das arquiteturas RAG só pensa em como \emph{encontrar} documentos. Em domínios rigorosos (estudo teológico fechado, bioquímica ou análise jurídica), saber \textbf{quando não existe conexão provada} é tão valioso quanto encontrar a resposta. Quando o PPR combinado com busca em largura limitada (BFS, máximo de 3 saltos) não encontra nenhum caminho válido entre dois conceitos no grafo, o sistema obtém uma \textbf{prova negativa determinística}: ele informa que a base não estabelece aquela relação, bloqueando a alucinação antes mesmo de acionar qualquer modelo generativo.
+\end{pegadinha}
+
+\begin{colamental}
+1. \textbf{FTS5/BM25} resolve precisão literal (artigos, siglas, números) e \textbf{EmbeddingGemma 2} resolve sinônimos; \textbf{Matryoshka \texttt{int8}} comprime vetores em $24\times$ e \textbf{RRF ($k=60$)} premia consenso sem calibrar escalas.\\
+2. O grafo \emph{HippoRAG} paga a extração offline uma única vez e navega pontes multi-hop em $<30$~ms na CPU via \textbf{PPR} com conservação de massa em \emph{dangling nodes}.\\
+3. Quando BFS/PPR não encontra caminho entre conceitos, a \textbf{prova negativa topológica} barra a alucinação deterministicamente na porta de entrada.
+\end{colamental}

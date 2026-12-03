@@ -1,0 +1,177 @@
+\chapterbanner{Arsenal Técnico II}{NLI, Redação Controlada \& Orquestração}{Julgamento Lógico (NLI), Redação Controlada e Orquestração}{Como o sistema verifica fatos e contradições, redige sob guardrails e coordena as seis engrenagens dentro do envelope físico de hardware}
+\label{chap:orquestracao}
+
+\mapacap{Completa o Arsenal Neuro-Simbólico detalhando por que embeddings falham em contradições (Bi-Encoder vs.\ Cross-Encoder), a física da quantização seletiva INT8 no corretor ASAG, a realização de superfície com \emph{Best-of-N}/\texttt{OutputGuard}, a orquestração das seis engrenagens com \texttt{Mutex} e o rastreamento ponta a ponta de Daniel~2.}
+
+Encontrar as passagens certas (Capítulo~\ref{chap:recuperacao}) resolve apenas metade do problema. Na segunda metade, o sistema precisa \textbf{julgar se uma afirmação implica ou contradiz a evidência}, \textbf{redigir uma resposta sem extrapolar o plano factual} e \textbf{coordenar todas as peças sem estourar a RAM ou a latência}.
+
+\section{Bi-Encoder vs.\ Cross-Encoder: Por que Embeddings Não Corrigem Contradições}
+\secrule
+
+\begin{parepense}{Por que Não Avaliar Respostas Discursivas Apenas por Similaridade de Cosseno?}
+Considere o gabarito: \emph{``Babilônia foi sucedida pela Medo-Pérsia, depois pela Grécia e por Roma''}, e a resposta errada de um aluno: \emph{``Babilônia foi sucedida pela Grécia, depois pela Medo-Pérsia e por Roma''}. As duas frases compartilham 100\% das palavras e quase a mesma vizinhança semântica. O que um Bi-Encoder vetorial devolve?
+\dicapense{Como o Bi-Encoder transforma cada frase em um vetor isolado antes de compará-las, a similaridade de cosseno passa facilmente de $0{,}92$ — aprovando uma resposta historicamente invertida!}
+\end{parepense}
+
+A diferença entre recuperar texto e julgar lógica está no momento em que as duas sequências interagem:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{L{2.8cm} L{5.3cm} Y}
+\rowcolor{MintHeader}
+\textbf{Critério} & \textbf{Bi-Encoder (Busca Vetorial)} & \textbf{Cross-Encoder NLI (\texttt{mDeBERTa-v3})} \\
+\midrule
+\textbf{Entrada} & Codifica texto $A$ e texto $B$ \textbf{separadamente} em dois vetores fixos. & Concatena \texttt{[CLS] Resposta [SEP] Proposição [SEP]} em uma única sequência. \\
+\midrule
+\textbf{Interação} & Apenas produto escalar no final; tokens de $A$ nunca enxergam tokens de $B$. & \textbf{Atenção cruzada bidirecional} em todas as camadas entre cada palavra de $A$ e de $B$. \\
+\midrule
+\textbf{Negações e ordem} & Alta similaridade mesmo com ``não'', troca de sujeito/objeto ou inversão cronológica. & Detecta contradição direta (\emph{Contradiction}) vs.\ implicação (\emph{Entailment}) vs.\ omissão (\emph{Neutral}). \\
+\midrule
+\textbf{Custo e papel} & $O(1)$ com índice pré-calculado; ideal para varrer milhares de passagens. & Mais caro por par; acionado cirurgicamente apenas sobre poucas proposições atômicas (3 a 8 por questão). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  panel/.style={
+    rectangle, rounded corners=6pt, draw=SlateBorder, line width=0.6pt,
+    fill=SlateBg, inner sep=0pt
+  },
+  inp/.style={
+    rectangle, rounded corners=4pt, draw=SlateBorder, line width=0.6pt,
+    fill=white, font=\scriptsize, align=center, inner sep=4pt, minimum height=0.65cm
+  },
+  enc/.style={
+    rectangle, rounded corners=4pt, draw=ApNavy, line width=0.8pt,
+    fill=ApNavyBg, font=\scriptsize\bfseries\color{ApNavy}, align=center, inner sep=4pt, minimum height=0.72cm
+  },
+  vec/.style={
+    rectangle, rounded corners=3pt, draw=CyanAccent, line width=0.7pt,
+    fill=CyanBg, font=\scriptsize\ttfamily\color{SlateDark}, align=center, inner sep=3.5pt
+  },
+  warn/.style={
+    rectangle, rounded corners=4pt, draw=CoralBorder, line width=0.7pt,
+    fill=CoralBg, font=\scriptsize\color{CoralAccent}, align=center, inner sep=4pt
+  },
+  ok/.style={
+    rectangle, rounded corners=4pt, draw=MintBorder, line width=0.8pt,
+    fill=MintBg, font=\scriptsize\bfseries\color{ApTeal}, align=center, inner sep=4pt
+  },
+  arr/.style={-{Stealth[length=2.1mm]}, line width=0.85pt, color=SlateDark},
+  biarr/.style={{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]}, line width=0.75pt, color=ApTeal, dashed}
+]
+  % --- Painel A: Bi-Encoder (Esquerda) ---
+  \node[panel, minimum width=7.5cm, minimum height=5.0cm] (pA) at (0,0) {};
+  \node[font=\footnotesize\bfseries\color{ApNavy}] at (0, 2.15) {A. Bi-Encoder (Busca Vetorial)};
+
+  \node[inp, text width=2.7cm] (a1) at (-1.8, 1.25) {Resposta ($A$)};
+  \node[inp, text width=2.7cm] (a2) at (1.8, 1.25) {Proposição ($B$)};
+
+  \node[enc, text width=2.7cm] (e1) at (-1.8, 0.25) {Encoder ($A$)};
+  \node[enc, text width=2.7cm] (e2) at (1.8, 0.25) {Encoder ($B$)};
+
+  \node[vec, text width=1.9cm] (v1) at (-1.8, -0.75) {vetor $\mathbf{v}_A$};
+  \node[vec, text width=1.9cm] (v2) at (1.8, -0.75) {vetor $\mathbf{v}_B$};
+
+  \node[warn, text width=6.6cm] (cos) at (0, -1.85) {\textbf{$\cos(\mathbf{v}_A,\mathbf{v}_B)$:} sem interação entre tokens\\(alta similaridade mesmo com inversão/negação)};
+
+  \draw[arr] (a1.south) -- (e1.north);
+  \draw[arr] (a2.south) -- (e2.north);
+  \draw[arr] (e1.south) -- (v1.north);
+  \draw[arr] (e2.south) -- (v2.north);
+  \draw[arr] (v1.south) -- ++(0,-0.25) -| ([xshift=-1.4cm]cos.north);
+  \draw[arr] (v2.south) -- ++(0,-0.25) -| ([xshift=1.4cm]cos.north);
+
+  % --- Painel B: Cross-Encoder NLI (Direita) ---
+  \node[panel, minimum width=7.9cm, minimum height=5.0cm] (pB) at (8.3,0) {};
+  \node[font=\footnotesize\bfseries\color{ApTeal}] at (8.3, 2.15) {B. Cross-Encoder NLI (\texttt{mDeBERTa-v3})};
+
+  \node[inp, text width=6.9cm] (b_in) at (8.3, 1.25) {\texttt{[CLS]} Resposta ($A$) \texttt{[SEP]} Proposição ($B$) \texttt{[SEP]}};
+
+  \node[rectangle, rounded corners=5pt, draw=ApTeal, line width=0.9pt, fill=white, minimum width=6.9cm, minimum height=1.55cm] (b_enc) at (8.3, -0.15) {};
+  \node[font=\scriptsize\bfseries\color{ApTeal}] at (8.3, 0.38) {Atenção Cruzada Bidirecional (Todas as Camadas)};
+  \node[rectangle, rounded corners=3pt, fill=ApNavyBg, draw=ApNavy!50, font=\scriptsize, inner sep=3pt] (tokA) at (6.3, -0.35) {tokens de $A$};
+  \node[rectangle, rounded corners=3pt, fill=MintBg, draw=ApTeal!60, font=\scriptsize, inner sep=3pt] (tokB) at (10.3, -0.35) {tokens de $B$};
+  \draw[biarr] (tokA.east) -- node[above=1pt, font=\tiny\color{ApTeal}]{compara cada par} (tokB.west);
+
+  \node[ok, text width=6.9cm] (b_out) at (8.3, -1.85) {$(p_E,\, p_C,\, p_N)$: \emph{Entailment}, \emph{Contradiction} ou \emph{Neutral}\\(detecta negações e inversões cronológicas)};
+
+  \draw[arr] (b_in.south) -- (b_enc.north);
+  \draw[arr] (b_enc.south) -- (b_out.north);
+\end{tikzpicture}
+\caption{Comparação estrutural entre Bi-Encoder (codificação isolada para busca rápida) e Cross-Encoder NLI (atenção cruzada conjunta sobre proposições atômicas).}
+\label{fig:bi-vs-cross}
+\end{figure}
+
+\section{Corretor ASAG por Proposições Atômicas e Física da Quantização Seletiva}
+\secrule
+
+No corretor discursivo (\emph{Automated Short Answer Grading}), cada questão é decomposta em proposições atômicas verificáveis $\{(P_i, w_i)\}$ com $\sum w_i = 10$. Em vez de pedir a um LLM generativo que ``invente uma nota de 0 a 10'', o \textbf{Cross-Encoder NLI} (\texttt{mDeBERTa-v3}, He et al., 2023) avalia cada par $(\text{Resposta}, P_i)$ e devolve probabilidades $(p_E, p_C, p_N)$, alimentando uma regra fechada e auditável.
+
+\begin{autocontida}{Pontuação Determinística por Proposições Atômicas}
+\formulacaixa{%
+  $\displaystyle s_i = \begin{cases} +w_i, & \text{se } p_E \ge \tau_E \\ -\lambda\, w_i, & \text{se } p_C \ge \tau_C \\ 0, & \text{caso contrário} \end{cases}$ \qquad $\Big|$ \qquad
+  $\displaystyle \text{Nota} = \max\!\left(0,\; \min\!\left(10,\; \sum_{i} s_i\right)\right)$%
+}
+\textbf{Intuição dos parâmetros:} os limiares $(\tau_E, \tau_C)$ exigem confiança mínima antes de atribuir acerto ou erro, deixando casos ambíguos na zona neutra ($0$ ponto) em vez de chutar. Já o fator assimétrico de penalidade $\lambda > 0$ separa \textbf{omissão} (o aluno não mencionou $P_i \Rightarrow 0$) de \textbf{contradição explícita} (o aluno afirmou o oposto de $P_i \Rightarrow -\lambda w_i$), garantindo que erro conceitual ativo pese mais do que simples esquecimento.
+\end{autocontida}
+
+\begin{pegadinha}{Por que a Quantização INT8 Genérica Colapsa o \texttt{mDeBERTa-v3}}
+Baixar um \texttt{mDeBERTa-v3} quantizado de forma uniforme pela comunidade (322,7~MB) faz os logits colapsarem em \emph{Neutral} e derruba a acurácia (MAE salta para 4,06). A causa-raiz é física: nas 12 projeções de saída das camadas \emph{feed-forward} (\emph{down-FFN}), poucas ativações isoladas apresentam \textbf{outliers de magnitude extrema}. Na quantização linear uniforme para INT8 (apenas 256 níveis inteiros), um único outlier estica o fator de escala da camada inteira, esmagando a distribuição normal das demais ativações em poucos baldes discretos — o que destrói a separação fina entre \emph{Entailment} e \emph{Contradiction} e satura acumuladores inteiros.
+
+\textbf{Solução (quantização seletiva, 383,9~MB):} manter em \textbf{FP32} apenas as projeções sensíveis (\emph{down-FFN}, \emph{pooler} e classificador final) e aplicar quantização \textbf{INT8 por canal com faixa reduzida} nas demais matrizes. O resultado preserva paridade estatística com o modelo FP16 de 533~MB cabendo confortavelmente em 4~GB de RAM.
+\end{pegadinha}
+
+\section{Realização de Superfície, \emph{Test-Time Compute / Best-of-N} e \texttt{OutputGuard}}
+\secrule
+
+Seguindo a arquitetura clássica de geração de linguagem natural de Reiter \& Dale (2000), separamos estritamente o \textbf{Planejamento de Conteúdo} (decidir \emph{o que} é verdadeiro, já fechado pelo Grafo/PPR e pelo NLI) da \textbf{Realização de Superfície} (decidir \emph{como} escrever em português fluente). O redator nunca tem autoridade para criar fatos novos:
+
+\begin{itemize}
+  \item \textbf{Edge restrito (4~GB RAM):} \textbf{Templates Dinâmicos Estruturados} preenchem o plano factual diretamente em $<2$~ms, com zero RAM adicional e zero risco de alucinação (eliminando a necessidade de mini-LLMs frágeis em português).
+  \item \textbf{Hardware intermediário ou servidor local:} um redator neural (mini-LLM destilado ou Gemma~4) opera sob \textbf{\emph{Test-Time Compute / Best-of-N}} (Snell et al., 2024). A lógica econômica é direta: em vez de pagar por um modelo gigante caro, geramos \textbf{2 a 3 rascunhos curtos baratos} condicionados ao plano factual e reaproveitamos o \textbf{próprio verificador NLI} já presente no sistema para pontuar cada candidato contra as evidências.
+  \item \textbf{\texttt{OutputGuard} e degradação graciosa:} uma camada determinística final rejeita truncamentos, eco de prompt, loops ou qualquer rascunho cuja probabilidade de contradição exceda o limiar de segurança. Se nenhum dos $N$ rascunhos passar, o sistema degrada silenciosamente para o template estruturado determinístico — garantindo resposta útil e 100\% fiel mesmo no pior caso.
+\end{itemize}
+
+\section{Orquestração das 6 Engrenagens e Guardião de Memória (\texttt{Mutex})}
+\secrule
+
+Um sistema composto com múltiplas peças só entrega previsibilidade quando o fluxo de dados e o orçamento de memória são explícitos. Na prática, o nosso motor executa \textbf{dois pipelines operacionais distintos} sobre a mesma base de engrenagens:
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\linewidth}{L{2.5cm} L{5.4cm} Y}
+\rowcolor{MintHeader}
+\textbf{Dimensão} & \textbf{Fluxo 1: Chat de Domínio Fechado} & \textbf{Fluxo 2: Corretor Discursivo (ASAG)} \\
+\midrule
+\textbf{Engrenagens ativas} & (1) Entrada $\rightarrow$ (2) Busca Híbrida (FTS5+MRL+RRF) $\rightarrow$ (3) Grafo/PPR $\rightarrow$ (5) Redação $\rightarrow$ (6) \texttt{OutputGuard} (+ NLI opcional no Best-of-N). & (1) Resposta do aluno $\rightarrow$ (3) Checagem simbólica de ordem/aliases (opcional) $\rightarrow$ (4) Cross-Encoder NLI $\rightarrow$ (5) Feedback $\rightarrow$ (6) \texttt{OutputGuard}. \\
+\midrule
+\textbf{Engrenagens puladas} & Pula pontuação ASAG por rubrica (Engrenagem~4 entra só como filtro factual no Best-of-N). & Pula busca aberta na base inteira (Engrenagem~2), pois a questão e suas proposições atômicas já são conhecidas. \\
+\midrule
+\textbf{Contrato entre estágios} & \texttt{\{passagens\_prova, subgrafo\_ppr, prova\_negativa\}} $\rightarrow$ Plano Factual fechado $\rightarrow$ texto validado. & \texttt{\{nota, acertos, erros, omissoes\}} (Plano Factual estruturado) $\rightarrow$ feedback pedagógico. \\
+\midrule
+\textbf{Envelope Edge (4~GB RAM)} & Swap sequencial via \texttt{Mutex}; pico $\approx 620$~MB; busca+PPR $<30$~ms; redação por template $<2$~ms. & Apenas \texttt{mDeBERTa-v3} INT8 seletivo em RAM ($\approx 620$~MB pico); inferência em poucos segundos + template $<2$~ms. \\
+\midrule
+\textbf{Envelope Servidor Local} & Concorrência real em 64--128~GB unificada ou GPU dedicada; cache de contexto quente + Gemma~4 sob \texttt{Best-of-N}. & Lotes paralelos de correção + análise multimodal (visão de moléculas/tabelas) sem troca de sessão em disco. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Guardião de Memória (\texttt{Mutex} + Swap Sequencial):} no Edge de 4~GB, carregar simultaneamente o modelo de embedding, o Cross-Encoder NLI e um redator neural dispara o \emph{OOM Killer} do sistema operacional. Por isso impomos uma invariante física estrita de \textbf{exclusão mútua}: um único motor neural reside em memória por vez; ao concluir seu estágio e serializar o contrato leve (passagens ou plano factual), a sessão é liberada antes de carregar a próxima. No servidor local (64--128~GB), essa trava relaxa naturalmente para execução concorrente com modelos residentes e cache de contexto aquecido, mantendo exatamente os mesmos contratos de dados entre os estágios.
+
+\begin{walkthrough}{Rastreamento Ponta a Ponta (Daniel 2)}
+\textbf{Entrada do aluno:} \emph{``A cabeça de ouro é Babilônia, depois veio Grécia, depois Medo-Pérsia e Roma.''}\\[4pt]
+\textbf{1. Segmentação e normalização:} o texto é quebrado em cláusulas curtas e normalizado (aliases: ``Medo-Pérsia'' $\leftrightarrow$ \texttt{Medo\_Persia}).\\
+\textbf{2. Checagem simbólica no Grafo SQLite:} o motor consulta as arestas \texttt{SUCEDIDO\_POR}: $\texttt{Babilonia} \rightarrow \texttt{Medo\_Persia} \rightarrow \texttt{Grecia} \rightarrow \texttt{Roma}$. Como a resposta colocou \texttt{Grecia} antes de \texttt{Medo\_Persia}, a violação cronológica é registrada deterministicamente.\\
+\textbf{3. Julgamento NLI por proposição atômica:} o \texttt{mDeBERTa-v3} avalia cada $P_i$: $P_1$ (Cabeça de ouro = Babilônia) recebe \emph{Entailment} alto ($+w_1$); $P_2$ (ordem dos impérios) sofre penalidade $-\lambda w_2$ pela contradição; $P_3$ e $P_4$ (metais completos e pedra/reino eterno) marcam \emph{Neutral} (omissão $= 0$).\\
+\textbf{4. Plano Factual fechado:} \texttt{\{nota: 2.5, acertos: [P1], erros: [ordem histórica], omissoes: [P3, P4]\}}.\\
+\textbf{5. Realização de Superfície + OutputGuard:} no Moto~G30, o template estruturado gera em $<2$~ms um feedback natural confirmando o acerto (Babilônia), corrigindo a inversão (Medo-Pérsia veio antes da Grécia) e listando o que faltou — sem nenhuma margem para alucinação histórica.
+\end{walkthrough}
+
+\begin{colamental}
+1. \textbf{Bi-Encoders} recuperam rápido mas sofrem com negações e trocas de ordem; \textbf{Cross-Encoders NLI} aplicam atenção cruzada bidirecional sobre proposições atômicas, exigindo \textbf{quantização seletiva INT8} (FP32 nas camadas \emph{down-FFN}) para não colapsar por outliers.\\
+2. \textbf{Realização de Superfície} separa o plano factual da redação: templates determinísticos ($<2$~ms) no Edge e \textbf{Best-of-N + \texttt{OutputGuard}} no servidor garantem degradação segura.\\
+3. A orquestração opera em dois fluxos limpos (Chat Fechado vs.\ ASAG) sobre contratos explícitos, com \textbf{\texttt{Mutex}} no Edge (zero OOM) relaxando para concorrência real no servidor local.
+\end{colamental}

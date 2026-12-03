@@ -1,0 +1,23 @@
+\appendixbanner{Apêndice C $\cdot$ Glossário}{Consulta Rápida de Termos e Símbolos}{Glossário Unificado e Notação}{Definições enxutas de todos os termos técnicos e símbolos matemáticos usados ao longo do Livro Matriz}
+\label{app:glossario}
+
+\begin{description}
+  \item[ASAG (\emph{Automated Short Answer Grading}):] avaliação automatizada de respostas discursivas curtas comparando o texto do estudante contra proposições atômicas verificáveis.
+  \item[Best-of-N (\emph{Test-Time Compute}):] princípio de trocar tamanho de modelo (parâmetros) por um pouco mais de computação em tempo de inferência, gerando $N$ rascunhos curtos filtrados por um verificador NLI independente para selecionar o de menor risco factual.
+  \item[Bi-Encoder vs.\ Cross-Encoder NLI:] o \emph{Bi-Encoder} codifica textos separadamente em vetores fixos (busca rápida $O(1)$, cega a negações/ordem); o \emph{Cross-Encoder NLI} processa premissa e hipótese juntas com atenção bidirecional para classificar \emph{Entailment}, \emph{Contradiction} ou \emph{Neutral}.
+  \item[BM25 / FTS5:] ranqueamento lexical probabilístico nativo da extensão \emph{Full-Text Search 5} do SQLite.
+  \item[Busca Híbrida (FTS5 + Embeddings + RRF):] junção de busca lexical exata (SQLite FTS5/BM25) com busca semântica por vetores (\texttt{EmbeddingGemma 2}), combinando os dois rankings por posição via \emph{Reciprocal Rank Fusion}.
+  \item[Compound AI Systems:] paradigma formalizado pela UC Berkeley (BAIR) que combina modelos menores e especializados de IA com código determinístico, algoritmos clássicos, bancos de dados e verificadores simbólicos em vez de depender de um único LLM monolítico.
+  \item[Embedding vs.\ Embedded:] \emph{Embedding} é vetorização semântica para busca (ex.: \texttt{EmbeddingGemma 2}); \emph{Embedded} significa embarcado em hardware local/mobile.
+  \item[Graceful Degradation:] fallback determinístico limpo acionado quando a camada neural falha ou excede risco de contradição.
+  \item[HippoRAG / PPR (\emph{Personalized PageRank}):] propagação de relevância em grafos de conhecimento concentrando o vetor de teleporte $\mathbf{p}$ nos nós âncora da consulta ($\alpha \in [0{,}75,\,0{,}85]$).
+  \item[IA Neuro-Simbólica:] arquitetura que integra redes neurais (responsáveis por percepção/visão e linguagem natural) com estruturas simbólicas e regras determinísticas (responsáveis pela parte lógica, relacional e matemática exata).
+  \item[KV Cache:] memória de chaves e valores de atenção alocada durante a geração em Transformers; principal gargalo de RAM em janelas longas.
+  \item[LOOCV:] validação cruzada \emph{Leave-One-Out} excluindo uma questão por vez para medir generalização real.
+  \item[MAE / RMSE / Pearson ($r$):] erro absoluto médio (escala 0--10), raiz do erro quadrático médio e correlação linear com o gabarito.
+  \item[Matryoshka (MRL):] técnica que concentra a informação semântica nas primeiras dimensões do vetor (ex.: truncar 768d para 128d com perda mínima).
+  \item[Orbis-4 (Quádrupla):] arquitetura comercial da Orbstech composta por (\emph{IA Local Neuro-Simbólica}, \emph{Software Determinístico}, \emph{Ecossistema Unix}, \emph{Domínio}).
+  \item[OutputGuard:] camada determinística pós-geração que bloqueia truncamentos, eco de prompt, loops e contradições factuais.
+  \item[RRF (\emph{Reciprocal Rank Fusion}):] fusão não paramétrica de listas ranqueadas via $\sum 1/(k + \text{rank}_r(d))$ com $k=60$.
+  \item[Surface Realization:] etapa da geração de texto dedicada exclusivamente a verbalizar em português fluido um plano factual já fechado.
+\end{description}

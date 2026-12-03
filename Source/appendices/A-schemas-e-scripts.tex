@@ -1,0 +1,207 @@
+\appendixbanner{Apêndice A $\cdot$ Algoritmos Conceituais}{Pseudocódigo Didático $\cdot$ Clean Code}{Algoritmos Conceituais e Pseudocódigo de Referência}{Modelos conceituais em SQL e pseudocódigo estilo Python — autocontidos, sem comentários internos e independentes de refatorações do código de produção}
+\label{app:schemas}
+
+\begin{cenario}{Fronteira Entre Este Apêndice e os Repositórios de Produção}
+Os blocos abaixo são \textbf{algoritmos conceituais e pseudocódigo didático em estilo Python} (e SQL conceitual), escritos sem comentários internos e desacoplados de bibliotecas específicas. Eles existem para tornar a mecânica matemática e lógica 100\% autocontida na leitura, sem quebrar a cada refatoração. O código executável de produção, scripts de automação e eventuais notebooks Colab residem exclusivamente nos repositórios externos listados no Apêndice~\ref{app:referencias}.
+\end{cenario}
+
+\section{Modelo Relacional e Grafo em SQL Conceitual}
+\secrule
+
+Um único banco SQLite embarcado unifica quatro estruturas: passagens originais (versículos, trechos de bioquímica ou excertos jurídicos), índice invertido \texttt{FTS5} com ranking BM25 e remoção de acentos, nós de entidades com dicionário de aliases e arestas direcionadas ligadas à passagem-prova.
+
+\begin{lstlisting}[language=SQL]
+CREATE TABLE passagens (
+    id INTEGER PRIMARY KEY,
+    referencia TEXT NOT NULL,
+    texto TEXT NOT NULL
+);
+
+CREATE VIRTUAL TABLE passagens_fts USING fts5(
+    referencia,
+    texto,
+    content='passagens',
+    content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
+);
+
+CREATE TABLE grafo_nos (
+    id INTEGER PRIMARY KEY,
+    nome TEXT UNIQUE NOT NULL,
+    tipo TEXT NOT NULL,
+    aliases TEXT
+);
+
+CREATE TABLE grafo_arestas (
+    origem_id INTEGER NOT NULL,
+    destino_id INTEGER NOT NULL,
+    relacao TEXT NOT NULL,
+    peso REAL DEFAULT 1.0,
+    passagem_id INTEGER,
+    FOREIGN KEY (origem_id) REFERENCES grafo_nos(id),
+    FOREIGN KEY (destino_id) REFERENCES grafo_nos(id),
+    FOREIGN KEY (passagem_id) REFERENCES passagens(id)
+);
+
+CREATE INDEX idx_arestas_origem ON grafo_arestas(origem_id);
+CREATE INDEX idx_arestas_destino ON grafo_arestas(destino_id);
+\end{lstlisting}
+
+\section{Busca Híbrida (Matryoshka \texttt{int8} + RRF)}
+\secrule
+
+O algoritmo quantiza vetores normalizados de 128 dimensões para inteiros de 8 bits com sinal no intervalo \texttt{[-127, 127]}, calcula o produto escalar em inteiros de 32 bits e combina os 20 melhores candidatos lexicais (BM25) com os 20 melhores candidatos vetoriais via \emph{Reciprocal Rank Fusion} ($k = 60$).
+
+\begin{lstlisting}[language=Python]
+def quantizar_int8(vetores_norm):
+    return clip(round(vetores_norm * 127.0), -127, 127).astype("int8")
+
+def busca_vetorial_int8(query_vec_norm, matriz_int8, top_k=10):
+    query_int8 = quantizar_int8(query_vec_norm)
+    scores = matriz_int8.astype("int32") @ query_int8.astype("int32")
+    top_indices = argsort(-scores)[:top_k]
+    return [(int(idx) + 1, float(scores[idx]) / (127.0 * 127.0)) for idx in top_indices]
+
+def busca_hibrida_rrf(banco_sql, query_texto, query_vec, matriz_int8, top_k=5, k_rrf=60):
+    ranking_lexical = banco_sql.buscar_bm25(query_texto, limite=20)
+    ranking_vetorial = [doc_id for doc_id, _ in busca_vetorial_int8(query_vec, matriz_int8, top_k=20)]
+
+    rrf_scores = {}
+    for posicao, doc_id in enumerate(ranking_lexical, start=1):
+        rrf_scores[doc_id] = rrf_scores.get(doc_id, 0.0) + 1.0 / (k_rrf + posicao)
+    for posicao, doc_id in enumerate(ranking_vetorial, start=1):
+        rrf_scores[doc_id] = rrf_scores.get(doc_id, 0.0) + 1.0 / (k_rrf + posicao)
+
+    return sorted(rrf_scores.items(), key=lambda item: item[1], reverse=True)[:top_k]
+\end{lstlisting}
+
+\section{Personalized PageRank (PPR) e Busca em Largura (BFS)}
+\secrule
+
+O algoritmo \texttt{personalized\_pagerank} propaga relevância a partir dos nós âncora identificados na pergunta com fator de amortecimento \texttt{alpha = 0.85}, redistribuindo nós sem saída de volta às âncoras. Já \texttt{encontrar\_caminho\_curto} verifica por BFS limitado se existe ponte real entre dois conceitos dentro de \texttt{max\_saltos}.
+
+\begin{lstlisting}[language=Python]
+def personalized_pagerank(adjacencia, nos_ancora, alpha=0.85, iteracoes=20):
+    if not nos_ancora:
+        return {}
+    vetor_teleporte = {no: 1.0 / len(nos_ancora) for no in nos_ancora}
+    relevancia = dict(vetor_teleporte)
+    soma_pesos_saida = {
+        u: sum(peso for _, peso in vizinhos) for u, vizinhos in adjacencia.items()
+    }
+
+    for _ in range(iteracoes):
+        proxima_relevancia = {}
+        for no, peso_ancora in vetor_teleporte.items():
+            proxima_relevancia[no] = proxima_relevancia.get(no, 0.0) + (1.0 - alpha) * peso_ancora
+        for origem, score_origem in relevancia.items():
+            peso_total = soma_pesos_saida.get(origem, 0.0)
+            if origem not in adjacencia or peso_total == 0.0:
+                for ancora, peso_ancora in vetor_teleporte.items():
+                    ganho = alpha * score_origem * peso_ancora
+                    proxima_relevancia[ancora] = proxima_relevancia.get(ancora, 0.0) + ganho
+                continue
+            for destino, peso_aresta in adjacencia[origem]:
+                ganho = alpha * score_origem * (peso_aresta / peso_total)
+                proxima_relevancia[destino] = proxima_relevancia.get(destino, 0.0) + ganho
+        relevancia = proxima_relevancia
+
+    return dict(sorted(relevancia.items(), key=lambda item: item[1], reverse=True))
+
+def encontrar_caminho_curto(adjacencia, origem, destino, max_saltos=3):
+    fila = [[origem]]
+    visitados = {origem}
+    while fila:
+        caminho = fila.pop(0)
+        atual = caminho[-1]
+        if atual == destino:
+            return caminho
+        if len(caminho) - 1 >= max_saltos:
+            continue
+        for vizinho, _ in adjacencia.get(atual, []):
+            if vizinho not in visitados:
+                visitados.add(vizinho)
+                fila.append(caminho + [vizinho])
+    return []
+\end{lstlisting}
+
+\section{Corretor Discursivo (NLI) e Verificação Best-of-N}
+\secrule
+
+O avaliador compara a resposta do aluno contra cada proposição atômica da rubrica usando um Cross-Encoder NLI, aplicando penalidade de \texttt{0.5 * peso} em contradições explícitas. Na etapa seguinte, \texttt{gerar\_\allowbreak feedback\_\allowbreak verificado} gera candidatos curtos, seleciona o de menor risco de contradição segundo o verificador NLI e aciona template limpo quando todos excedem o limiar \texttt{0.45}.
+
+\begin{lstlisting}[language=Python]
+def avaliar_resposta_asag(resposta_aluno, proposicoes, cross_encoder_nli,
+                          limiar_entail=0.65, limiar_contra=0.60):
+    pares = [(resposta_aluno, prop["texto"]) for prop in proposicoes]
+    probabilidades = softmax(cross_encoder_nli.prever_logits(pares))
+
+    nota = 0.0
+    acertos, erros_factuais, omissoes = [], [], []
+    for prop, prob in zip(proposicoes, probabilidades):
+        prob_contra, prob_neutro, prob_entail = prob[0], prob[1], prob[2]
+        if prob_entail >= limiar_entail:
+            nota += prop["peso"]
+            acertos.append(prop["texto"])
+        elif prob_contra >= limiar_contra:
+            nota -= 0.5 * prop["peso"]
+            erros_factuais.append(prop["texto"])
+        else:
+            omissoes.append(prop["texto"])
+
+    return {
+        "nota": round(max(0.0, min(10.0, nota)), 1),
+        "acertos": acertos,
+        "erros_factuais": erros_factuais,
+        "omissoes": omissoes,
+    }
+
+def gerar_feedback_verificado(plano_factual, gerar_rascunho, verificar_nli, n_candidatos=3):
+    premissa = (
+        f"Nota: {plano_factual['nota']}/10. "
+        f"Acertos: {'; '.join(plano_factual['acertos'])}. "
+        f"Erros: {'; '.join(plano_factual['erros_factuais'])}. "
+        f"Faltou: {'; '.join(plano_factual['omissoes'])}."
+    )
+    prompt = (
+        "Escreva um micro-feedback encorajador de 2 a 3 frases em portugues "
+        "baseado EXCLUSIVAMENTE nos fatos abaixo. Nao invente informacoes.\n"
+        f"{premissa}\nFeedback:"
+    )
+    melhor_texto = None
+    menor_risco = 1.0
+    for temperatura in [0.1, 0.3, 0.5][:n_candidatos]:
+        rascunho = gerar_rascunho(prompt, temperatura=temperatura)
+        risco_contradicao = verificar_nli(premissa, rascunho)
+        if risco_contradicao < menor_risco:
+            menor_risco = risco_contradicao
+            melhor_texto = rascunho
+
+    if menor_risco > 0.45 or not melhor_texto:
+        pendencias = ", ".join(plano_factual["omissoes"])
+        return f"Sua nota foi {plano_factual['nota']}/10. Revise os pontos pendentes: {pendencias}."
+    return melhor_texto
+\end{lstlisting}
+
+\section{Guardião de Memória (Mutex + Swap Sequencial)}
+\secrule
+
+Em dispositivos com RAM restrita, a invariante física é simples: nunca manter dois motores neurais carregados simultaneamente. O pseudocódigo abaixo expressa o padrão de exclusão mútua (\emph{Mutex}) que descarrega o motor ativo antes de inicializar o próximo, de forma independente de linguagem ou plataforma.
+
+\begin{lstlisting}[language=Python]
+class GuardiaoMemoriaEdge:
+    def __init__(self, mutex, carregar_motor, descarregar_motor):
+        self.mutex = mutex
+        self.carregar_motor = carregar_motor
+        self.descarregar_motor = descarregar_motor
+        self.motor_ativo = None
+
+    def executar_com_motor(self, motor_alvo, tarefa):
+        with self.mutex:
+            if self.motor_ativo != motor_alvo:
+                if self.motor_ativo is not None:
+                    self.descarregar_motor(self.motor_ativo)
+                self.carregar_motor(motor_alvo)
+                self.motor_ativo = motor_alvo
+            return tarefa()
+\end{lstlisting}

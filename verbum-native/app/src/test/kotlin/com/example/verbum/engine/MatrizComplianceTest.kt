@@ -379,4 +379,143 @@ class MatrizComplianceTest {
             units.none { it.startsWith("mas ", ignoreCase = true) }
         )
     }
+
+    @Test
+    fun `distinctiveTokens gate blocks cross-clause false contradiction across sibling propositions`() = runTest {
+        val concepts = BomSamaritanoDomainPack.CONCEPTS_Q2_CONTRASTE_REACOES
+        // Mesmo com NLI emitindo C=0.99 na cláusula do samaritano ("Por outro lado, o samaritano...")
+        // contra sacerdote e levita, o gate D_i impede falsa contradição em proposições de outros personagens.
+        val nli = FakeNliEncoder("Cross-Encoder NLI (mDeBERTa-v3 INT8)") { premise, hypothesis ->
+            when {
+                hypothesis.contains("sacerdote", ignoreCase = true) && premise.contains("sacerdote", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.91f, neutral = 0.06f, contradiction = 0.03f)
+                hypothesis.contains("samaritano", ignoreCase = true) && premise.contains("samaritano", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.97f, neutral = 0.02f, contradiction = 0.01f)
+                hypothesis.contains("levita", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.01f, neutral = 0.01f, contradiction = 0.98f)
+                hypothesis.contains("sacerdote", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.00f, neutral = 0.01f, contradiction = 0.99f)
+                else ->
+                    NliProbabilities(entailment = 0.05f, neutral = 0.90f, contradiction = 0.05f)
+            }
+        }
+
+        val engine = NeuroSymbolicAsagEngine(nliEncoder = nli)
+        val out = engine.evaluate(
+            concepts = concepts,
+            studentAnswer = "O sacerdote viu o viajante ferido na estrada, mas preferiu ignorar e passou pelo outro lado. " +
+                "Por outro lado, o samaritano sentiu compaixão assim que o viu e parou para cuidar dele."
+        )
+
+        val evals = out.factualPlan.propositionEvaluations.associateBy { it.proposition.id }
+        assertEquals(PropositionVerdict.ENTAILMENT, evals["lc10_q2_p1_sacerdote"]?.verdict)
+        assertEquals(PropositionVerdict.OMISSION, evals["lc10_q2_p2_levita"]?.verdict)
+        assertEquals(0.0f, evals["lc10_q2_p2_levita"]!!.scoreDelta, 0.001f)
+        assertEquals(PropositionVerdict.ENTAILMENT, evals["lc10_q2_p3_samaritano"]?.verdict)
+        assertEquals(6.7f, out.factualPlan.score, 0.05f)
+    }
+
+    @Test
+    fun `holistic full-answer entailment guard protects valid answer from isolated sub-clause contradiction`() = runTest {
+        val concepts = BomSamaritanoDomainPack.CONCEPTS_Q3_CUIDADO_HOSPEDARIA
+        val answer = "O samaritano tratou suas feridas usando óleo e vinho; " +
+            "em seguida, colocou-o sobre o seu próprio jumento e conduziu-o até uma hospedaria; " +
+            "por fim, pagou ao hospedeiro."
+
+        val nli = FakeNliEncoder("Cross-Encoder NLI (mDeBERTa-v3 INT8)") { premise, hypothesis ->
+            val isFull = premise.contains("óleo e vinho") && premise.contains("jumento") && premise.contains("hospedeiro")
+            when {
+                hypothesis.contains("jumento", ignoreCase = true) && isFull ->
+                    NliProbabilities(entailment = 0.92f, neutral = 0.05f, contradiction = 0.03f)
+                hypothesis.contains("jumento", ignoreCase = true) && !isFull ->
+                    NliProbabilities(entailment = 0.02f, neutral = 0.08f, contradiction = 0.90f)
+                hypothesis.contains("óleo e vinho", ignoreCase = true) && premise.contains("óleo e vinho") ->
+                    NliProbabilities(entailment = 0.96f, neutral = 0.03f, contradiction = 0.01f)
+                hypothesis.contains("hospedeiro", ignoreCase = true) && premise.contains("hospedeiro") ->
+                    NliProbabilities(entailment = 0.95f, neutral = 0.04f, contradiction = 0.01f)
+                else ->
+                    NliProbabilities(entailment = 0.05f, neutral = 0.90f, contradiction = 0.05f)
+            }
+        }
+
+        val engine = NeuroSymbolicAsagEngine(nliEncoder = nli)
+        val out = engine.evaluate(concepts = concepts, studentAnswer = answer)
+
+        val evals = out.factualPlan.propositionEvaluations.associateBy { it.proposition.id }
+        assertEquals(PropositionVerdict.ENTAILMENT, evals["lc10_q3_p1_feridas_oleo_vinho"]?.verdict)
+        assertEquals(PropositionVerdict.ENTAILMENT, evals["lc10_q3_p2_jumento_hospedaria"]?.verdict)
+        assertEquals(PropositionVerdict.ENTAILMENT, evals["lc10_q3_p3_pagou_hospedeiro"]?.verdict)
+        assertEquals(10.0f, out.factualPlan.score, 0.01f)
+    }
+
+    @Test
+    fun `genuine role-swap and minimal negation still trigger CONTRADICTION with minus 0_5 weight penalty`() = runTest {
+        val concepts = listOf(
+            TheologicalConcept(
+                id = "prop_sacerdote",
+                label = "Sacerdote omitiu-se",
+                description = "O sacerdote ignorou o viajante.",
+                keywords = listOf("sacerdote"),
+                weight = 4.0f,
+                atomicStatement = "O sacerdote ignorou o viajante ferido."
+            ),
+            TheologicalConcept(
+                id = "prop_samaritano",
+                label = "Samaritano ajudou",
+                description = "O samaritano ajudou o viajante.",
+                keywords = listOf("samaritano", "compaixao"),
+                weight = 6.0f,
+                atomicStatement = "O samaritano sentiu compaixão e ajudou o viajante."
+            )
+        )
+
+        // Caso 1: Troca de papéis (fullAnswer E=0.01, C=0.95 + cláusula distintiva C=0.98)
+        val roleSwapNli = FakeNliEncoder("Cross-Encoder NLI (mDeBERTa-v3 INT8)") { premise, hypothesis ->
+            when {
+                premise.contains("sacerdote", ignoreCase = true) && premise.contains("samaritano", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.01f, neutral = 0.04f, contradiction = 0.95f)
+                hypothesis.contains("sacerdote", ignoreCase = true) && premise.contains("sacerdote", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.01f, neutral = 0.01f, contradiction = 0.98f)
+                hypothesis.contains("samaritano", ignoreCase = true) && premise.contains("samaritano", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.01f, neutral = 0.01f, contradiction = 0.98f)
+                else ->
+                    NliProbabilities(entailment = 0.05f, neutral = 0.90f, contradiction = 0.05f)
+            }
+        }
+        val roleSwapOut = NeuroSymbolicAsagEngine(nliEncoder = roleSwapNli).evaluate(
+            concepts = concepts,
+            studentAnswer = "O sacerdote sentiu compaixão e ajudou. O samaritano ignorou o viajante."
+        )
+        val roleEvals = roleSwapOut.factualPlan.propositionEvaluations.associateBy { it.proposition.id }
+        assertEquals(PropositionVerdict.CONTRADICTION, roleEvals["prop_sacerdote"]?.verdict)
+        assertEquals(-2.0f, roleEvals["prop_sacerdote"]!!.scoreDelta, 0.001f)
+        assertEquals(PropositionVerdict.CONTRADICTION, roleEvals["prop_samaritano"]?.verdict)
+        assertEquals(-3.0f, roleEvals["prop_samaritano"]!!.scoreDelta, 0.001f)
+        assertEquals(0.0f, roleSwapOut.factualPlan.score, 0.001f)
+
+        // Caso 2: Negação mínima (prop_sacerdote E=0.92; prop_samaritano fullAnswer E=0.10, C=0.85 + cláusula C=0.95)
+        val minNegNli = FakeNliEncoder("Cross-Encoder NLI (mDeBERTa-v3 INT8)") { premise, hypothesis ->
+            val isFull = premise.contains("sacerdote", ignoreCase = true) && premise.contains("samaritano", ignoreCase = true)
+            when {
+                hypothesis.contains("sacerdote", ignoreCase = true) && premise.contains("sacerdote", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.92f, neutral = 0.05f, contradiction = 0.03f)
+                hypothesis.contains("samaritano", ignoreCase = true) && isFull ->
+                    NliProbabilities(entailment = 0.10f, neutral = 0.05f, contradiction = 0.85f)
+                hypothesis.contains("samaritano", ignoreCase = true) && premise.contains("samaritano", ignoreCase = true) ->
+                    NliProbabilities(entailment = 0.02f, neutral = 0.03f, contradiction = 0.95f)
+                else ->
+                    NliProbabilities(entailment = 0.05f, neutral = 0.90f, contradiction = 0.05f)
+            }
+        }
+        val minNegOut = NeuroSymbolicAsagEngine(nliEncoder = minNegNli).evaluate(
+            concepts = concepts,
+            studentAnswer = "O sacerdote ignorou o viajante. Porém o samaritano não sentiu compaixão e não ajudou."
+        )
+        val minEvals = minNegOut.factualPlan.propositionEvaluations.associateBy { it.proposition.id }
+        assertEquals(PropositionVerdict.ENTAILMENT, minEvals["prop_sacerdote"]?.verdict)
+        assertEquals(4.0f, minEvals["prop_sacerdote"]!!.scoreDelta, 0.001f)
+        assertEquals(PropositionVerdict.CONTRADICTION, minEvals["prop_samaritano"]?.verdict)
+        assertEquals(-3.0f, minEvals["prop_samaritano"]!!.scoreDelta, 0.001f)
+        assertEquals(1.0f, minNegOut.factualPlan.score, 0.001f)
+    }
 }

@@ -1,0 +1,92 @@
+\documentclass[10.5pt, oneside]{book}
+\input{style/book-style}
+
+\hypersetup{
+  pdftitle={Arquitetura Neuro-Simbólica e Orbis-4: Do Edge ao Servidor Local},
+  pdfauthor={Gabriel Frigo e Felipe Junqueira},
+  pdfsubject={Livro Matriz — Guia Vivo de Engenharia, Arquitetura, Precedentes PIPE e Estratégia Tecnológica}
+}
+
+\begin{document}
+
+% ==============================================================================
+% CAPA EDITORIAL V3 (TEMA ESMERALDA / ARDÓSIA)
+% ==============================================================================
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[left color=ApNavy, right color=ApNavyLight]
+      (current page.north west) rectangle ([yshift=-34mm]current page.north east);
+    \node[anchor=west] at ([xshift=19mm, yshift=-17mm]current page.north west) {%
+      \tikz[baseline=(p.base)]{\node[rectangle, rounded corners=4pt, fill=white!18!ApNavy, draw=white!40!ApNavy, inner xsep=9pt, inner ysep=3.5pt, font=\scriptsize\bfseries, text=white] (p) {LIVRO MATRIZ $\cdot$ \DataCompilacaoMaiuscula};}%
+    };
+    \node[anchor=east, font=\scriptsize\bfseries, text=MintHeader]
+      at ([xshift=-19mm, yshift=-17mm]current page.north east) {UFABC $\cdot$ ECOSSISTEMA DE IA LOCAL};
+
+    \fill[DarkCardBg]
+      ([yshift=34mm]current page.south west) rectangle (current page.south east);
+    \node[anchor=west, align=left, text width=12.5cm] at ([xshift=19mm, yshift=17mm]current page.south west) {%
+      {\normalsize\bfseries\color{white}Autoria:} {\normalsize\color{MintHeader}Gabriel Frigo \& Felipe Junqueira (UFABC)}\\[4pt]
+      {\footnotesize\color{SlateBorder}Fonte única de verdade modular em LuaLaTeX com \texttt{Makefile} POSIX portável}%
+    };
+    \node[anchor=east, align=right] at ([xshift=-19mm, yshift=17mm]current page.south east) {%
+      {\scriptsize\color{DarkCardLabel}\bfseries COMPILADO EM}\\[2pt]
+      {\normalsize\bfseries\color{white}\DataCompilacaoNumerica}%
+    };
+  \end{tikzpicture}
+
+  \vspace*{34mm}
+  {\fontsize{28}{34}\selectfont\bfseries\color{SlateDark}
+    Arquitetura Neuro-Simbólica\\
+    \& Orbis-4:\\[4pt]
+    Do Edge ao Servidor Local\par}
+
+  \vspace{8mm}
+  {\Large\color{ApNavy}
+    Guia Vivo de Engenharia, Arquitetura, Precedentes PIPE\\
+    e Estratégia Tecnológica — Frente A $\rightarrow$ Frente B\par}
+
+  \vspace{12mm}
+  {\color{MintBorder}\hrule height 1.2pt}
+  \vspace{10mm}
+
+  \begin{minipage}{0.96\linewidth}
+    \normalsize\color{SlateText}
+    Obra viva de referência central do nosso ecossistema de IA local. Projetada para ser lida em um dia, traduzir jargões no ponto de uso, registrar por que descartamos becos sem saída, servir como contexto completo para IAs e guiar a transferência tecnológica dos laboratórios acadêmicos (\textbf{Verbum} e \textbf{BioBlocks}) para o veículo comercial (\textbf{Orbis-4 / Orbstech}) e o fomento \textbf{PIPE/FAPESP}.
+  \end{minipage}
+
+  \vfill
+\end{titlepage}
+
+% ==============================================================================
+% SUMÁRIO E PREFÁCIO (LIVRO MATRIZ)
+% ==============================================================================
+\frontmatter
+\tableofcontents
+\input{chapters/00-prefacio}
+
+% ==============================================================================
+% CORPO DA OBRA (RITMO SOCRÁTICO — CAPÍTULOS 1 A 9)
+% ==============================================================================
+\mainmatter
+\inmainmattertrue
+\input{chapters/01-deriva-e-vetor-normal}
+\input{chapters/02-muro-do-edge}
+\input{chapters/03-recuperacao-e-grafo}
+\input{chapters/04-julgamento-redacao-e-orquestracao}
+\input{chapters/05-frente-a-verbum}
+\input{chapters/06-frente-a-bioblocks}
+\input{chapters/07-frente-b-orbis4-direito}
+\input{chapters/08-precedentes-pipe}
+\input{chapters/09-estrategia-pipe-metodologia-radar}
+
+% ==============================================================================
+% APÊNDICES TÉCNICOS (CLEAN CODE + BENCHMARKS + GLOSSÁRIO + LINKS)
+% ==============================================================================
+\appendix
+\input{appendices/A-schemas-e-scripts}
+\input{appendices/B-benchmarks-empiricos}
+\input{appendices/C-glossario-e-notacao}
+\input{appendices/D-referencias-e-links}
+
+\end{document}

@@ -542,4 +542,65 @@ class AsagAlgoV2AndGraphIntegrityTest {
         val offDomainHits = fallbackGraph.searchPassagesFts("babilonia nabucodonosor esmirna", limit = 5)
         assertTrue("Consultas fora do domínio Semeador devem retornar lista vazia", offDomainHits.isEmpty())
     }
+
+    @Test
+    fun `distinctiveTokens computation is domain-agnostic across BioBlocks and enables Pass 3 anaphora stitching`() = runTest {
+        // Domínio totalmente não-bíblico (BioBlocks): termos compartilhados ("transporte", "membrana", "atp")
+        // são subtraídos automaticamente de D_i, preservando apenas os termos distintivos de cada proposição.
+        val bioRubric = listOf(
+            TheologicalConcept(
+                id = "bio_ativo",
+                label = "Transporte Ativo",
+                description = "Transporte ativo consome ATP contra o gradiente na membrana.",
+                keywords = listOf("transporte", "ativo", "consome", "gradiente"),
+                weight = 5.0f,
+                atomicStatement = "O transporte ativo consome ATP contra o gradiente na membrana."
+            ),
+            TheologicalConcept(
+                id = "bio_passivo",
+                label = "Transporte Passivo",
+                description = "Transporte passivo ocorre por difusão sem gasto de ATP na membrana.",
+                keywords = listOf("transporte", "passivo", "difusao", "gasto"),
+                weight = 5.0f,
+                atomicStatement = "O transporte passivo ocorre por difusão sem gasto de ATP na membrana."
+            )
+        )
+        val props = bioRubric.map { it.toAtomicProposition(5.0f) }
+        val distinctive = NeuroSymbolicAsagEngine.computeDistinctiveTokensByProposition(props)
+
+        assertFalse("Termo compartilhado 'transporte' não deve estar em D_ativo", "transporte" in distinctive[0])
+        assertFalse("Termo compartilhado 'membrana' não deve estar em D_passivo", "membrana" in distinctive[1])
+        assertTrue("'ativo' deve ser distintivo de bio_ativo", "ativo" in distinctive[0])
+        assertTrue("'passivo' e 'difusao' devem ser distintivos de bio_passivo", "passivo" in distinctive[1] && "difusao" in distinctive[1])
+
+        // Agora valida Pass 3 com anáfora zero após ';':
+        // Cláusula 1 fala de "transporte ativo"; cláusula 2 tem anáfora ("por outro lado, ocorre por difusao...")
+        // e a junção Pass 3 ("clausula1 clausula2") atinge E=0.88. Sem o gate distintivo, cláusula 1 (com C=0.80
+        // contra bio_passivo por compartilhar "transporte"/"membrana") teria bloqueado o Pass 3!
+        val nli = FakeNliEncoder("Cross-Encoder NLI (mDeBERTa-v3 INT8)") { premise, hypothesis ->
+            val isStitched = premise.contains("ativo") && premise.contains("difusão")
+            when {
+                hypothesis.contains("ativo") && premise.contains("ativo") && !premise.contains("difusão") ->
+                    NliProbabilities(entailment = 0.91f, neutral = 0.06f, contradiction = 0.03f)
+                hypothesis.contains("passivo") && isStitched && premise.contains(";") ->
+                    NliProbabilities(entailment = 0.42f, neutral = 0.50f, contradiction = 0.08f)
+                hypothesis.contains("passivo") && isStitched ->
+                    NliProbabilities(entailment = 0.88f, neutral = 0.09f, contradiction = 0.03f)
+                hypothesis.contains("passivo") && premise.contains("ativo") ->
+                    NliProbabilities(entailment = 0.05f, neutral = 0.15f, contradiction = 0.80f)
+                hypothesis.contains("passivo") && premise.contains("difusão") ->
+                    NliProbabilities(entailment = 0.45f, neutral = 0.48f, contradiction = 0.07f)
+                else ->
+                    NliProbabilities(entailment = 0.10f, neutral = 0.85f, contradiction = 0.05f)
+            }
+        }
+        val out = NeuroSymbolicAsagEngine(nliEncoder = nli).evaluate(
+            concepts = bioRubric,
+            studentAnswer = "O transporte ativo gasta energia na membrana; ocorre por difusão a favor do gradiente."
+        )
+        val evals = out.factualPlan.propositionEvaluations.associateBy { it.proposition.id }
+        assertEquals(PropositionVerdict.ENTAILMENT, evals["bio_ativo"]?.verdict)
+        assertEquals(PropositionVerdict.ENTAILMENT, evals["bio_passivo"]?.verdict)
+        assertEquals(10.0f, out.factualPlan.score, 0.01f)
+    }
 }

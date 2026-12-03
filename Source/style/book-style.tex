@@ -1,0 +1,401 @@
+% ==============================================================================
+% Base Visual V4 — Livro Matriz (Mesclagem AP.zip Resumos + Prints Problema 7.x)
+% Banners azul-marinho profundo + Mapa do Capítulo + Caixas com faixa-título sólida
+% (Definição/Traduzindo/Alerta) + Blocos Socráticos (Pare e Pense, Cola Mental)
+% ==============================================================================
+\usepackage{fontspec}
+\usepackage[a4paper, top=21mm, bottom=21mm, left=19mm, right=19mm, headheight=18pt, footskip=11mm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc}
+\usepackage[colorlinks=true, linkcolor=ApNavy, urlcolor=ApTeal, citecolor=ApNavy, pdfborder={0 0 0}]{hyperref}
+
+% --- Nomes em Português ---
+\renewcommand{\contentsname}{Sumário}
+\renewcommand{\chaptername}{Capítulo}
+\renewcommand{\appendixname}{Apêndice}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\tablename}{Tabela}
+
+% --- Tipografia Moderna Sans-Serif (Inter + DejaVu Sans Mono) ---
+\setmainfont{Inter}[
+  Scale=0.94,
+  Ligatures=TeX
+]
+\setsansfont{Inter}[
+  Scale=0.94,
+  Ligatures=TeX
+]
+\setmonofont{DejaVu Sans Mono}[
+  Scale=0.83
+]
+
+% --- Paleta Híbrida (AP.zip Resumos + Prints Problema 7.x) ---
+\definecolor{ApNavy}{HTML}{1B365D}
+\definecolor{ApNavyLight}{HTML}{235382}
+\definecolor{ApNavyBg}{HTML}{F4F7FA}
+\definecolor{ApNavyHeader}{HTML}{E2ECF5}
+
+\definecolor{ApTeal}{HTML}{0F766E}
+\definecolor{ApTealLight}{HTML}{10987C}
+\definecolor{MintBg}{HTML}{F0FDFA}
+\definecolor{MintHeader}{HTML}{E3F3EE}
+\definecolor{MintBorder}{HTML}{86D2BE}
+
+\definecolor{ApAmber}{HTML}{B45309}
+\definecolor{ApAmberBg}{HTML}{FFFBEB}
+\definecolor{ApAmberBorder}{HTML}{FCD34D}
+
+\definecolor{SlateDark}{HTML}{1E293B}
+\definecolor{SlateText}{HTML}{334155}
+\definecolor{SlateMuted}{HTML}{64748B}
+\definecolor{SlateBg}{HTML}{F8FAFC}
+\definecolor{SlateBorder}{HTML}{CBD5E1}
+
+\definecolor{BlueAccent}{HTML}{2563EB}
+\definecolor{BlueBg}{HTML}{EFF6FF}
+\definecolor{BlueTipBg}{HTML}{DBEAFE}
+\definecolor{BlueBorder}{HTML}{93C5FD}
+
+\definecolor{CyanAccent}{HTML}{0284C7}
+\definecolor{CyanBg}{HTML}{F0F9FF}
+\definecolor{CyanBorder}{HTML}{7DD3FC}
+
+\definecolor{CoralAccent}{HTML}{BE123C}
+\definecolor{CoralBg}{HTML}{FFF1F2}
+\definecolor{CoralBorder}{HTML}{FDA4AF}
+
+\definecolor{PurpleAccent}{HTML}{6D28D9}
+\definecolor{PurpleBg}{HTML}{F5F3FF}
+\definecolor{PurpleBorder}{HTML}{C4B5FD}
+
+\definecolor{DarkCardBg}{HTML}{0F172A}
+\definecolor{DarkCardLabel}{HTML}{38BDF8}
+\definecolor{CodeBg}{HTML}{F8FAFC}
+
+% --- Aliases de compatibilidade para diagramas TikZ ---
+\colorlet{EmeraldDark}{ApNavy}
+\colorlet{EmeraldMid}{ApTeal}
+\colorlet{EmeraldLight}{ApTealLight}
+
+% --- Espaçamento e Respiração ---
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt plus 2pt minus 1pt}
+\linespread{1.15}
+\raggedbottom
+\emergencystretch=2.2em
+
+% --- Última página nativa ---
+\AtEndDocument{\label{LastPageOfBook}}
+
+% --- Cabeçalhos e Rodapés (Estilo AP.zip Resumos) ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{SlateMuted}\nouppercase{\leftmark}}
+\fancyhead[R]{\footnotesize\color{SlateMuted}Livro Matriz $\cdot$ IA Neuro-Simbólica \& Orbis-4}
+\newif\ifinmainmatter
+\inmainmatterfalse
+\newcommand{\smartpagefooter}{%
+  \ifinmainmatter
+    Página \thepage\ de \pageref*{LastPageOfBook}%
+  \else
+    Página \thepage%
+  \fi
+}
+\fancyfoot[C]{\footnotesize\color{SlateMuted}\smartpagefooter}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{SlateBorder}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\footnotesize\color{SlateMuted}\smartpagefooter}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% --- Banner de Abertura de Capítulo (Assinatura AP.zip: Azul-Marinho Profundo) ---
+\newcommand{\chapterbanner}[4]{%
+  \clearpage
+  \refstepcounter{chapter}%
+  \addcontentsline{toc}{chapter}{\protect\numberline{\thechapter}#3}%
+  \markboth{Cap.\ \thechapter\ $\cdot$ #3}{}%
+  \thispagestyle{plain}%
+  \noindent\begin{tikzpicture}
+    \node[
+      rectangle, rounded corners=6pt,
+      left color=ApNavy, right color=ApNavyLight,
+      text width=\dimexpr\linewidth - 26pt\relax,
+      inner xsep=13pt, inner ysep=12pt,
+      anchor=north west
+    ] (banner) {%
+      {\scriptsize\bfseries\color{ApNavyHeader}\MakeUppercase{Capítulo \thechapter\ $\cdot$ #1}\hfill{\color{MintHeader}#2}}\\[5pt]
+      {\fontsize{16.5}{20.5}\selectfont\bfseries\color{white}#3}\\[4pt]
+      {\small\color{ApNavyHeader}#4}%
+    };
+  \end{tikzpicture}\par\vspace{8pt}
+}
+
+\newcommand{\unnumberedbanner}[4]{%
+  \clearpage
+  \addcontentsline{toc}{chapter}{#3}%
+  \markboth{#3}{}%
+  \thispagestyle{plain}%
+  \noindent\begin{tikzpicture}
+    \node[
+      rectangle, rounded corners=6pt,
+      left color=ApNavy, right color=ApTeal,
+      text width=\dimexpr\linewidth - 26pt\relax,
+      inner xsep=13pt, inner ysep=12pt,
+      anchor=north west
+    ] (banner) {%
+      {\scriptsize\bfseries\color{ApNavyHeader}\MakeUppercase{#1}\hfill{\color{MintHeader}#2}}\\[5pt]
+      {\fontsize{16.5}{20.5}\selectfont\bfseries\color{white}#3}\\[4pt]
+      {\small\color{MintBg}#4}%
+    };
+  \end{tikzpicture}\par\vspace{8pt}
+}
+
+\newcommand{\appendixbanner}[4]{%
+  \clearpage
+  \refstepcounter{chapter}%
+  \addcontentsline{toc}{chapter}{\protect\numberline{\thechapter}#3}%
+  \markboth{Apêndice \thechapter\ $\cdot$ #3}{}%
+  \thispagestyle{plain}%
+  \noindent\begin{tikzpicture}
+    \node[
+      rectangle, rounded corners=6pt,
+      left color=SlateDark, right color=ApNavy,
+      text width=\dimexpr\linewidth - 26pt\relax,
+      inner xsep=13pt, inner ysep=12pt,
+      anchor=north west
+    ] (banner) {%
+      {\scriptsize\bfseries\color{SlateBorder}\MakeUppercase{#1}\hfill{\color{ApNavyHeader}#2}}\\[5pt]
+      {\fontsize{16}{20}\selectfont\bfseries\color{white}#3}\\[4pt]
+      {\small\color{SlateBg}#4}%
+    };
+  \end{tikzpicture}\par\vspace{8pt}
+}
+
+% --- Caixa "Mapa do capítulo" (Assinatura direta do AP.zip Resumos!) ---
+\newcommand{\mapacap}[1]{%
+  \par\vspace{2pt}\noindent%
+  \begin{tikzpicture}
+    \node[
+      rectangle, rounded corners=4pt,
+      fill=ApNavyBg, draw=SlateBorder, line width=0.45pt,
+      text width=\dimexpr\linewidth - 22pt\relax,
+      inner xsep=11pt, inner ysep=7.5pt,
+      anchor=north west
+    ] (mc) {\small\color{SlateDark}\textbf{\color{ApNavy}Mapa do capítulo:} #1};
+    \fill[ApNavy, rounded corners=1.5pt]
+      ([xshift=0.2pt, yshift=-0.2pt]mc.north west) rectangle ([xshift=3.2pt, yshift=0.2pt]mc.south west);
+  \end{tikzpicture}\par\vspace{6pt}%
+}
+
+% --- Seções Limpas (Estilo AP.zip Resumos) ---
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {-2.2ex \@plus -0.5ex \@minus -.2ex}%
+  {0.7ex \@plus .2ex}%
+  {\large\bfseries\color{ApNavy}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-1.6ex \@plus -0.4ex \@minus -.2ex}%
+  {0.5ex \@plus .2ex}%
+  {\normalsize\bfseries\color{SlateDark}}}
+\makeatother
+
+\newcommand{\secrule}{\nopagebreak\vspace{-4pt}\nopagebreak{\color{ApNavyHeader}\hrule height 0.6pt}\nopagebreak\vspace{5pt}\nopagebreak}
+\newcommand{\FloatBarrier}{\par\medskip}
+
+% --- Motor 1: Caixa com Faixa-Título Sólida (Assinatura AP.zip Resumos/Definições) ---
+\newsavebox{\apheaderboxcontent}
+\newenvironment{apheaderbox}[4]{%
+  % #1 = cor da pílula/barra lateral, #2 = fundo do corpo, #3 = borda fina, #4 = título em Title Case
+  \def\aphcolor{#1}%
+  \def\aphbg{#2}%
+  \def\aphborder{#3}%
+  \def\aphtitle{#4}%
+  \begin{lrbox}{\apheaderboxcontent}%
+  \begin{minipage}{\dimexpr\linewidth - 26pt\relax}%
+  \vspace*{8pt}%
+  \normalfont\small\color{SlateDark}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \par\vspace{9pt}\noindent%
+  \begin{tikzpicture}
+    \node[
+      rectangle, rounded corners=4pt,
+      fill=\aphbg, draw=\aphborder, line width=0.45pt,
+      inner xsep=12pt, inner ysep=8pt,
+      anchor=north west
+    ] (body) {\usebox{\apheaderboxcontent}};
+    \fill[\aphcolor, rounded corners=1.5pt]
+      ([xshift=0.3pt, yshift=-0.3pt]body.north west) rectangle ([xshift=3.5pt, yshift=0.3pt]body.south west);
+    \node[
+      rectangle, rounded corners=2.5pt,
+      fill=\aphcolor, text=white,
+      font=\scriptsize\bfseries,
+      inner xsep=8pt, inner ysep=3.2pt,
+      anchor=west
+    ] at ([xshift=10pt, yshift=1pt]body.north west) {\aphtitle};
+  \end{tikzpicture}%
+  \par\vspace{5pt}%
+}
+
+% --- Motor 2: Caixa Pastel com Barra Lateral (Assinatura Prints Problema 7.x) ---
+\newsavebox{\vthreeboxcontent}
+\newenvironment{vthreebox}[4]{%
+  \def\vtbaccent{#1}%
+  \def\vtbbg{#2}%
+  \def\vtbborder{#3}%
+  \def\vtbtitle{#4}%
+  \begin{lrbox}{\vthreeboxcontent}%
+  \begin{minipage}{\dimexpr\linewidth - 24pt\relax}%
+  {\footnotesize\bfseries\color{\vtbaccent}\vtbtitle}\par
+  \normalfont\small\color{SlateDark}\vspace{3.5pt}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \par\vspace{5pt}\noindent%
+  \begin{tikzpicture}
+    \node[
+      rectangle, rounded corners=5pt,
+      fill=\vtbbg, draw=\vtbborder, line width=0.5pt,
+      inner xsep=11pt, inner ysep=8.5pt,
+      anchor=north west
+    ] (box) {\usebox{\vthreeboxcontent}};
+    \fill[\vtbaccent, rounded corners=2pt]
+      ([xshift=0.3pt, yshift=-0.3pt]box.north west) rectangle ([xshift=3.8pt, yshift=0.3pt]box.south west);
+  \end{tikzpicture}%
+  \par\vspace{5pt}%
+}
+
+% --- As 8 Caixas Pedagógicas Mescladas (AP.zip + Problema 7.x) ---
+% 1. O Problema / Cenário (cinza-ardósia neutro)
+\newenvironment{cenario}[1]{\begin{vthreebox}{SlateDark}{SlateBg}{SlateBorder}{O Problema $\cdot$ #1}}{\end{vthreebox}}
+
+% 2. Traduzindo os Termos (faixa sólida verde-esmeralda estilo AP.zip!)
+\newenvironment{traduzindo}[1]{\begin{apheaderbox}{ApTeal}{MintBg}{MintBorder}{Traduzindo os Termos $\cdot$ #1}}{\end{apheaderbox}}
+
+% 3. Pare e Pense (azul suave dos prints + sub-bloco Dica)
+\newenvironment{parepense}[1]{\begin{vthreebox}{BlueAccent}{BlueBg}{BlueBorder}{Pare e Pense (Antes de Olhar!) $\cdot$ #1}}{\end{vthreebox}}
+\newcommand{\dicapense}[1]{%
+  \par\vspace{4pt}\noindent%
+  \colorbox{BlueTipBg}{%
+    \parbox{\dimexpr\linewidth - 2\fboxsep\relax}{%
+      \footnotesize\color{BlueAccent}\textbf{Dica:} #1%
+    }%
+  }%
+}
+
+% 4. Caixinha Autocontida (faixa sólida azul-marinho estilo Definição do AP.zip + fórmula branca!)
+\newenvironment{autocontida}[1]{\begin{apheaderbox}{ApNavy}{ApNavyBg!60!white}{SlateBorder}{Caixinha Autocontida $\cdot$ #1}}{\end{apheaderbox}}
+\newcommand{\formulacaixa}[1]{%
+  \par\vspace{4pt}\noindent%
+  \fcolorbox{SlateBorder}{ApNavyBg}{%
+    \parbox{\dimexpr\linewidth - 2\fboxsep - 2\fboxrule\relax}{%
+      \centering\vspace{3pt}#1\vspace{3pt}%
+    }%
+  }\par\vspace{4pt}%
+}
+
+% 5. Alerta de Pegadinha (faixa sólida âmbar/cobre estilo AP.zip!)
+\newenvironment{pegadinha}[1]{\begin{apheaderbox}{ApAmber}{ApAmberBg}{ApAmberBorder}{Alerta de Pegadinha $\cdot$ #1}}{\end{apheaderbox}}
+
+% 6. Por que Não Usamos Isso Aqui? (lavanda suave dos prints)
+\newenvironment{descartado}[1]{\begin{vthreebox}{PurpleAccent}{PurpleBg}{PurpleBorder}{Por que Não Usamos Isso Aqui? $\cdot$ #1}}{\end{vthreebox}}
+
+% 7. Passo a Passo Sem Saltos / Walkthrough (faixa sólida esmeralda + fundo branco)
+\newenvironment{walkthrough}[1]{\begin{apheaderbox}{ApTeal}{white}{ApTeal!65}{Passo a Passo Sem Saltos $\cdot$ #1}}{\end{apheaderbox}}
+
+% 8. Cola Mental em 3 Linhas (cartão escuro #0F172A dos prints)
+\newsavebox{\colacontent}
+\newenvironment{colamental}{%
+  \begin{lrbox}{\colacontent}%
+  \begin{minipage}{\dimexpr\linewidth - 24pt\relax}%
+  {\footnotesize\bfseries\color{DarkCardLabel}Cola Mental em 3 Linhas}\par
+  \normalfont\small\color{white}\vspace{4pt}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \par\vspace{7pt}\noindent%
+  \begin{tikzpicture}
+    \node[
+      rectangle, rounded corners=6pt,
+      fill=DarkCardBg,
+      inner xsep=12pt, inner ysep=10pt,
+      anchor=north west
+    ] {\usebox{\colacontent}};
+  \end{tikzpicture}%
+  \par\vspace{5pt}%
+}
+
+% --- Blocos de Código (Apêndice A — Clean Code sem comentários) ---
+\lstset{
+  backgroundcolor=\color{CodeBg},
+  basicstyle=\ttfamily\footnotesize\color{SlateDark},
+  keywordstyle=\bfseries\color{ApNavy},
+  stringstyle=\color{ApTeal},
+  frame=leftline,
+  framerule=2.5pt,
+  rulecolor=\color{ApNavy!55},
+  xleftmargin=8pt,
+  framexleftmargin=6pt,
+  breaklines=true,
+  breakatwhitespace=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=4,
+  aboveskip=7pt,
+  belowskip=7pt,
+  literate=
+    {-}{{-}}1 {=}{{=}}1
+    {á}{{\'a}}1 {à}{{\`a}}1 {ã}{{\~a}}1 {â}{{\^a}}1
+    {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+    {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1
+    {ú}{{\'u}}1 {ç}{{\c{c}}}1
+    {Á}{{\'A}}1 {Ã}{{\~A}}1 {Â}{{\^A}}1
+    {É}{{\'E}}1 {Ê}{{\^E}}1 {Í}{{\'I}}1
+    {Ó}{{\'O}}1 {Õ}{{\~O}}1 {Ú}{{\'U}}1 {Ç}{{\c{C}}}1
+}
+
+% --- Helpers para Tabelas Modernas ---
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.26}
+\arrayrulecolor{SlateBorder}
+
+% Quebra limpa de URLs longas
+\def\UrlBreaks{\do\/\do-\do\_\do\.\do\=\do\?\do\&}
+
+% --- Macros Dinâmicas de Data de Compilação (independentes de locale do SO) ---
+\newcommand{\MesExtensoPT}{%
+  \ifcase\month\or janeiro\or fevereiro\or março\or abril\or maio\or junho\or
+  julho\or agosto\or setembro\or outubro\or novembro\or dezembro\fi
+}
+\newcommand{\MesMaiusculoPT}{%
+  \ifcase\month\or JANEIRO\or FEVEREIRO\or MARÇO\or ABRIL\or MAIO\or JUNHO\or
+  JULHO\or AGOSTO\or SETEMBRO\or OUTUBRO\or NOVEMBRO\or DEZEMBRO\fi
+}
+\newcommand{\DataCompilacaoNumerica}{%
+  \ifnum\day<10 0\fi\number\day/\ifnum\month<10 0\fi\number\month/\number\year
+}
+\newcommand{\DataCompilacaoExtenso}{%
+  \ifnum\day<10 0\fi\number\day\ de \MesExtensoPT\ de \number\year
+}
+\newcommand{\DataCompilacaoMaiuscula}{%
+  \ifnum\day<10 0\fi\number\day\ DE \MesMaiusculoPT\ DE \number\year
+}
+
+% --- Impedir quebra de nota de rodapé entre páginas ---
+\interfootnotelinepenalty=10000

@@ -1,0 +1,117 @@
+\chapterbanner{Frente A $\cdot$ Laboratório 1}{Não Comercial $\cdot$ 100\% Offline no Android}{Verbum: O Campo de Provas no Celular de Entrada}{Como a estratégia do subuniverso isolado e a troca para Cross-Encoder NLI provaram IA confiável rodando sem servidor em 4 GB de RAM}
+\label{chap:verbum}
+
+\mapacap{Delimita o escopo não comercial do Verbum no celular Android de entrada, explica a estratégia do subuniverso isolado (Parábola do Semeador, 9 nós) e sintetiza as lições dos testes reais no Moto~G30.}
+
+\begin{cenario}{Papel Exato do Verbum na Nossa Estratégia}
+O \textbf{Verbum} (\texttt{1.0 $\rightarrow$ 2.0}) é o nosso primeiro laboratório técnico não comercial, rodando \textbf{100\% offline} em smartphones Android de entrada (4~GB de RAM, teto de 1~GB). Felipe possui vínculo religioso e pretende levar o aplicativo para uso educativo na sua igreja; Gabriel é ateu e trata o projeto estritamente como campo de provas de engenharia para dominar IA neuro-simbólica em hardware extremo. O Verbum \textbf{não} é um projeto de PIPE/FAPESP.
+\end{cenario}
+
+\section{Escopo Cirúrgico: Onde Entra IA e Onde Entra Código Comum}
+\secrule
+
+Uma disciplina que economiza centenas de megabytes de RAM é resistir à tentação de colocar IA em tudo:
+\begin{itemize}
+  \item \textbf{100\% Determinístico:} trilha gamificada estilo Duolingo, progresso local, leitura de versículos em SQLite, questões de múltipla escolha e associação de imagens.
+  \item \textbf{Onde a IA atua:} estritamente em \textbf{(1) chat conversacional de domínio fechado} (ancorado no banco e no grafo, recusando temas fora do escopo) e \textbf{(2) corretor discursivo instantâneo}, avaliando respostas abertas com nota 0--10 e feedback formativo.
+\end{itemize}
+
+\section{A Estratégia do Subuniverso Isolado (Parábola do Semeador)}
+\secrule
+
+\begin{parepense}{Por que Não Começar Indexando os 31 Mil Versículos da Bíblia Inteira?}
+Quando um corretor ou chat falha sobre um banco gigantesco, você não sabe se o defeito está na busca, na rubrica, no grafo ou no modelo neural. Como validar a engenharia antes de escalar o conteúdo?
+\dicapense{Pense em como se testa um compilador ou um algoritmo de grafos: primeiro você constrói uma instância minúscula onde consegue inspecionar cada nó e cada aresta a olho nu.}
+\end{parepense}
+
+\textbf{Sacada central:} em vez de \emph{vibe codar} para a Bíblia inteira, recortamos um \textbf{subuniverso isolado} — a \textbf{Parábola do Semeador} (Mateus 13:3--23) — modelado em um subgrafo enxuto de \textbf{9 nós} (\texttt{Semente}, \texttt{Beira\_do\_Caminho}, \texttt{Aves}, \texttt{Solo\_Pedregoso}, \texttt{Raiz}, \texttt{Sol}, \texttt{Espinhos}, \texttt{Boa\_Terra} e \texttt{Fruto}), integrado ao banco SQLite embarcado em expansão, que cobre também passagens narrativas e proféticas usadas na validação.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  root/.style={
+    rectangle, rounded corners=5pt, draw=ApNavy, line width=1.1pt,
+    fill=ApNavy, text=white, font=\footnotesize\bfseries,
+    minimum width=3.2cm, minimum height=0.78cm, align=center
+  },
+  soil/.style={
+    rectangle, rounded corners=5pt, draw=SlateDark, line width=0.8pt,
+    fill=SlateBg, text=SlateDark, font=\scriptsize\bfseries,
+    text width=2.85cm, minimum height=0.72cm, align=center, inner sep=4pt
+  },
+  goodsoil/.style={
+    rectangle, rounded corners=5pt, draw=ApTeal, line width=0.95pt,
+    fill=MintBg, text=ApTeal, font=\scriptsize\bfseries,
+    text width=2.85cm, minimum height=0.72cm, align=center, inner sep=4pt
+  },
+  neg/.style={
+    rectangle, rounded corners=4pt, draw=CoralBorder, line width=0.8pt,
+    fill=CoralBg, text=CoralAccent, font=\scriptsize\bfseries,
+    text width=2.55cm, minimum height=0.68cm, align=center, inner sep=4pt
+  },
+  posnode/.style={
+    rectangle, rounded corners=4pt, draw=ApTeal, line width=0.95pt,
+    fill=ApTeal, text=white, font=\scriptsize\bfseries,
+    text width=2.75cm, minimum height=0.72cm, align=center, inner sep=4pt
+  },
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.85pt, color=SlateDark},
+  lbl/.style={font=\tiny\color{SlateMuted}, fill=white, inner sep=1.5pt}
+]
+  % Row 1: Root (1)
+  \node[root] (sem) at (0, 0) {1. Semente};
+
+  % Row 2: 4 terrenos (2, 4, 7, 8)
+  \node[soil]     (beira) at (-5.55, -1.75) {2. Beira do Caminho};
+  \node[soil]     (pedra) at (-1.85, -1.75) {4. Solo Pedregoso};
+  \node[neg]      (esp)   at ( 1.85, -1.75) {7. Espinhos};
+  \node[goodsoil] (boa)   at ( 5.55, -1.75) {8. Boa Terra};
+
+  % Row 3: Consequências (3, 5, 9)
+  \node[neg] (aves)  at (-5.55, -3.55) {3. Aves};
+  \node[soil] (raiz) at (-1.85, -3.55) {5. Raiz (Rasa)};
+  \node[posnode] (fruto) at ( 5.55, -3.55) {9. Fruto (30/60/100$\times$)};
+
+  % Row 4: Consequência final do ramo pedregoso (6)
+  \node[neg] (sol)   at (-1.85, -5.25) {6. Sol};
+
+  % Edges Row 1 -> Row 2 (orthogonally routed bus for zero crossing)
+  \coordinate (bus) at (0, -0.85);
+  \draw[line width=0.85pt, color=SlateDark] (sem.south) -- (bus);
+  \draw[arr] (bus) -| (beira.north);
+  \draw[arr] (bus) -| (pedra.north);
+  \draw[arr] (bus) -| (esp.north);
+  \draw[arr] (bus) -| (boa.north);
+  \node[lbl] at (-3.7, -0.85) {cai em};
+  \node[lbl] at ( 3.7, -0.85) {cai em};
+
+  % Edges Row 2 -> Row 3 -> Row 4
+  \draw[arr] (beira.south) -- node[lbl, right=3pt]{devoram} (aves.north);
+  \draw[arr] (pedra.south) -- node[lbl, right=3pt]{sem profundidade} (raiz.north);
+  \draw[arr] (raiz.south)  -- node[lbl, right=3pt]{queima} (sol.north);
+  \draw[arr] (boa.south)   -- node[lbl, right=3pt]{produz} (fruto.north);
+
+  % Subtle note under Espinhos explaining terminal negative node
+  \node[font=\tiny\color{CoralAccent}, align=center] at (1.85, -2.55) {sufocam a planta\\(nó terminal)};
+\end{tikzpicture}
+\caption{Subgrafo fechado da Parábola do Semeador (9 nós exatos): instância mínima usada no Verbum para depurar busca híbrida, PPR/BFS e suíte metamórfica (13/13) no Moto~G30.}
+\label{fig:semeador-grafo}
+\end{figure}
+
+\section{O Que Funcionou e O Que Foi Descartado no Moto G30}
+\secrule
+
+Os testes reais em hardware (Motorola Moto~G30, Snapdragon~662, 3,64~GB de RAM, 32 casos adversariais cegos — detalhados no Apêndice~\ref{app:benchmarks}) produziram duas confirmações decisivas:
+\begin{enumerate}
+  \item \textbf{Vitória do \texttt{mDeBERTa-v3} INT8 seletivo (383,9~MB):} derrubou o erro médio (MAE) de 2,61 (\texttt{MiniLMv2 FP16}) para \textbf{1,54--1,55}, manteve \textbf{0\% de falsos positivos críticos} (zero aprovação indevida em contradições, lero-lero ou \emph{prompt injection}), estabilizou a RAM em \textbf{$\approx 620$~MB sem vazamento} e gabaritou \textbf{13/13} na suíte metamórfica do Semeador.
+  \item \textbf{Vitória dos Templates Dinâmicos no Estágio~2:} protegidos por um \texttt{OutputGuard} determinístico, entregaram feedback em $<2$~ms com 0~MB de RAM adicional e 0\% de alucinação.
+\end{enumerate}
+
+\begin{pegadinha}{Por que Descartamos o \texttt{LFM2.5-350M} Até para Escrever 2 Frases no Celular}
+Mesmo recebendo o plano factual pronto (nota, acertos e erros), o \texttt{LFM2.5-350M\_int4} (236~MB) no Moto~G30 levou de 13,4s a 14,8s por resposta, gerou português quebrado (neologismos como ``acertagem''), vazou instruções do prompt e \textbf{alucinou fatos históricos invertidos} (afirmando que a Grécia veio antes da Medo-Pérsia e inventando o Egito). Em hardware de entrada, um template estruturado limpo é infinitamente superior a um mini-LLM instável.
+\end{pegadinha}
+
+\begin{colamental}
+1. O Verbum é laboratório técnico não comercial: IA atua só no chat fechado e no corretor discursivo (múltipla escolha é código padrão).\\
+2. O subuniverso isolado (9 nós da Parábola do Semeador) permitiu depurar cada engrenagem sem ruído.\\
+3. No Moto~G30 real, \texttt{mDeBERTa-v3} INT8 seletivo (MAE~1,54--1,55; 0\% FP críticos; RAM $\approx 620$~MB) + templates determinísticos venceram com folga.
+\end{colamental}

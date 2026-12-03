@@ -1,0 +1,114 @@
+\appendixbanner{Apêndice B $\cdot$ Diário Experimental}{Evidências Medidas em Hardware Real}{Diário Experimental e Benchmarks Empíricos}{Consolidação completa das 5 rodadas de RAG offline (30/11), da bateria adversarial no Moto G30 (Verbum) e das fases experimentais do BioBlocks}
+\label{app:benchmarks}
+
+\section{Rodadas Exploratórias de RAG Offline (30/11/2026)}
+\secrule
+
+Cinco rodadas progressivas compararam \texttt{Google AI Edge Gallery} (\texttt{LiteRT-LM}) vs.\ \texttt{PocketPal AI} (\texttt{llama.cpp}) e o padrão ouro \texttt{Gemma 4 E2B} (Ollama no PC), evoluindo de fatos diretos até exegese profética \emph{multi-hop} (Daniel 7:2--3, Apocalipse 13:1--2, Apocalipse 17:15 e Isaías 17:12).
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\linewidth}{L{2.5cm} L{1.9cm} L{2.2cm} Y}
+\rowcolor{MintHeader}
+\textbf{Modelo} & \textbf{Peso Disco} & \textbf{Runtime} & \textbf{Resultado Empírico Consolidado} \\
+\midrule
+\texttt{LFM2.5-230M} & 149--177~MB & Edge Gallery / PocketPal & Corrupção textual no LiteRT-LM (bug \texttt{\#3165}); esqueceu metade dos fatos e alucinou severamente em profecia. \\
+\midrule
+\texttt{Gemma 3 270M} & $\approx 250$--304~MB & Edge Gallery & Estável sem OOM, mas entregou resposta vazia na rodada profética (eliminado para RAG PT-BR). \\
+\midrule
+\texttt{LFM2.5-350M} & 219--248~MB & Edge Gallery / PocketPal & Forte em JSON simples, mas alucinou ``Mar de Leão'' em profecia; reprovado no Estágio~2 no Moto~G30. \\
+\midrule
+\texttt{Qwen3.5-0.8B} & $\approx 500$--600~MB & PocketPal (\texttt{GGUF}) & 10/10 em Daniel~6, mas confundiu nomes de livros com personagens e alucinou na Rodada~5. \\
+\midrule
+\texttt{Gemma 3 1B} & $\approx 555$--584~MB & Edge Gallery (OOM) / PocketPal & Travou no Edge Gallery; rodou no PocketPal, mas ignorou Apocalipse 17:15 e inverteu ventos/animais. \\
+\midrule
+\texttt{LFM3-1.7B} & 1,05~GB & PocketPal (\texttt{QAD-Q4\_0}) & 10/10 em Daniel~6 e Magos; na Rodada~5 concluiu literalmente que o mar era ``corpo de água''. \\
+\midrule
+\texttt{Qwen3-1.7B / 3.5-2B} & 1,1--1,3~GB & PocketPal (\texttt{GGUF}) & \texttt{3.5-2B} entrou em loop; \texttt{3-1.7B} inverteu quem deu poder a quem e trocou referências. \\
+\midrule
+\textbf{\texttt{Gemma 4 E2B}} & \textbf{2,58~GB} & \textbf{Ollama (PC)} & \textbf{Padrão ouro:} zero alucinação e fidelidade absoluta às 4 referências, com e sem modo \emph{Thinking}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Bateria Adversarial em Hardware Real — Verbum 2.0 (Moto G30)}
+\secrule
+
+Executada em um \textbf{Motorola Moto~G30} (Snapdragon~662, Android~12, 3,64~GB RAM) sobre \textbf{32 casos adversariais cegos} (canônicas, paráfrases radicais, português de celular, parciais graduadas, meias-verdades, contradições, inversões cronológicas, lero-lero e \emph{prompt injection}).
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\linewidth}{Y c c c c c c}
+\rowcolor{MintHeader}
+\textbf{Modelo / Estratégia} & \textbf{MB} & \textbf{MAE} & \textbf{Na Faixa} & \textbf{Crit FP} & \textbf{Paráf.\ Rad.} & \textbf{PT Celular} \\
+\midrule
+Moto~G30 Baseline (\texttt{MiniLMv2 FP16}) & 204,2 & 2,606 & 18/32 & 0 & 0,24 & 2,17 \\
+\midrule
+\texttt{MiniLMv2 FP16} + cláusulas/grafo (PC) & 204,2 & 2,381 & 20/32 & 0 & 0,48 & 4,05 \\
+\midrule
+\texttt{mDeBERTa-v3 INT8 Comunitário} (colapso) & 322,7 & 4,062 & 14/32 & 0 & 0,00 & 0,00 \\
+\midrule
+\texttt{mDeBERTa-v3 FP16} + cláusulas/grafo (PC) & 533,0 & 1,547 & 20/32 & 0 & 4,74 & 6,25 \\
+\midrule
+\texttt{mDeBERTa-v3 Selective INT8} + cláusulas/grafo (PC) & 383,9 & 1,916 & 18/32 & 0 & 3,74 & 5,00 \\
+\midrule
+\textbf{Moto~G30 Real: \texttt{mDeBERTa-v3 Selective INT8}} & \textbf{383,9} & \textbf{1,550} & \textbf{—} & \textbf{0} & \textbf{—} & \textbf{—} \\
+\midrule
+\textbf{Moto~G30 Real: \texttt{3-Pass Short-Circuit}} & \textbf{383,9} & \textbf{1,541} & \textbf{—} & \textbf{0} & \textbf{—} & \textbf{—} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Medições Complementares no Moto G30:}
+\begin{itemize}
+  \item \textbf{Estabilidade de RAM (zero leak):} \texttt{MiniLMv2} estabilizou em 414,9 $\rightarrow$ 456,3~MB; \texttt{mDeBERTa-v3 Selective INT8} estabilizou em platô plano de \textbf{578,2 $\rightarrow$ 620,8~MB} do caso \#01 ao \#32.
+  \item \textbf{Suíte Metamórfica do Semeador:} \textbf{13/13 OK} em 73,1~s no Moto~G30 sobre o subgrafo de 9 nós.
+  \item \textbf{Estágio~2 no Moto G30:} \texttt{LFM2.5-350M\_int4} (236~MB) levou 13,4--14,8~s e foi reprovado nos 3 casos testados (português quebrado, vazamento de prompt e alucinação histórica). Templates estruturados venceram ($<2$~ms, 0~MB extra, 0\% alucinação).
+\end{itemize}
+
+\section{Consolidação Experimental — BioBlocks (Prof.\ Luciano)}
+\secrule
+
+Dataset oficial: \textbf{10 questões discursivas} de Bioquímica e \textbf{50 respostas simuladas calibradas} (0\%, 25\%, 50\%, 75\% e 100\%).
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\linewidth}{L{4.2cm} L{2.9cm} c c c c}
+\rowcolor{MintHeader}
+\textbf{Motor / Modelo} & \textbf{Categoria} & \textbf{Tamanho} & \textbf{MAE} & \textbf{RMSE} & \textbf{Pearson ($r$)} \\
+\midrule
+\textbf{Estágio~1 Determinístico (Calibrado)} & NFD + Stem + Lev + TF-IDF & \textbf{0~MB} & \textbf{1,380} & \textbf{1,854} & \textbf{0,8695} \\
+\midrule
+\textbf{Estágio~1 Determinístico (LOOCV)} & Validação cruzada & \textbf{0~MB} & \textbf{1,585} & \textbf{2,149} & \textbf{0,8127} \\
+\midrule
+\texttt{LaBSE} (Fase~1 Ouro) & Neural SBERT Multilíngue & $\approx 1800$~MB & 1,615 & 2,168 & 0,8008 \\
+\midrule
+\texttt{MiniLM} (Fase~1 Mobile) & Neural SBERT Compacto & $\approx 120$~MB & 1,840 & 2,398 & 0,7413 \\
+\midrule
+\texttt{BERTimbau} & Neural PT-BR & 438~MB & 2,015 & 2,738 & 0,6780 \\
+\midrule
+\texttt{MPNet} & Neural Multilíngue & 420~MB & 2,025 & 2,904 & 0,6558 \\
+\midrule
+Matemática Pura (Fase~1 antigo) & Heurística sem Stem/NFD & 0~MB & 2,740 & 3,588 & 0,5191 \\
+\midrule
+\texttt{TinyBERT} / \texttt{MobileBERT} & Inglês (sem suporte PT) & 62--147~MB & 3,140 & 3,613 & 0,0000 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\linewidth}{L{3.2cm} c c c c Y}
+\rowcolor{MintHeader}
+\textbf{Modelo SLM (Estágio~2)} & \textbf{N} & \textbf{Pass Bruto} & \textbf{Falha Bruta} & \textbf{Com Guard} & \textbf{Latência Média / P95 e Principais Falhas} \\
+\midrule
+\texttt{gemma3:270m} (Ollama) & 50 & 0,0\% & 100,0\% & \textbf{100,0\%} & 1,82s / 2,03s — truncamento (44), eco de prompt (30), loop (8). \\
+\midrule
+\texttt{gemma3-1b-it} (Ollama) & 50 & 88,0\% & 12,0\% & \textbf{100,0\%} & 6,91s / 11,04s — truncamento (3), falso elogio (2), loop (1). \\
+\midrule
+SLMs Fase~2 Standalone & 50 & — & — & — & MAE entre 4,12 (\texttt{TinyLlama-1.1B}) e 5,00 (\texttt{Qwen2.5-1.5B}); matriz híbrida de 18 pipelines reduziu para MAE~3,12--3,80. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\emph{Registro sobre Gemma~4 em Bioquímica:} não há logs gravados de benchmark formal com Gemma~4 nos registros experimentais do BioBlocks até 02/12/2026; apenas o teste exploratório informal zero-shot em modo chat puro (acerto integral) descrito no Capítulo~\ref{chap:bioblocks}.

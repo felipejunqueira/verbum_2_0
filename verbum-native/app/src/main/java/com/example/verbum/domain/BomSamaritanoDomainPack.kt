@@ -43,8 +43,8 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q1_p2_omissao_religiosos",
             label = "Sacerdote e levita ignoram o ferido",
             description = "O sacerdote e o levita viram o viajante ferido, mas o ignoraram e passaram direto.",
-            keywords = listOf("sacerdote", "levita", "ignoraram", "passaram direto"),
-            synonyms = listOf("nao ajudaram", "nao pararam", "outro lado", "passaram de largo", "omitiram"),
+            keywords = listOf("sacerdote", "levita"),
+            synonyms = listOf("omitiram"),
             weight = 2.5f,
             atomicStatement = "O sacerdote e o levita viram o viajante ferido, mas o ignoraram e passaram direto."
         ),
@@ -52,7 +52,7 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q1_p3_compaixao_samaritano",
             label = "Samaritano cuida, leva à hospedaria e paga o hospedeiro",
             description = "O samaritano sentiu compaixão, cuidou do viajante, levou-o no jumento até a hospedaria e pagou o hospedeiro.",
-            keywords = listOf("samaritano", "compaixao", "cuidou", "jumento", "hospedaria", "hospedeiro"),
+            keywords = listOf("samaritano", "compaixao", "jumento", "hospedaria", "hospedeiro"),
             synonyms = listOf("oleo", "vinho", "estalagem", "pousada", "pagou", "denarios", "animal"),
             weight = 2.5f,
             atomicStatement = "O samaritano ajudou o viajante ferido e pagou a hospedaria."
@@ -62,7 +62,7 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             label = "Lição moral: o próximo é quem age com misericórdia",
             description = "O samaritano exemplifica quem é o verdadeiro próximo ao agir com misericórdia.",
             keywords = listOf("proximo", "misericordia", "exemplo", "amor ao proximo"),
-            synonyms = listOf("licao", "compaixao pratica", "verdadeiro proximo", "fazer o mesmo"),
+            synonyms = listOf("licao", "compaixao pratica", "verdadeiro proximo"),
             weight = 2.5f,
             atomicStatement = "O samaritano exemplifica quem é o verdadeiro próximo ao agir com misericórdia."
         )
@@ -73,8 +73,8 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q2_p1_sacerdote",
             label = "Sacerdote vê e passa pelo outro lado",
             description = "O sacerdote viu o viajante ferido na estrada, mas o ignorou e passou pelo outro lado.",
-            keywords = listOf("sacerdote", "padre", "religioso", "ignorou", "outro lado"),
-            synonyms = listOf("passou longe", "passou direto", "nao ajudou", "nao socorreu"),
+            keywords = listOf("sacerdote", "padre", "religioso"),
+            synonyms = emptyList(),
             weight = 3.34f,
             atomicStatement = "O sacerdote ignorou o viajante ferido e não ajudou."
         ),
@@ -82,8 +82,8 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q2_p2_levita",
             label = "Levita também passa direto sem ajudar",
             description = "O levita também viu o viajante ferido e passou direto sem ajudar.",
-            keywords = listOf("levita", "passou direto", "sem ajudar"),
-            synonyms = listOf("ignorou", "outro lado", "nao socorreu", "seguiu caminho"),
+            keywords = listOf("levita"),
+            synonyms = emptyList(),
             weight = 3.33f,
             atomicStatement = "O levita também viu o viajante ferido e passou direto sem ajudar."
         ),
@@ -91,8 +91,8 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q2_p3_samaritano",
             label = "Samaritano sente compaixão e para para cuidar",
             description = "O samaritano sentiu compaixão pelo viajante ferido e parou para cuidar dele.",
-            keywords = listOf("samaritano", "compaixao", "parou", "cuidar"),
-            synonyms = listOf("pena", "misericordia", "socorreu", "ajudou", "tratou", "aproximou"),
+            keywords = listOf("samaritano", "compaixao"),
+            synonyms = listOf("pena", "misericordia", "socorreu", "tratou", "aproximou"),
             weight = 3.33f,
             atomicStatement = "O samaritano sentiu compaixão pelo viajante ferido e cuidou dele."
         )
@@ -103,7 +103,7 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q3_p1_feridas_oleo_vinho",
             label = "Cuidou das feridas com óleo e vinho",
             description = "O samaritano cuidou das feridas do viajante com óleo e vinho.",
-            keywords = listOf("feridas", "oleo", "vinho", "cuidou"),
+            keywords = listOf("feridas", "oleo", "vinho"),
             synonyms = listOf("azeite", "machucados", "tratou", "limpou", "atou", "enfaixou"),
             weight = 3.34f,
             atomicStatement = "O samaritano cuidou das feridas do viajante com óleo e vinho."
@@ -112,7 +112,7 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q3_p2_jumento_hospedaria",
             label = "Colocou no jumento e levou à hospedaria",
             description = "O samaritano colocou o viajante em seu jumento e o levou até uma hospedaria.",
-            keywords = listOf("jumento", "hospedaria", "levou", "colocou"),
+            keywords = listOf("jumento", "hospedaria"),
             synonyms = listOf("animal", "montaria", "burro", "estalagem", "pousada", "transportou"),
             weight = 3.33f,
             atomicStatement = "O samaritano colocou o viajante em seu jumento e o levou até uma hospedaria."
@@ -121,7 +121,7 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q3_p3_pagou_hospedeiro",
             label = "Pagou o hospedeiro e confiou os cuidados",
             description = "O samaritano pagou o hospedeiro e confiou a ele os cuidados do viajante.",
-            keywords = listOf("pagou", "hospedeiro", "cuidados"),
+            keywords = listOf("pagou", "hospedeiro"),
             synonyms = listOf("dinheiro", "denarios", "dono da hospedaria", "dono da pousada", "estalajadeiro", "despesas"),
             weight = 3.33f,
             atomicStatement = "O samaritano pagou o hospedeiro e confiou a ele os cuidados do viajante."
@@ -151,8 +151,8 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             id = "lc10_q4_p3_exemplo_faze_o_mesmo",
             label = "Samaritano como exemplo e ordem: faze o mesmo",
             description = "O samaritano serve de exemplo de próximo e Jesus ordena fazer o mesmo.",
-            keywords = listOf("samaritano", "exemplo", "fazer o mesmo", "jesus"),
-            synonyms = listOf("modelo", "imitar", "vai e faze", "ordena", "manda"),
+            keywords = listOf("samaritano", "exemplo", "jesus"),
+            synonyms = listOf("modelo", "imitar", "ordena", "manda"),
             weight = 3.33f,
             atomicStatement = "O samaritano serve de exemplo de próximo e Jesus ordena fazer o mesmo."
         )

@@ -1,0 +1,90 @@
+\chapterbanner{Estratégia, Engenharia \& Rota}{PIPE 2026--2027 $\cdot$ Metodologia $\cdot$ Radar}{Nossa Estratégia PIPE, Metodologia da Dupla e Radar de Rota}{Regras oficiais do PIPE, esqueleto prático da pré-proposta Fase 1 para a conversa com Alexandre Szykman, fluxo de engenharia e painel de decisões em aberto}
+\label{chap:estrategia}
+
+\mapacap{Reúne as regras oficiais do PIPE 2026, o quadro-esqueleto pronto de pré-proposta Fase~1 para a conversa com Alexandre Szykman, nossa metodologia de engenharia (incluindo Master/Slave) e o Quadro-Radar de decisões em aberto.}
+
+\section{Regras Oficiais PIPE/FAPESP (2026) e Fronteira Frente A vs.\ Frente B}
+\secrule
+
+O \textbf{PIPE/FAPESP} oferece recursos \textbf{não reembolsáveis} em fluxo contínuo para pequenas empresas no Estado de São Paulo (até 250 funcionários):
+\begin{itemize}
+  \item \textbf{Fase 1 (Viabilidade Técnico-Científica):} até \textbf{9 meses} (12 meses em editais Jornada) e até \textbf{R\$~300 mil}.
+  \item \textbf{Fase 2 (Desenvolvimento):} até \textbf{24 meses} e até \textbf{R\$~1,5 milhão}.
+  \item \textbf{Sem travas burocráticas precoces:} \textbf{não exige CNPJ aberto na submissão} (a empresa pode ser aberta após aprovação) e \textbf{não exige título de doutor} do Pesquisador Responsável. Em 2026, somaram-se chamadas temáticas como Jornada Tecnológica, Tecnologias Educacionais e Soberania Digital.
+\end{itemize}
+
+\begin{pegadinha}{Por que Frente B (Orbis-4) Sim, e Frente A (Verbum / BioBlocks) Não}
+\textbf{Verbum} (igreja/laboratório) e \textbf{BioBlocks} (extensão acadêmica UFABC) não têm modelo empresarial nem geram receita tributável — logo, não são veículos de PIPE. Apenas a \textbf{Orbis-4 / Orbstech (Frente~B)} une veículo comercial B2B escalável com o Desafio Tecnológico auditável herdado e expandido da Frente~A.
+\end{pegadinha}
+
+\section{Quadro-Esqueleto Prático de Pré-Proposta (PIPE Fase 1 — 9 Meses)}
+\label{sec:preproposta-pipe}
+\secrule
+
+Este quadro funciona como roteiro estruturado de pré-proposta Fase~1 para validação com mentores experientes em PIPE e futura submissão à FAPESP.
+
+\begin{center}
+\scriptsize
+\begin{tabularx}{\linewidth}{L{3.1cm} Y}
+\rowcolor{MintHeader}
+\textbf{Dimensão da Fase 1} & \textbf{Formulação Preliminar da Orbis-4 (Orbstech)} \\
+\midrule
+\textbf{Objetivo Científico} & Provar a viabilidade técnico-científica de um motor \emph{Compound AI} neuro-simbólico \emph{on-premise} capaz de (i) localizar e estruturar marcos/eventos com contexto em acervos longos e ruidosos e (ii) converter fotos e documentos tabulares desorganizados em tabelas normalizadas com cálculo determinístico auditável, rodando em estação local sem nuvem externa. \\
+\midrule
+\textbf{Risco Tecnológico} & Documentos reais misturam digitalizações ruins, layouts quebrados, terminologia técnica/latim e tabelas irregulares. LLMs monolíticos locais alucinam eventos, perdem referências em contextos longos e erram aritmética; heurísticas puras quebram diante da variação visual e semântica. \\
+\midrule
+\textbf{Hipóteses Mensuráveis} &
+  \textbf{H1:} Busca Híbrida (\texttt{FTS5}+Embeddings+\texttt{RRF}) + Grafo/PPR + verificação NLI reduz falsos positivos de extração de eventos frente a RAG vetorial puro e LLM monolítico.\\
+  & \textbf{H2:} A permutação \texttt{(IA, Software)} (extração multimodal sob \texttt{OutputGuard} + motor determinístico) atinge erro aritmético zero sobre dados validados e reduz drasticamente o tempo de estruturação tabular.\\
+  & \textbf{H3:} O pipeline completo opera no envelope de memória e latência de uma estação local \emph{on-premise} (64--128~GB unificada ou GPU dedicada modesta) sob LGPD integral. \\
+\midrule
+\textbf{Entregáveis (9 Meses)} &
+  \textbf{M1--M3:} Dataset anonimizado (processos ruidosos + fotos/tabelas brutas) com gabarito anotado e linha de base de LLMs monolíticos.\\
+  & \textbf{M4--M6:} Protótipo do extrator de marcos/eventos e do pipeline foto/documento $\rightarrow$ tabela determinística auditável.\\
+  & \textbf{M7--M9:} Bateria comparativa cega (Neuro-Simbólico vs.\ Monolítico), estudo de ablação, piloto controlado com cliente anjo e relatório de viabilidade para Fase~2. \\
+\midrule
+\textbf{Métricas de Validação} & Precisão, Revocação e F1 na detecção de eventos e localização de página; taxa de alucinação factual ($\approx 0\%$); acurácia célula-a-célula na reconstrução tabular; erro aritmético (0\% no motor determinístico); latência por documento e pico de RAM/VRAM. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\FloatBarrier
+
+\section{Metodologia de Engenharia da Dupla (Processo, Não Produto)}
+\secrule
+
+Nossa rotina de desenvolvimento equilibra rigor formal com velocidade controlada:
+\begin{itemize}
+  \item \textbf{Pair Programming no Núcleo Crítico:} modelagem de banco SQLite, fórmulas ASAG, contratos JSON/interfaces, guardrails anti-alucinação e suítes adversariais são revisados em dupla.
+  \item \textbf{Vibe Coding Controlado na Periferia:} telas gamificadas, animações e scripts auxiliares rodam mais rápido, sempre travados por testes automatizados de regressão (\emph{evals}).
+  \item \textbf{Padrão Master/Slave no Antigravity (estritamente fluxo de desenvolvimento):} o agente \textbf{Master} guarda a visão macro da arquitetura; subagentes \textbf{Slaves} executam micro-tarefas em \emph{sandbox} isolada e devolvem apenas um resumo filtrado. Isso corta drasticamente tokens, reduz latência inicial e elimina a ``amnésia'' (\emph{Lost in the Middle}) em sessões longas — mantendo logs brutos auditáveis sob demanda.
+\end{itemize}
+
+\section{Quadro-Radar de Decisões em Aberto (Correção de Rota)}
+\secrule
+
+Este painel é a \textbf{única seção de horizonte móvel do Livro Matriz}, concentrando todas as decisões vivas que pedem ação ou validação nas próximas iterações para manter o restante da obra atemporal e sem duplicação de status:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{L{3.5cm} L{2.4cm} Y}
+\rowcolor{MintHeader}
+\textbf{Ponto em Aberto} & \textbf{Frente} & \textbf{Próxima Ação Concreta} \\
+\midrule
+Benchmark formal do Gemma~4 em Bioquímica & Frente A (BioBlocks) & Executar bateria controlada sobre as 50 respostas do Prof.\ Luciano e testar adaptação do \texttt{mDeBERTa-v3} seletivo. \\
+\midrule
+Alinhamento Artigo~1, servidor e visão de moléculas & Frente A (BioBlocks) & Validar escopo de publicação, hardware local (ex.: Mac~Mini 64~GB ou servidor equivalente) e protótipo anti-fraude com Prof.\ Luciano. \\
+\midrule
+Café técnico com Prof.\ João Gois (UFABC) & Ecossistema & Em retorno ao e-mail técnico (02/12), o professor destacou o desafio de orquestrar as 7 peças e abriu espaço para um café com a dupla — levar o mapa arquitetural para aprofundar a troca. \\
+\midrule
+Dataset piloto anonimizado (Direito) & Frente B (Orbis-4) & Levantar com a cliente anjo amostras anonimizadas de fotos/tabelas bagunçadas e marcos processuais prioritários. \\
+\midrule
+Mentoria prática sobre PIPE Fase~1 & Frente B (PIPE) & Contatar Alexandre Greluk Szykman no LinkedIn levando o Quadro-Esqueleto da Seção~\ref{sec:preproposta-pipe} para calibrar risco, orçamento e bolsas. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{colamental}
+1. PIPE Fase~1 (até R\$~300 mil / 9 meses) não exige CNPJ prévio nem doutorado, mas exige Desafio Tecnológico mensurável ligado à Frente~B (Orbis-4).\\
+2. Nossa engenharia une \emph{Pair Programming} no núcleo, \emph{Vibe Coding} travado por \emph{evals} e orquestração \emph{Master/Slave} no Antigravity.\\
+3. O Quadro-Radar acima fecha esta edição concentrando os movimentos prioritários que mantêm nosso vetor normal alinhado em 2027.
+\end{colamental}
