@@ -14,9 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
  * preservando retrocompatibilidade total com os ViewModels e testes existentes.
  */
 class HybridAiEngine(
-    val pipeline: VerbumEvaluationPipeline = VerbumEvaluationPipeline(),
-    private val evaluator: RubricEvaluator? = null,
-    private val feedbackGenerator: FeedbackGenerator? = null
+    val pipeline: VerbumEvaluationPipeline = VerbumEvaluationPipeline()
 ) : BibleAiProvider {
 
     override val providerId: String = "local_neuro_symbolic"
@@ -35,19 +33,6 @@ class HybridAiEngine(
         pipeline = VerbumEvaluationPipeline(context, explicitModelPath = explicitModelPath)
     )
 
-    constructor(
-        evaluator: RubricEvaluator,
-        feedbackGenerator: FeedbackGenerator = FeedbackGenerator()
-    ) : this(
-        pipeline = VerbumEvaluationPipeline(
-            asagEngine = AsagScoringEngine(),
-            gemmaProvider = null,
-            nliEncoder = null
-        ),
-        evaluator = evaluator,
-        feedbackGenerator = feedbackGenerator
-    )
-
     override suspend fun evaluateDiscursive(
         prompt: String,
         studentAnswer: String,
@@ -62,28 +47,6 @@ class HybridAiEngine(
         biblicalReference: String = "",
         enableBestOfNSurface: Boolean = false
     ): EvaluationResult {
-        if (evaluator != null && feedbackGenerator != null) {
-            val raw = evaluator.evaluate(concepts, studentAnswer)
-            val feedback = feedbackGenerator.generateFeedback(
-                prompt = prompt,
-                studentAnswer = studentAnswer,
-                score = raw.score,
-                matched = raw.matched,
-                missing = raw.missing,
-                negated = raw.negatedConcepts
-            )
-            return EvaluationResult(
-                score = raw.score,
-                isPassed = raw.isPassed,
-                matchedConcepts = raw.matched,
-                missingConcepts = raw.missing,
-                formativeFeedback = feedback,
-                detectedNegations = raw.negatedConcepts,
-                engineUsed = "ASAG Legacy Evaluator",
-                isNeuralFeedback = false
-            )
-        }
-
         return pipeline.evaluate(prompt, studentAnswer, concepts, biblicalReference, enableBestOfNSurface)
     }
 

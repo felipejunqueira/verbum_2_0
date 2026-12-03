@@ -76,8 +76,6 @@ class PerfilViewModel(
         }
     }
 
-    fun downloadGemma270mModel() = downloadSelectedLiteRtModel()
-
     fun importModelUri(uri: Uri) {
         viewModelScope.launch {
             chatMentorRepository.importModelFromUri(uri)

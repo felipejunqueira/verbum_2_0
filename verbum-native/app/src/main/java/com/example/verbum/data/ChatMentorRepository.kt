@@ -3,7 +3,8 @@ package com.example.verbum.data
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.example.verbum.engine.BiblicalKnowledgeEngine
+import com.example.verbum.domain.ActiveDomainPack
+import com.example.verbum.domain.BomSamaritanoDomainPack
 import com.example.verbum.engine.HybridAiEngine
 import com.example.verbum.engine.LiteRtModelSpec
 import com.example.verbum.engine.ModelDownloadState
@@ -46,10 +47,11 @@ class ChatMentorRepository(
             ChatMessage(
                 id = "welcome_1",
                 isFromUser = false,
-                text = "Graça e paz, jovem pesquisador da profecia! 🕊️ Sou Elias, seu Mentor Bíblico Orbis-4. " +
-                    "Tire dúvidas bíblicas com base nas Escrituras ou inicie um Desafio Discursivo " +
-                    "para receber nota e micro-feedback na hora!",
-                biblicalReferences = listOf("Dn 12:4", "Ap 1:3")
+                text = "Graça e paz! 🕊️ Sou Elias, seu Mentor Bíblico Orbis-4 no pacote ativo: " +
+                    "${ActiveDomainPack.current.displayName}. " +
+                    "Faça perguntas sobre a parábola (busca híbrida FTS5 + E5 + Grafo PPR) ou inicie " +
+                    "um Desafio Discursivo para receber nota e micro-feedback na hora!",
+                biblicalReferences = listOf("Lucas 10:25-37")
             )
         )
     )
@@ -80,20 +82,28 @@ class ChatMentorRepository(
     val hfAccessToken: StateFlow<String> = _hfAccessToken.asStateFlow()
 
     val suggestedQuestions = listOf(
-        "Quem é a pedra que atinge a estátua em Daniel 2?",
-        "O que significam as 2300 tardes e manhãs?",
-        "Por que Deus enviou o Dilúvio nos dias de Noé?",
-        "Qual é a importância do Sábado em Êxodo 20?",
-        "Por que os 3 hebreus foram para a fornalha ardente?",
-        "Como será a vida dos salvos na Nova Jerusalém?"
+        "Quem ajudou o homem assaltado e pagou a pousada?",
+        "Com o que o samaritano tratou as feridas do viajante?",
+        "Quem ignorou o viajante na estrada de Jerusalém para Jericó?",
+        "Qual a relação entre o samaritano, o hospedeiro e a hospedaria?",
+        "Qual é a lição moral de Jesus sobre quem é o próximo?",
+        "Como funciona a glicólise e o ciclo de Krebs na célula?"
     )
 
     private val challenges = listOf(
-        DiscursiveChallengeItem("ch_daniel_2", "Daniel 2 — A Estátua e a Pedra", "Explique os quatro impérios metálicos da estátua de Nabucodonosor, a divisão dos pés de ferro e barro e o significado da pedra.", "Daniel 2:31-45", "daniel_2_estatua"),
-        DiscursiveChallengeItem("ch_2300_dias", "Daniel 8:14 — As 2300 Tardes e Manhãs", "Explique como o princípio dia-ano conecta 457 a.C. a 1844 d.C. e o que Cristo iniciou no Santuário Celestial.", "Daniel 8:14; Hebreus 9:23-24", "daniel_8_2300_dias"),
-        DiscursiveChallengeItem("ch_diluvio", "Gênesis 6–9 — O Dilúvio e a Arca", "Por que Deus enviou o Dilúvio, como Noé agiu com fé e qual foi o sinal da aliança após as águas?", "Gênesis 6:5-14; 9:13-15", "genesis_6_diluvio"),
-        DiscursiveChallengeItem("ch_sabado", "Êxodo 20:8-11 — O Memorial do Sábado", "Explique a origem do Sábado na Criação, seu papel como selo e sinal em Êxodo 20 e sua continuidade segundo Jesus.", "Êxodo 20:8-11; Gênesis 2:1-3", "exodo_20_sabado")
-    )
+        BomSamaritanoDomainPack.QUESTION_1 to BomSamaritanoDomainPack.RUBRIC_Q1,
+        BomSamaritanoDomainPack.QUESTION_2 to BomSamaritanoDomainPack.RUBRIC_Q2,
+        BomSamaritanoDomainPack.QUESTION_3 to BomSamaritanoDomainPack.RUBRIC_Q3,
+        BomSamaritanoDomainPack.QUESTION_4 to BomSamaritanoDomainPack.RUBRIC_Q4
+    ).map { (question, rubric) ->
+        DiscursiveChallengeItem(
+            id = "ch_${rubric.id}",
+            title = "${question.biblicalReference} — ${rubric.title}",
+            prompt = question.prompt,
+            biblicalReference = question.biblicalReference,
+            rubricId = rubric.id
+        )
+    }
     private var challengeCursor = 0
 
     fun refreshModelStatus() {
@@ -159,14 +169,6 @@ class ChatMentorRepository(
         } finally {
             _isTyping.value = false
         }
-    }
-
-    fun sendUserMessage(text: String) {
-        val trimmed = text.trim()
-        if (trimmed.isBlank()) return
-        appendMessage(ChatMessage(id = UUID.randomUUID().toString(), isFromUser = true, text = trimmed))
-        val rag = BiblicalKnowledgeEngine.query(trimmed)
-        appendMessage(ChatMessage(UUID.randomUUID().toString(), false, rag.conciseAnswer, biblicalReferences = rag.biblicalReferences))
     }
 
     fun selectLiteRtModel(spec: LiteRtModelSpec) {
@@ -250,8 +252,6 @@ class ChatMentorRepository(
             )
         }
     }
-
-    suspend fun downloadGemma270mModel() = downloadSelectedLiteRtModel()
 
     suspend fun downloadNliCrossEncoder() {
         val ctx = context ?: return

@@ -61,9 +61,9 @@ Legenda de status: `[ATIVO]` peça em uso · `[LEGADO]` código antigo mantido p
 - `domain/BomSamaritanoDomainPack.kt` (`455L`) `[ATIVO]` — Pacote ativo padrão (Lucas 10:25-37) com 4 questões/rubricas ($\sum w_i=10$), 16 chips de Raio-X e grafo fallback de 10 nós / 9 arestas / 8 passagens.
 - `domain/SemeadorDomainPack.kt` (`155L`) `[LEGADO]` — Pacote anterior (Mateus 13:3-23, 1 questão, 5 chips, grafo 9 nós/9 arestas), preservado para `TheologicalRubrics` e suítes de regressão.
 
-#### `engine/` — Motor Neuro-Simbólico (`23 arquivos`)
+#### `engine/` — Motor Neuro-Simbólico (`21 arquivos`)
 - `engine/VerbumEvaluationPipeline.kt` (`357L`) `[ATIVO]` — Orquestrador principal do Fluxo 2 (FTS-only $\rightarrow$ Estágio 1 NLI+Grafo $\rightarrow$ Estágio 2 Surface Realizer) e coleta de telemetria/PSS.
-- `engine/HybridAiEngine.kt` (`180L`) `[ATIVO]` — Fachada principal usada pelo app que une `VerbumEvaluationPipeline` (ASAG) e `generateTutorReply()` (Chat), porém ainda carrega construtor secundário morto e chamada legada a `BiblicalKnowledgeEngine`.
+- `engine/HybridAiEngine.kt` (`143L`) `[ATIVO]` — Fachada principal usada pelo app que une `VerbumEvaluationPipeline` (ASAG) e `generateTutorReply()` (Chat) (construtor secundário legado removido; mantém chamada legada a `BiblicalKnowledgeEngine`).
 - `engine/NeuroSymbolicAsagEngine.kt` (`768L`) `[ATIVO]` — Estágio 1 ASAG: executa Cross-Encoder NLI com Short-Circuit em 3 passos, isolamento de tópico por cláusula, checagem cronológica e fallback simbólico.
 - `engine/NeuroSymbolicMemoryManager.kt` (`127L`) `[ATIVO]` — Guardião de RAM com `Mutex` que impõe swap sequencial entre embeddings, NLI e Mini-LLM e detecta `HardwareTier`.
 - `engine/KnowledgeGraphEngine.kt` (`838L`) `[ATIVO]` — Lê/sincroniza `conhecimento.db` via `.sha256` e executa `FTS5`/`BM25`, `PPR` ($\alpha=0{,}85$), `BFS`, prova negativa topológica, escopo de subgrafo e ordem `SUCEDIDO_POR`.
@@ -83,8 +83,6 @@ Legenda de status: `[ATIVO]` peça em uso · `[LEGADO]` código antigo mantido p
 - `engine/BiblicalKnowledgeCatalog.kt` (`192L`) `[LEGADO]` — Catálogo hardcoded em memória com 12 tópicos adventistas de Daniel/Apocalipse anterior à migração para `conhecimento.db`.
 - `engine/BiblicalKnowledgeEngine.kt` (`197L`) `[LEGADO]` — Motor BM25 em Kotlin puro sobre `BiblicalKnowledgeCatalog`, ainda consultado em `HybridAiEngine.generateTutorReply()`.
 - `engine/BibleAiProvider.kt` (`22L`) `[MORTO]` — Interface *Strategy* implementada apenas por `HybridAiEngine`, sem nenhum consumidor usando-a como abstração.
-- `engine/RubricEvaluator.kt` (`75L`) `[MORTO]` — Wrapper antigo sobre `AsagScoringEngine` referenciado apenas no construtor secundário não chamado de `HybridAiEngine`.
-- `engine/FeedbackGenerator.kt` (`30L`) `[MORTO]` — Wrapper antigo sobre `OnDeviceInferenceProvider` referenciado apenas no mesmo construtor secundário morto de `HybridAiEngine`.
 
 #### `model/` — Contratos Imutáveis de Dados (`6 arquivos`)
 - `model/AtomicProposition.kt` (`109L`) `[ATIVO]` — Define `PropositionVerdict`, `NliProbabilities`, `AtomicProposition`, `PropositionEvaluation` e o contrato imutável `FactualPlan`.
@@ -98,7 +96,7 @@ Legenda de status: `[ATIVO]` peça em uso · `[LEGADO]` código antigo mantido p
 - `data/CurriculumRepository.kt` (`204L`) `[ATIVO]` — Monta a trilha determinística de múltipla escolha (Unidade 1 Daniel) e gera a lição `discursive_lab` a partir do `ActiveDomainPack.current`.
 - `data/ApocalipseCurriculumCatalog.kt` (`191L`) `[ATIVO]` — Catálogo da Unidade 2 (Apocalipse 1–4) da trilha determinística, separado apenas pelo antigo limite de 300 linhas.
 - `data/UserProgressRepository.kt` (`166L`) `[ATIVO]` — Persiste vidas, sequência, gemas, XP, conquistas de Daniel/Apocalipse e compras da loja em `SharedPreferences`.
-- `data/ChatMentorRepository.kt` (`323L`) `[ATIVO/DRIFT]` — Gerencia histórico do Mentor Elias, downloads/importações de modelos e desafios discursivos (porém com prompts/desafios ainda fixos em Daniel/Êxodo e 2 métodos mortos).
+- `data/ChatMentorRepository.kt` (`323L`) `[ATIVO]` — Gerencia histórico do Mentor Elias, sugestões do Bom Samaritano para o Fluxo 1 (incluindo 1 consulta fora de domínio), downloads/importações de modelos e desafios discursivos mapeados às 4 rubricas do `BomSamaritanoDomainPack` (`lc10_visao_geral`, `lc10_contraste_reacoes`, `lc10_cuidado_hospedaria`, `lc10_licao_proximo`).
 
 #### `ui/` — Camada Visual Jetpack Compose (`21 arquivos`)
 - `ui/main/MainContainerScreen.kt` (`71L`) `[ATIVO]` — Scaffold principal com `VerbumTopBar`, `VerbumBottomBar` e troca entre as 4 abas (`TRILHA`, `MENTOR`, `PERFIL`, `LOJA`).
@@ -115,7 +113,7 @@ Legenda de status: `[ATIVO]` peça em uso · `[LEGADO]` código antigo mantido p
 - `ui/screens/mentor/ChatMentorViewModel.kt` (`69L`) `[ATIVO]` — Expõe mensagens do Mentor Elias, estado de digitação, desafios e ações de importação/download de modelos.
 - `ui/screens/mentor/ChatMentorScreen.kt` (`231L`) `[ATIVO]` — Interface conversacional do Mentor IA com sugestões rápidas, botão de Desafio Discursivo e campo de envio.
 - `ui/screens/mentor/ChatMentorComponents.kt` (`180L`) `[ATIVO]` — Barra compacta de status/modelo no topo do chat e bolhas de mensagem do aluno e do mentor.
-- `ui/screens/perfil/PerfilViewModel.kt` (`86L`) `[ATIVO]` — Expõe conquistas, perfil de memória RAM do aparelho, contagem de nós/arestas do grafo e controle de modelos locais.
+- `ui/screens/perfil/PerfilViewModel.kt` (`84L`) `[ATIVO]` — Expõe conquistas, perfil de memória RAM do aparelho, contagem de nós/arestas do grafo e controle de modelos locais.
 - `ui/screens/perfil/PerfilScreen.kt` (`301L`) `[ATIVO]` — Exibe estatísticas, medalhas e painel completo de gerenciamento/download dos modelos NLI ONNX e LiteRT-LM.
 - `ui/screens/loja/LojaViewModel.kt` (`34L`) `[ATIVO]` — Coordena a compra de itens da loja com gemas via `UserProgressRepository`.
 - `ui/screens/loja/LojaScreen.kt` (`185L`) `[ATIVO]` — Vitrine de itens da loja (recarga de corações, escudo da fé, congelador de ofensiva, etc.).
@@ -148,7 +146,7 @@ Legenda de status: `[ATIVO]` peça em uso · `[LEGADO]` código antigo mantido p
 - `NeuroSymbolicOnDeviceBenchmarkTest.kt` (`154L · 1 teste`) `[HISTÓRICO]` — Valida 5 casos reais em português no silício usando `SemeadorDomainPack`.
 - `ProfessorRedTeamOnDeviceTest.kt` (`235L · 1 teste`) `[HISTÓRICO]` — Executa 8 ataques de *Red-Team* (WhatsApp/ironia/injeção) e 4 casos prévios de Bioquímica (`BioBlocks`) no Moto G30.
 - `Stage2SurfaceBattleTest.kt` (`86L · 1 teste`) `[HISTÓRICO]` — Benchmark empírico da latência do `LFM2.5-350M_int4.litertlm` com prompt curto de 48 tokens no Estágio 2.
-- `ui/main/MainScreenTest.kt` (`34L · 1 teste`) `[DESATUALIZADO]` — Teste de UI do `MainContainerScreen` que ainda exige o texto antigo `"Pacote ativo: Parábola do Semeador (Mateus 13:3-23)"`.
+- `ui/main/MainScreenTest.kt` (`34L · 1 teste`) `[ATIVO]` — Teste de UI do `MainContainerScreen` validando `"Pacote ativo: Parábola do Bom Samaritano (Lucas 10:25-37)"`, Unidade 1 e abas inferiores.
 
 ### 2.5 `tools/` — Scripts Offline, Domain Packs e Dados de Benchmark
 
@@ -162,7 +160,6 @@ Legenda de status: `[ATIVO]` peça em uso · `[LEGADO]` código antigo mantido p
 - `tools/asag_model_battle.py` (`1272L`) `[HISTÓRICO]` — Script Python da Fase 4 que compara 6+ configurações NLI/Bi-Encoder sobre os 32 casos antigos de estresse.
 - `tools/asag_model_battle_results.json` (`496 KB · 17.869L`) `[HISTÓRICO]` — Saída bruta da batalha de modelos citada no relatório do Moto G30.
 - `tools/generate_stress_report.py` (`267L`) `[HISTÓRICO]` — Gera `docs/benchmarks/asag_stress_report_motog30.md` a partir do dataset de 32 casos, baseline JSONL e resultados da batalha.
-- `tools/benchmark_nli_asag.py` (`602L`) `[OBS/MORTO]` — Experimento preliminar da Fase 3 (MiniLMv2 INT8 vs FP16 em 19 casos), sem referências no resto do repo e superado por `asag_model_battle.py`.
 - `tools/stress_dataset_32.json` (`21,3 KB · 32 casos`) `[HISTÓRICO]` — Banco cego adversarial de 32 questões em Daniel/Apocalipse/Gn/Ex.
 - `tools/*.jsonl` (`6 arquivos`: `stress_baseline_motog30.jsonl`, `stress_algov2_minilm_motog30.jsonl`, `stress_algov2_mdeberta_int8_motog30.jsonl`, `stress_v3_shortcircuit_mdeberta_motog30.jsonl`, `semeador_metamorphic_motog30.jsonl`, `professor_redteam_motog30.jsonl`) `[HISTÓRICO]` — Logs reais gravados no Moto G30 que fundamentam os números da `Matriz.pdf` (Apêndice B) e do `asag_stress_report_motog30.md`.
 
@@ -179,23 +176,23 @@ Legenda de status: `[ATIVO]` peça em uso · `[LEGADO]` código antigo mantido p
 
 ---
 
-## Bloco 3 — Auditoria de Redundâncias e Arquivos Mortos (Proposta de Faxina Cirúrgica)
+## Bloco 3 — Auditoria de Redundâncias e Arquivos Mortos (Faxina Cirúrgica)
 
-> **Status:** Auditoria somente leitura realizada. **Nenhum arquivo foi alterado ou removido** (testes on-device em andamento).
+> **Status:** Faxina cirúrgica executada: código morto puro confirmado (`0` chamadores) removido e drift de domínio do `ChatMentorRepository` e `MainScreenTest` corrigido para `BomSamaritanoDomainPack` (`Lucas 10:25-37`).
 
 ### A) Código morto / legado interno em `verbum-native/`
 
-| Item / Arquivo | Evidência exata (referências no código) | Diagnóstico & Ação sugerida |
+| Item / Arquivo | Evidência exata (referências no código) | Diagnóstico & Status atual |
 | :--- | :--- | :--- |
-| **`engine/RubricEvaluator.kt`** (`75L`) | **0 referências** fora da própria declaração e de 2 linhas em `HybridAiEngine.kt` (`evaluator` + construtor secundário com **0 chamadores** em `main/`, `test/` e `androidTest/`). | **Código morto puro.** Deletar `RubricEvaluator.kt` junto do construtor secundário de `HybridAiEngine`. |
-| **`engine/FeedbackGenerator.kt`** (`30L`) | **0 referências** fora da própria declaração e do mesmo construtor secundário morto de `HybridAiEngine.kt`. | **Código morto puro.** Deletar junto com `RubricEvaluator.kt`. |
-| **`engine/BibleAiProvider.kt`** (`22L`) | **0 referências** fora de `HybridAiEngine.kt`. `evaluateDiscursive()` tem **0 chamadores**; `answerBibleQuestion()` tem apenas 1 chamada em `MatrizComplianceTest.kt:281` sobre referência concreta `HybridAiEngine`. | **Abstração morta.** Remover interface (e trocar linha 281 do teste para `generateTutorReply`) ou reavaliar uso antes de deletar. |
-| `ChatMentorRepository.sendUserMessage()` (`L164-170`) | **0 chamadores** em todo o projeto (`ChatMentorViewModel` só usa `sendUserMessageAsync`). | **Método morto.** Remover o método síncrono que ainda chama `BiblicalKnowledgeEngine`. |
-| `PerfilViewModel.downloadGemma270mModel()` (`L79`) e `ChatMentorRepository.downloadGemma270mModel()` (`L254`) | **0 chamadores** externos em `main/`, `test/` ou `androidTest/`. | **Aliases mortos.** Podem ser removidos (tudo já usa `downloadSelectedLiteRtModel()`). |
-| **`engine/BiblicalKnowledgeCatalog.kt`** (`192L`) e **`engine/BiblicalKnowledgeEngine.kt`** (`197L`) | Usados em `HybridAiEngine.generateTutorReply()` (`L107`), `sendUserMessage()` (morto), overload `Orbis4OutputGuard.guardChatReply(KnowledgeEntry?)` (**0 chamadores** em `main/`), e `Orbis4GuardAndKnowledgeTest.kt` (`7` refs). | **RAG legado pré-SQLite.** Em `generateTutorReply()`, ele ainda **sobrepõe** Daniel/Apocalipse quando deveria responder pelo `conhecimento.db` ativo. Aposentar quando o Chat Mentor for migrado 100% para `HybridSearchEngine` + `KnowledgeGraphEngine`. |
-| `ChatMentorRepository.suggestedQuestions`, `challenges` (`L82-96`) e `welcome_1` (`L49-52`) | Hardcodam perguntas e `rubricId` de Daniel 2/8, Gênesis 6 e Êxodo 20 (`"daniel_2_estatua"`, etc.) inexistentes no `BomSamaritanoDomainPack`. | **Drift funcional.** Ao iniciar desafio no chat, `TheologicalRubrics.getRubric()` cai no fallback silencioso para Q1 do Bom Samaritano. Alinhar com `ActiveDomainPack.current`. |
-| `TemplateFeedbackProvider` em `engine/OnDeviceInferenceProvider.kt` (`L33-95`) | Instanciado só no `FeedbackGenerator` (morto), como default de `LiteRtLmProvider.fallbackProvider` e em `LiteRtLmProviderTest.kt:139`. | **Substituído pela Opção C** (`SurfaceRealizerEngine.buildNaturalMicroFeedback`), pois ainda contém `"Bom começo!"` e `"jornada da profecia"`. |
-| **`androidTest/.../ui/main/MainScreenTest.kt`** (`34L`) | Linha 29 exige `"Pacote ativo: Parábola do Semeador (Mateus 13:3-23)"`. | **Quebrado por drift.** Atualizar para ler dinamicamente `ActiveDomainPack.current.displayName` (Bom Samaritano). |
+| **`engine/RubricEvaluator.kt`** (`75L`) | Tinha **0 referências** fora da própria declaração e do construtor secundário morto em `HybridAiEngine.kt`. | **✅ Removido nesta faxina** (arquivo deletado junto com o construtor secundário e campos mortos em `HybridAiEngine.kt`). |
+| **`engine/FeedbackGenerator.kt`** (`30L`) | Tinha **0 referências** fora da própria declaração e do mesmo construtor secundário morto de `HybridAiEngine.kt`. | **✅ Removido nesta faxina** (arquivo deletado junto com `RubricEvaluator.kt`). |
+| **`engine/BibleAiProvider.kt`** (`22L`) | **0 referências** fora de `HybridAiEngine.kt`. `evaluateDiscursive()` tem **0 chamadores**; `answerBibleQuestion()` tem apenas 1 chamada em `MatrizComplianceTest.kt:281` sobre referência concreta `HybridAiEngine`. | **Abstração morta (mantida).** Remover interface (e trocar linha 281 do teste para `generateTutorReply`) ou reavaliar uso antes de deletar. |
+| `ChatMentorRepository.sendUserMessage()` | Tinha **0 chamadores** em todo o projeto (`ChatMentorViewModel` só usa `sendUserMessageAsync`). | **✅ Removido nesta faxina** (método síncrono legado e import não utilizado removidos de `ChatMentorRepository.kt`). |
+| `PerfilViewModel.downloadGemma270mModel()` e `ChatMentorRepository.downloadGemma270mModel()` | Tinham **0 chamadores** externos em `main/`, `test/` ou `androidTest/`. | **✅ Removido nesta faxina** (aliases mortos removidos; tudo usa `downloadSelectedLiteRtModel()`). |
+| **`engine/BiblicalKnowledgeCatalog.kt`** (`192L`) e **`engine/BiblicalKnowledgeEngine.kt`** (`197L`) | Usados em `HybridAiEngine.generateTutorReply()` (`L70`), overload `Orbis4OutputGuard.guardChatReply(KnowledgeEntry?)` (**0 chamadores** em `main/`), e `Orbis4GuardAndKnowledgeTest.kt` (`7` refs). | **RAG legado pré-SQLite (mantido).** Em `generateTutorReply()`, ele ainda atua no fallback legado fora de domínio. Aposentar quando o Chat Mentor for migrado 100% para `HybridSearchEngine` + `KnowledgeGraphEngine`. |
+| `ChatMentorRepository.suggestedQuestions`, `challenges` e `welcome_1` | Hardcodavam perguntas e `rubricId` de Daniel 2/8, Gênesis 6 e Êxodo 20 (`"daniel_2_estatua"`, etc.) inexistentes no `BomSamaritanoDomainPack`. | **✅ Removido nesta faxina** (drift corrigido para Lucas 10:25-37, sugestões de Fluxo 1 com 1 consulta fora de domínio e desafios mapeados a `lc10_visao_geral`, `lc10_contraste_reacoes`, `lc10_cuidado_hospedaria`, `lc10_licao_proximo`). |
+| `TemplateFeedbackProvider` em `engine/OnDeviceInferenceProvider.kt` (`L33-95`) | Instanciado como default de `LiteRtLmProvider.fallbackProvider` e em `LiteRtLmProviderTest.kt:139`. | **Substituído pela Opção C** (`SurfaceRealizerEngine.buildNaturalMicroFeedback`), pois ainda contém `"Bom começo!"` e `"jornada da profecia"`. |
+| **`androidTest/.../ui/main/MainScreenTest.kt`** (`34L`) | Linha 29 exigia `"Pacote ativo: Parábola do Semeador (Mateus 13:3-23)"`. | **✅ Removido nesta faxina** (drift corrigido para validar `"Pacote ativo: Parábola do Bom Samaritano (Lucas 10:25-37)"`). |
 | **`domain/SemeadorDomainPack.kt`** (`155L`) + atalho em `TheologicalRubrics.kt` | **7 testes unitários + 2 `androidTest`** ainda referenciam `SemeadorDomainPack` e `TheologicalRubrics`. | **Legado de regressão (NÃO deletar agora).** Só remover se reescrever esses 9 testes para Bom Samaritano / pack sintético. |
 | `CurriculumRepository` + `ApocalipseCurriculumCatalog` + `UserProgressRepository` | Usados na aba `Trilha` e testados em `CurriculumAndProgressTest.kt`. | **Ativos (determinísticos, 0 IA).** `ApocalipseCurriculumCatalog` só existe separada por causa da antiga regra de `<300 linhas` do `MANUAL.md`. |
 
@@ -215,8 +212,8 @@ Legenda de status: `[ATIVO]` peça em uso · `[LEGADO]` código antigo mantido p
 - **MANTER (Núcleo Plug-and-Play Ativo + Corpus 40):** `build_knowledge_db.py`, `build_passage_embeddings.py`, `export_mdeberta_selective_int8.py`, `domain_packs/__init__.py`, `domain_packs/bom_samaritano_pack.py`, `bom_samaritano_corpus_40.json`.
 - **PRESERVAR / MOVER PARA `tools/archive/` (Evidência Científica da `Matriz.pdf` Apêndice B & `asag_stress_report_motog30.md`):**
   `stress_dataset_32.json`, `asag_model_battle.py`, `asag_model_battle_results.json` (`496 KB`), `generate_stress_report.py`, `domain_packs/semeador_pack.py`, e os 6 logs reais do Moto G30 (`stress_baseline_motog30.jsonl`, `stress_algov2_minilm_motog30.jsonl`, `stress_algov2_mdeberta_int8_motog30.jsonl`, `stress_v3_shortcircuit_mdeberta_motog30.jsonl`, `semeador_metamorphic_motog30.jsonl`, `professor_redteam_motog30.jsonl`). *Não deletar sem preservar a evidência em relatório/arquivo.*
-- **DESCARTÁVEIS / LIMPEZA IMEDIATA (quando liberado):**
-  - `tools/benchmark_nli_asag.py` (`602L`) — script preliminar da Fase 3 (apenas MiniLMv2 em 19 casos, **0 referências**, superado por `asag_model_battle.py`).
+- **LIMPEZA EXECUTADA / RESTANTE:**
+  - `tools/benchmark_nli_asag.py` (`602L`) — **✅ Removido nesta faxina** (script preliminar da Fase 3 com apenas MiniLMv2 em 19 casos, **0 referências**, superado por `asag_model_battle.py`).
   - `tools/__pycache__/` e `tools/domain_packs/__pycache__/` — cache Python `.pyc` ignorado pelo `.gitignore`.
 
 ---
