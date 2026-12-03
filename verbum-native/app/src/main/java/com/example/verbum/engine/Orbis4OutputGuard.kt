@@ -65,6 +65,7 @@ object Orbis4OutputGuard {
         val tokens = AsagTextUtils.tokenize(trimmed)
         if (containsAnyPhrase(normalized, tokens, PROMPT_LEAK_MARKERS)) return fallback
         if (containsAnyPhrase(normalized, tokens, ROLE_INVERSION_PHRASES)) return fallback
+        val expectedKeywords = collectConceptKeywords(matched + missing)
         if (containsDomainAlienHallucination(normalized, tokens, expectedKeywords)) return fallback
         if (score < 6.0f && containsAnyPhrase(normalized, tokens, POSITIVE_PRAISE_PHRASES) && tokens.none { it in CONTRAST_QUALIFIERS }) {
             return fallback
@@ -76,7 +77,6 @@ object Orbis4OutputGuard {
             return fallback
         }
 
-        val expectedKeywords = collectConceptKeywords(matched + missing)
         if (expectedKeywords.isNotEmpty() && !hasKeywordCoherence(tokens, expectedKeywords)) {
             return fallback
         }
