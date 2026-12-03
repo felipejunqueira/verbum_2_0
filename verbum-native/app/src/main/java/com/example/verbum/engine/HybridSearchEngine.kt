@@ -29,6 +29,7 @@ class HybridSearchEngine(
         private const val FTS_CANDIDATES = 20
         private const val VECTOR_CANDIDATES = 20
         private const val MAX_VECTOR_CACHE_SIZE = 64
+        private val WHITESPACE_REGEX = Regex("\\s+")
         private val MAGIC_HEADER = byteArrayOf('V'.code.toByte(), 'E'.code.toByte(), 'M'.code.toByte(), 'B'.code.toByte())
 
         /**
@@ -48,8 +49,8 @@ class HybridSearchEngine(
             val count = buf.int
             val dim = buf.int
             if (count <= 0 || dim <= 0 || count != orderedPassages.size) return emptyMap()
-            val expectedBytes = 12 + count * dim
-            if (bytes.size < expectedBytes) return emptyMap()
+            val expectedBytes = 12L + count.toLong() * dim.toLong()
+            if (bytes.size.toLong() < expectedBytes) return emptyMap()
 
             val out = LinkedHashMap<Int, ByteArray>(count)
             for (i in 0 until count) {
@@ -249,7 +250,7 @@ class HybridSearchEngine(
     }
 
     private fun formatSnippet(text: String): String {
-        val clean = text.trim().replace(Regex("\\s+"), " ")
+        val clean = text.trim().replace(WHITESPACE_REGEX, " ")
         return if (clean.length <= 180) clean else clean.take(177).trimEnd() + "..."
     }
 }

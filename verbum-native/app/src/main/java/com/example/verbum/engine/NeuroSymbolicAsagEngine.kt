@@ -262,6 +262,22 @@ class NeuroSymbolicAsagEngine(
                         if (end >= words.size) break
                         start += SLIDING_WINDOW_STRIDE
                     }
+                } else if (punctParts.size <= 1 && hasInternalComma && words.size > 24) {
+                    val commaParts = part.split(",")
+                        .map { it.trim() }
+                        .filter { seg ->
+                            val segWords = seg.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+                            val lower = seg.lowercase()
+                            segWords.size >= 5 &&
+                                !lower.startsWith("mas ") &&
+                                !lower.startsWith("porém ") &&
+                                !lower.startsWith("porem ") &&
+                                !lower.startsWith("contudo ") &&
+                                !lower.startsWith("todavia ")
+                        }
+                    if (commaParts.size > 1) {
+                        subParts.addAll(commaParts)
+                    }
                 }
             }
 
@@ -356,6 +372,7 @@ class NeuroSymbolicAsagEngine(
         if (encoder != null && encoder.isReady()) {
             nliAggResults = runCatching {
                 memoryManager.runWith(ActiveEngine.NLI_ENCODER) {
+                    val canonicalizedAnswer = knowledgeGraph.canonicalizeText(trimmed)
                     val clauseUnits = splitIntoClauseUnits(trimmed)
                     val subClauseCount = clauseUnits.count { !it.isFullAnswer }
 
@@ -375,6 +392,7 @@ class NeuroSymbolicAsagEngine(
                         val isClearOmission = p1.entailment <= 0.20f &&
                             p1.contradiction < 0.40f &&
                             !hasTopicOverlap(trimmed, prop) &&
+                            !hasTopicOverlap(canonicalizedAnswer, prop) &&
                             prop.alternativeStatements.isEmpty()
                         if (isStrongEntailment || isClearOmission) {
                             results[idx] = AggregatedNliResult(p1, contradictingClauseHasTopicOverlap = false)
@@ -781,7 +799,8 @@ class NeuroSymbolicAsagEngine(
 
         val eligibleContra = clauseScores.filter { score ->
             (!score.isFullAnswer || isSingleClause) &&
-                hasContradictionTopicOverlap(score.clause, prop, distinctiveTokens)
+                (hasContradictionTopicOverlap(score.clause, prop, distinctiveTokens) ||
+                    hasContradictionTopicOverlap(knowledgeGraph.canonicalizeText(score.clause), prop, distinctiveTokens))
         }
         val strongestEligibleContra = eligibleContra.maxByOrNull { it.probs.contradiction }
 

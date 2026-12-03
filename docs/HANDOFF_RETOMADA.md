@@ -58,3 +58,29 @@ Logo após aplicar as edições em `MatrizComplianceTest.kt` e `AsagAlgoV2AndGra
 3. **Re-executar o benchmark cego de 40 casos no Moto G30** para validar a tabela *Antes vs. Depois* da correção agnóstica de `NeuroSymbolicAsagEngine.kt` e atualizar o relatório/`docs/MAPA_DO_QUEBRA_CABECA.md` se houver novos números.
 4. **Decidir sobre melhoria futura (BioBlocks):** implementar leitura de `grafo_nos.aliases` na camada de normalização (canonização de siglas técnicas) e revisar o dicionário de sinônimos/antônimos previsto na `Matriz.pdf`.
 5. **Gerar o `.zip` mínimo** com o APK recém-compilado, `docs/MAPA_DO_QUEBRA_CABECA.md` e este resumo/status final, e subir o commit final no GitHub.
+---
+
+## 5. Melhorias & Otimizações Aplicadas na Revisão Seguinte (Agnósticas de Domínio)
+
+Além do commit `5b25f6a`, foram aplicadas melhorias cirúrgicas alinhadas à `Matriz.pdf` e ao `MANUAL.md` (Regressão Zero):
+
+1. **Canonização via `grafo_nos.aliases` + Pré-indexação (`KnowledgeGraphEngine.kt` & `NeuroSymbolicAsagEngine.kt`):**
+   - Pré-indexação dos aliases normalizados por nó (`normalizedAliasesByNodeId`), eliminando re-normalizações NFD e recompilações de `Regex` dentro de loops em `findAnchorNodes()` e `verifyChronologicalOrder()`.
+   - Novo método `canonicalizeText(text)` movido estritamente por `grafo_nos.aliases` (ex.: `PFK-1 → fosfofrutoquinase 1`, `HK → hexoquinase`, `estalagem → hospedaria`), integrado ao gate de sobreposição de tópico do `NeuroSymbolicAsagEngine`.
+   - Suporte seguro a siglas técnicas de 2 caracteres (`HK`, `PK`, etc.) filtrando stopwords portuguesas de 2 letras.
+2. **Portabilidade BioBlocks e Hot-Path no `Orbis4OutputGuard.kt`:**
+   - Pré-compilação única das listas de marcadores normalizados (zero alocação/normalização repetida por chamada).
+   - Verificação de alucinações 270M consciente de domínio: termos presentes na rubrica/fatos ativos (como `"citrato"` no Ciclo de Krebs do BioBlocks) passam a ser aceitos automaticamente, mantendo o bloqueio integral no Verbum.
+3. **Conformidade de Hardware com a Matriz (`NeuroSymbolicMemoryManager.kt`):**
+   - `HardwareTier.TIER_1_ENTRY` atualizado para refletir `mDeBERTa-v3 NLI Selective INT8 (384 MB)` + `Templates Dinâmicos Estruturados (0 MB RAM)` (alinhado ao Checklist #4 e #5 da `Matriz.pdf`).
+4. **Higiene e Segurança em `HybridSearchEngine.kt`:**
+   - `WHITESPACE_REGEX` promovido para constante de `companion object` e cálculo de tamanho binário `VEMB` protegido contra overflow de `Int` (`Long`).
+5. **Novos Testes Unitários JVM (`MatrizComplianceTest.kt`):**
+   - Cobertura adicionada para `canonicalizeText` + siglas de 2 caracteres (BioBlocks), `Orbis4OutputGuard` consciente de domínio (`citrato`) e `HardwareTier.TIER_1_ENTRY`.
+
+6. **Ajustes Cirúrgicos Pós-Benchmark Moto G30 + CI de APK na Nuvem:**
+   - `NeuroSymbolicAsagEngine.kt`: resgate seguro de parágrafos longos (`> 24` palavras) encadeados por vírgula sem quebrar o veto de contraste `", mas"` em frases curtas (endereça falsos negativos tipo `Q1_04`/`Q1_05`).
+   - `BomSamaritanoDomainPack.kt`: refinamento de `lc10_q4_p1_pergunta_origem` explicitando *"Um doutor da lei perguntou a Jesus quem é o seu próximo."* (fecha a brecha de meia-verdade `Q4_09`).
+   - `.github/workflows/build-android-apk.yml`: workflow GitHub Actions que roda `./gradlew testDebugUnitTest`, compila `./gradlew assembleDebug` e publica `verbum-2.0-debug-apk` para download direto no celular a cada push na `main` ou acionamento manual (`workflow_dispatch`).
+
+> **Validação pendente na máquina local (JDK + Android SDK):** rodar `./gradlew testDebugUnitTest`, `./gradlew assembleDebug` e o re-benchmark de 40 casos no Moto G30.

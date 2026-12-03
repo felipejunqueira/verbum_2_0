@@ -136,7 +136,8 @@ object BomSamaritanoDomainPack : MicroWorldDomainPack {
             keywords = listOf("pergunta", "proximo"),
             synonyms = listOf("doutor da lei", "interprete da lei", "mestre da lei", "quem e o meu proximo", "vida eterna"),
             weight = 3.34f,
-            atomicStatement = "A parábola responde à pergunta sobre quem é o nosso próximo."
+            atomicStatement = "Um doutor da lei perguntou a Jesus quem é o seu próximo.",
+            alternativeStatements = listOf("A parábola responde à pergunta sobre quem é o nosso próximo.")
         ),
         TheologicalConcept(
             id = "lc10_q4_p2_misericordia_pratica",

@@ -26,17 +26,17 @@ enum class HardwareTier(
 ) {
     TIER_1_ENTRY(
         label = "Tier 1 (≤ 4 GB RAM)",
-        recommendedNliName = "MiniLMv2-L6 NLI FP16 (204 MB)",
-        recommendedLlmName = "LFM2.5-350M INT4 (236 MB)"
+        recommendedNliName = "mDeBERTa-v3 NLI Selective INT8 (384 MB)",
+        recommendedLlmName = "Templates Dinâmicos Estruturados (0 MB RAM)"
     ),
     TIER_2_MID(
         label = "Tier 2 (6 GB RAM)",
-        recommendedNliName = "MiniLMv2-L6 NLI FP16 (204 MB)",
+        recommendedNliName = "mDeBERTa-v3 NLI Selective INT8 (384 MB)",
         recommendedLlmName = "Qwen3.5-0.8B INT8 (920 MB)"
     ),
     TIER_3_HIGH(
         label = "Tier 3 (8+ GB RAM)",
-        recommendedNliName = "MiniLMv2-L6 NLI FP16 (204 MB)",
+        recommendedNliName = "mDeBERTa-v3 NLI Selective INT8 (384 MB)",
         recommendedLlmName = "LFM3-1.7B Mixed INT4 (1.37 GB)"
     )
 }

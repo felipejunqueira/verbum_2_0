@@ -518,4 +518,84 @@ class MatrizComplianceTest {
         assertEquals(-3.0f, minEvals["prop_samaritano"]!!.scoreDelta, 0.001f)
         assertEquals(1.0f, minNegOut.factualPlan.score, 0.001f)
     }
+
+    @Test
+    fun `KnowledgeGraphEngine canonicalizeText resolves technical aliases and 2-char acronyms agnostically`() {
+        val bioGraph = KnowledgeGraphEngine(
+            nodes = mapOf(
+                1 to GraphNode(1, "Fosfofrutoquinase_1", "ENZIMA", listOf("PFK-1", "PFK1", "fosfofrutoquinase")),
+                2 to GraphNode(2, "Hexoquinase", "ENZIMA", listOf("HK", "hexocinase")),
+                3 to GraphNode(3, "Frutose_1_6_Bisfosfato", "METABOLITO", listOf("F1,6BP", "FBP"))
+            ),
+            adjacency = mapOf(
+                2 to listOf(GraphEdge(2, 1, "PRECEDE_ETAPA", 1.0f)),
+                1 to listOf(GraphEdge(1, 3, "CATALISA_FORMACAO_DE", 1.0f))
+            )
+        )
+
+        val canonical = bioGraph.canonicalizeText("Na glicólise, a HK inicia a via e a PFK-1 produz F1,6BP.")
+        assertTrue("Alias 'HK' deve canonizar para 'hexoquinase': $canonical", canonical.contains("hexoquinase"))
+        assertTrue("Alias 'PFK-1' deve canonizar para 'fosfofrutoquinase 1': $canonical", canonical.contains("fosfofrutoquinase 1"))
+
+        val anchors = bioGraph.findAnchorNodes("A HK e a PFK-1 regulam a glicólise.")
+        val names = anchors.map { it.name }.toSet()
+        assertTrue("Sigla técnica de 2 caracteres 'HK' deve ancorar Hexoquinase: $names", "Hexoquinase" in names)
+        assertTrue("Sigla 'PFK-1' deve ancorar Fosfofrutoquinase_1: $names", "Fosfofrutoquinase_1" in names)
+    }
+
+    @Test
+    fun `Orbis4OutputGuard blocks citrato in Verbum but permits citrato in BioBlocks rubrics`() {
+        val fallback = "Fallback seguro."
+        val verbumRubric = listOf(
+            TheologicalConcept(
+                id = "v1",
+                label = "Compaixão do Samaritano",
+                description = "O samaritano cuidou do viajante.",
+                keywords = listOf("samaritano", "compaixao", "viajante"),
+                weight = 10.0f
+            )
+        )
+        val bioRubric = listOf(
+            TheologicalConcept(
+                id = "b1",
+                label = "Formação de Citrato",
+                description = "Acetil-CoA condensa com oxaloacetato formando citrato.",
+                keywords = listOf("citrato", "oxaloacetato", "acetil"),
+                weight = 10.0f
+            )
+        )
+
+        val verbumOut = Orbis4OutputGuard.guardFeedback(
+            rawOutput = "O samaritano produziu citrato no caminho.",
+            score = 10.0f,
+            matched = verbumRubric,
+            missing = emptyList(),
+            negated = emptyList(),
+            fallback = fallback
+        )
+        assertEquals("Em domínio bíblico, 'citrato' continua bloqueado como alucinação 270M", fallback, verbumOut)
+
+        val bioReply = "Excelente! Você explicou corretamente a condensação que forma citrato a partir de oxaloacetato."
+        val bioOut = Orbis4OutputGuard.guardFeedback(
+            rawOutput = bioReply,
+            score = 10.0f,
+            matched = bioRubric,
+            missing = emptyList(),
+            negated = emptyList(),
+            fallback = fallback
+        )
+        assertEquals("Em domínio BioBlocks onde 'citrato' está na rubrica, o guard deve permitir", bioReply, bioOut)
+    }
+
+    @Test
+    fun `HardwareTier TIER_1_ENTRY enforces Matriz dynamic templates with zero mini-LLM RAM`() {
+        assertTrue(
+            "Tier 1 (<=4 GB) deve usar Templates Dinâmicos Estruturados conforme Matriz.pdf",
+            HardwareTier.TIER_1_ENTRY.recommendedLlmName.contains("Templates Dinâmicos", ignoreCase = true)
+        )
+        assertTrue(
+            "NLI recomendado deve refletir mDeBERTa-v3 Selective INT8 calibrado",
+            HardwareTier.TIER_1_ENTRY.recommendedNliName.contains("mDeBERTa-v3", ignoreCase = true)
+        )
+    }
 }

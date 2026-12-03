@@ -90,17 +90,61 @@ class KnowledgeGraphEngine(
 
     fun getAllPassages(): List<GraphPassage> = passages.values.sortedBy { it.id }
 
+    private val normalizedAliasesByNodeId: Map<Int, List<String>> by lazy {
+        nodes.mapValues { (_, node) ->
+            (listOf(node.name.replace("_", " ")) + node.aliases)
+                .map { AsagTextUtils.normalizeText(it) }
+                .filter { isMatchableAlias(it) }
+                .distinct()
+                .sortedByDescending { it.length }
+        }
+    }
+
+    private val aliasToCanonicalEntries: List<Pair<String, String>> by lazy {
+        val pairs = ArrayList<Pair<String, String>>()
+        for (node in nodes.values) {
+            val canonical = AsagTextUtils.normalizeText(node.name.replace("_", " "))
+            if (canonical.isBlank()) continue
+            for (rawAlias in node.aliases) {
+                val normAlias = AsagTextUtils.normalizeText(rawAlias)
+                if (isMatchableAlias(normAlias) && normAlias != canonical) {
+                    pairs.add(normAlias to canonical)
+                }
+            }
+        }
+        pairs.distinctBy { it.first }.sortedByDescending { it.first.length }
+    }
+
+    private fun isMatchableAlias(normAlias: String): Boolean =
+        normAlias.length >= 3 || (normAlias.length == 2 && normAlias !in SHORT_PORTUGUESE_STOPWORDS)
+
     /**
-     * Identifica nós âncora no texto do usuário via normalização de acentos e aliases.
+     * Canoniza siglas técnicas e aliases registrados em `grafo_nos.aliases` para a forma canônica
+     * do nó (ex.: `PFK-1` -> `fosfofrutoquinase 1` no BioBlocks; `estalagem` -> `hospedaria`),
+     * mantendo a camada de normalização 100% agnóstica de domínio.
+     */
+    fun canonicalizeText(text: String): String {
+        val norm = AsagTextUtils.normalizeText(text)
+        if (norm.isBlank() || aliasToCanonicalEntries.isEmpty()) return norm
+        var padded = " $norm "
+        for ((alias, canonical) in aliasToCanonicalEntries) {
+            val needle = " $alias "
+            if (padded.contains(needle) && !padded.contains(" $canonical ")) {
+                padded = padded.replace(needle, " $canonical ")
+            }
+        }
+        return padded.trim()
+    }
+
+    /**
+     * Identifica nós âncora no texto do usuário via normalização de acentos e aliases pré-indexados.
      */
     fun findAnchorNodes(text: String): List<GraphNode> {
         val norm = AsagTextUtils.normalizeText(text)
         if (norm.isBlank()) return emptyList()
         val padded = " $norm "
         return nodes.values.filter { node ->
-            val candidates = (listOf(node.name.replace("_", " ")) + node.aliases)
-                .map { AsagTextUtils.normalizeText(it) }
-                .filter { it.length >= 3 }
+            val candidates = normalizedAliasesByNodeId[node.id].orEmpty()
             candidates.any { alias -> padded.contains(" $alias ") }
         }
     }
@@ -243,20 +287,20 @@ class KnowledgeGraphEngine(
         if (norm.isBlank()) return OrderCheckResult(isValid = true)
 
         val hasConnectives = hasTemporalOrContrastiveConnectives(norm)
+        val paddedNorm = " $norm "
         val positions = mutableListOf<EntityOccurrence>()
         for ((idx, nodeName) in orderedNodeNames.withIndex()) {
             val node = nodes.values.firstOrNull { it.name.equals(nodeName, ignoreCase = true) }
-            val aliases = if (node != null) {
-                listOf(node.name.replace("_", " ")) + node.aliases
+            val normalizedAliases = if (node != null) {
+                normalizedAliasesByNodeId[node.id].orEmpty()
             } else {
-                listOf(nodeName.replace("_", " "))
+                listOf(AsagTextUtils.normalizeText(nodeName.replace("_", " ")))
+                    .filter { isMatchableAlias(it) }
             }
-            val firstPos = aliases
-                .map { AsagTextUtils.normalizeText(it) }
-                .filter { it.length >= 3 }
+            val firstPos = normalizedAliases
                 .mapNotNull { alias ->
-                    val regex = Regex("(^|\\s)${Regex.escape(alias)}(\\s|$)")
-                    regex.find(norm)?.range?.first
+                    val hit = paddedNorm.indexOf(" $alias ")
+                    if (hit >= 0) hit else null
                 }
                 .minOrNull()
             if (firstPos != null) {
@@ -658,6 +702,11 @@ class KnowledgeGraphEngine(
     }
 
     companion object {
+        private val SHORT_PORTUGUESE_STOPWORDS = setOf(
+            "ao", "as", "ca", "da", "de", "do", "em", "eu", "ja", "la",
+            "me", "na", "no", "os", "ou", "se", "so", "te", "tu", "um", "va"
+        )
+
         private const val DEFAULT_ASSET_DB_NAME = "conhecimento.db"
         private const val HEX_CHARS = "0123456789abcdef"
 
