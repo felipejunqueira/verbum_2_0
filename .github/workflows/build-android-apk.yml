@@ -8,6 +8,9 @@ on:
       - '.github/workflows/build-android-apk.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test-and-build-apk:
     runs-on: ubuntu-latest
@@ -37,9 +40,25 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
+      - name: Prepare versioned APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Verbum-2.0-build-${{ github.run_number }}.apk
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: verbum-2.0-debug-apk
-          path: verbum-native/app/build/outputs/apk/debug/app-debug.apk
+          path: verbum-native/app/build/outputs/apk/debug/Verbum-2.0-build-${{ github.run_number }}.apk
           retention-days: 30
+
+      - name: Publish Automatic GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0-build.${{ github.run_number }}
+          name: Verbum 2.0 — Build #${{ github.run_number }}
+          body: |
+            Build automático gerado pelo GitHub Actions após aprovação de todos os testes unitários (`./gradlew testDebugUnitTest`).
+            - Commit: `${{ github.sha }}`
+            - APK pronto para instalação direta no Android (`arm64-v8a`).
+          files: verbum-native/app/build/outputs/apk/debug/Verbum-2.0-build-${{ github.run_number }}.apk
+          prerelease: true
+          
